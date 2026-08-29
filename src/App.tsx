@@ -3812,19 +3812,36 @@ export default function App() {
       if (!msgToEdit) return;
 
       let encryptedContent = newText.trim();
+      let nonce = msgToEdit.nonce || '';
+
+      let localKeys = getStoredKeyPair(user.uid);
+      if (!localKeys) {
+        localKeys = generateKeyPair();
+        storeKeyPair(user.uid, localKeys);
+      }
+
       if (activeChat.type === 'direct') {
         const otherParticipantId = activeChat.participants.find(p => p !== user.uid) || activeChat.participants[0];
         const otherUser = contacts.find(c => c.uid === otherParticipantId);
         const recipientPubKey = activeChat.participantKeys?.[otherParticipantId] || otherUser?.publicKey;
-        if (recipientPubKey && !recipientPubKey.startsWith('mock-')) {
-          encryptedContent = encryptMessage(newText.trim(), recipientPubKey);
+        if (recipientPubKey && !recipientPubKey.startsWith('mock-') && localKeys) {
+          const enc = encryptMessage(newText.trim(), recipientPubKey, localKeys.secretKey);
+          encryptedContent = enc.content;
+          nonce = enc.nonce;
+        } else {
+          const enc = encryptMessage(newText.trim(), '', '');
+          encryptedContent = enc.content;
+          nonce = enc.nonce;
         }
       } else if (activeChat.type === 'group' && activeGroupKey) {
-        encryptedContent = encryptSymmetric(newText.trim(), msgToEdit.nonce, activeGroupKey);
+        const enc = encryptSymmetric(newText.trim(), activeGroupKey);
+        encryptedContent = enc.content;
+        nonce = enc.nonce;
       }
 
       await updateDoc(doc(db, "chats", activeChat.id, "messages", msgId), {
         content: encryptedContent,
+        nonce: nonce,
         isEdited: true,
         updatedAt: new Date().toISOString()
       });
@@ -10299,21 +10316,14 @@ export default function App() {
                         <div className="flex gap-2 shrink-0 border-b border-white/5 pb-2">
                           <button
                             onClick={() => { setAdminSocialSubTab('posts'); setAdminSelectedContent(null); }}
-                            className={cn(
-                              "px-4 py-1.5 rounded-lg text-xs font-bold transition-all uppercase cursor-pointer",
-                              adminSocialSubTab === 'posts'
-                                ? "bg-amber-500/10 text-amber-400 border border-amber-500/30"
-                                : "text-zinc-400 hover:text-white hover:bg-white/5"
-                            )}
-                          >
-                            Posts ({adminPosts.length})
-</button>
-                   xœì[[oÛ8~ï¯àzÆ.*Û±“NëqÒ1¦l€é`Ğ¤˜‡Å>Ğmk#‰)'ñxüß÷"u±-‘J¤›‰€™F¢ÄË¹|ç|<4BòO—IB£W¨æ¢ÑÏï^Ÿ­ÛtvÖˆ“dâ…~tI]—Ëé¶ø‚²„u~ÌÛI@Ü„x?Ó(!QÒ–A Í›Mípn€9ÿ‡älíFíÚWjÅwÎ	ŠWÎq÷1ºŒ<â9Á%ä.qî8šÁĞÎ”J¸Ÿø4rp eæbN»dœ2'¦>Ì’µŞFÄÛ+GgggH¯Şğ1BQk:wp8%Ì9í÷{Çıt®é““~M)óSÿŞö[ÆŞG¨%{ûÓ\ÙÙ‚Ş6’Ïn~BÔ˜‚¼íÖ÷Ù©SÕyí§!JE‚ÚëTdò®h,6šoÇ½Ô(ëú? İ2?ÃEŒ8ñoÈ}-XËáÅ„õõ•Ã"¾¤bÑf¬n»3? ¡·™°,Öå	N–<•cL"ÏæGÃØú¸çù7ç¯*Û×½7Ô˜€•¹¢	#½éU/|]Ìµ5ÈsŒ„\g½uV^&Œ'4t¸ËhL1C<Æ.Ö!Š™sÜª“ŞºÂÊbÊÁÆÀ†êD~ı»xWIQ~İ7~·»¶ØyŸš§K¤›äÆYv·F´uşEØ„¸œ=’Sî*=Ôİã5M¯°°ÇmÑ·0!Ógj]×du¶ßt}oS^å	ëú önÛ	S_WÕXsdêÔj²J°ÂhĞÁDüÙÊ™’ä–Á !/‰ú[õıÃt¢Ò 9–à¥uşS*ƒ%øg¯¢¿şBGâæh3î‰^î9 æßÇıøî?[fR0th\Ä$‹ŒÈ-úwírK§›Ğ_©‹r™0 „¶0£&S´09õb¼³°é|	!45ñ#`±MÏÊËñğ#XŸôGe‰^©æ¹ã›CaµÓ »×½“º¸Q‘ÍÌVëGñ2±|¡d+1šÃ•¾np°„À¯bDHáşÁœFõ9Cñ‚|e£9ôÒ&2cÑéH©¿6é&˜ÍIÒ•CÖ†·òƒ˜Éü‰°³–ê²Ñ)8CÂƒĞ§Ï(¢‰ï’n·k¿ú‚NodK9‘T;T2Û4ÒÓeøq"˜"Ä£Ñ¶mØÎ±gm+û`nãæf—–¯­dÁH®}’FRÊ0zôV; úcuƒï5°“’:!MÊ4Uh”QNœwYN¦Ÿd4ÕZFsÏóV­÷Ğ³70{Ñ#‘Í|"eâöJ³à[_|«š×&Ê±Ìl¤|UiTúè{­¿,ç~râÈ%§9ëÀÚàU›äOuÙÈj¬-f-ãÖilğ½Q2+¡ì«BˆQ5`¨7/ô×€hs K¬ÅE%ËÁ"k(£”†û ({ÅÂnÑ.Ñj;3¶µ¯²‘Hó-ÌŞ~-€ÜÊf;u´škZ…©×oƒÙñ»Ò–ĞS<½GuPr§V%Øì½)½“ıİù]*„>)`z—¿—äm5}w,OÍÇÚCó´E¾ğ¼÷ÂóJ<4Ï“®Y™vAı×^dÌ_èÅõB÷^èŞı_ı~è†Á÷r˜Ø!|µ¸Q }„¼°>u5d}2ÿ®´Ï‚Õé
-éĞ:UÂFÏ‰wPV§W%hÓ”ÔÁ'oJ—ÊıSI¢ËåH»ÿ½ï|¡³8j¡/>>ıüÈ…ÂĞa<K¡/±ª}‡ vKJ‡% ÒZhtÏ1á4¸!„„„áÀ+£Ÿ5¨U™)Øfgs¾Î'ûTx˜šœV#$ç¢ø„=qçyŸS¶’ağ"ÂqÌhÌ|xªQÙRçjâÄpH"¿Ö•ôúµeSy*â"í0õğvêßoæy.¢¹DG
-ÿ=1%ï™‰˜Õçù<ô9?”ş2<É”'ŸüPB˜áwÀE>¥ë~@2b÷¦•Ô-óÁ3Ãš£fuC×4f5†‰ÜªÏ
-xéùI]}auÆt‚Ô)7	Ğòo—ù™·…ïy$ªëæÉT!»Kı€/˜];ıÚ °wœR¿6»Tãù<®´ewŠğ_)3{k¦]³ñb¸oy¸×=`¹×¸œ[ßÓù¤êDï²s aÆÀ8šF¯Ñg
-aAÙĞ¯t^ï˜ãŞbX+[“#TÔ>Ô”
-ÙâùåŠƒ¢  ¸ÂsSâc˜Í·ÒØÒ”’²mÆÙRˆ“J¾Æ!/Bƒ”|E3u³$£ùÒqƒqlˆ[NÛàQ÷€,ñ3N]Q“†mQóÑÕÍ:‡‰ÒîctÇ¸—UnñÙQGiºà{?)„©æ;J2u–	D£b—|Qö¸·ºVjøÖÚšmtÜ%º–Cœ b{ÇKÅ!ğøj“j_|åÏ.¼MMWè§|‰¹Èì(EÕt
-Z<–ZÌø*å76#ØìŠ<A°oÏß![<4 àÿY\ÿƒ‘È]T†õXLäbº§Y@WÁñ3¿W‰Ä–?DwA·AQÖM?¡ØÖÌœæ‹ÿ‰‘ı†£üv õtRW{oJë¼¢óy@j“±/–7ß7…x24ÒâdßŠ­şåØ­óâ"E¢š:1Œ»o) mí4ò_£9‰Dîˆp£€é’.‹Ø‘ØÁÑa×…åËC<ì³cÍÕL9ÕbaÉípiÓ²9ÿ9FÖ$„a¤p·1uÍ0gĞ-%[û® Çjí•+ æÎÚ%ª­Ç¬R\°ñK®­›B«‰ŒÖ‹Î5kã¤æã)¸ä¶Ëiÿío«Ÿ”ÕïP”B‡Üäâù"G¦ .¡irq@è¸"aLf~°B1^r)I@˜FğCjÀáp%w$?9ƒÅ?†L.Ôò·ÄKO.#vd‹3£†»ÂÑ“BFi®_ˆ£ î/	»ñÁVäTš=,”Ê¨ò³]1>‡ûçj¡—t–èÕ,”ÜÔ™à[2åy±õxîÒ("®Übd(²Ğ â>yˆÄ£¼9/–›J€ÛcÂ–»g%ÈRù$«J‹'à  "MÎU˜<Q+¤¨ïÇr)X«(SVö€~Ì!x¥Ö)×gáK÷?+iy$7=ŠKÄtÌeâ\¥)¹1”¹lRyşv§¯ægpw·k3ÈjfİSÓAY“œŒu&Û"bu2ó5öpBŠbkïWJ3É… â“[%àÒ›õ¸•‹Õ$*ó¦Ü%6Ösí
-æ
-„Õ^FãÆ½¨xïãq/¤ß»;mU-…!Ç½Iä‡`+¿Cü$À§ô{ÙP_m^ı  ÿÿ ı“­î
+                   xœì[[oã6~Ï¯àz±=ÙÎmvÆu2:6@§(&ô¡ØZ¢mm$R å$^×ÿ})R_D*“[Óh'%^Îå;çã¡Ò—a!~Å19Yú´³‡j¯Vrë¡dáí÷gsÀ‹¦(%·©w+Ğ„ÑÔ³(@)ÇT„iÈ¨‡£Í“„p‚ü9Œ{	iJxëeDÄ!½`~ˆ£‹ùøÑÉÉ	j'L¤¢mù¡O¨5z8îııA6ÕìÉÑ`€ÆŒ„ëJoZÖŞ‡¨¥zû_H}ÕÙŒ]>TÏnfaJô˜‚ºí×÷Ù]Õ4ŸÖ~ú›”ê,•¸ÔM/"tšÎVİ½Q<OSFëze¯ÔÁèOQè_,;]trŠ–Hôl]=¶˜1ºéşP´“ˆø)	~ë 4íĞyAóªn¹UÃÔ«µLsÅ(‰1ÎuWXçî/Ùn9I^‚á"N"œ†×ä®läğjÂæú&`_3±3Ö·½IĞ;\Zï‰§s¡C¡AH§íîıØú¨„×§{;Û—ı·Ô˜‚µ¹¢3N0zÛß½ğtY2×Ö$"·Ş>’rDìÆ[xx200‘²Ø>gQ4Æ‰ûZQÂ½ıVô–µl¨ŞA6â™úz`ınsm‰÷!3OŸ(7)Œ,²ên1£¬uú+CØ—„„š=RSîi=ÔİãµM¯´°'Ù·4!Ûgz]Wdq²”ßôÂ`U]åPëúö~İ	3_W5Xsåê<¨Õä.ÁJ£Aÿ	'oLÒB(‚AbQõ­pêú‡éĞÊ Và¥uúc&ƒ9ø'…WÑŸ¢¶¼i¯F}ÙËTÃü±?Hnÿ³f&%óÈ†öÁÅ @œ¥`‘”Ü Ïp×©¶t{)û…ù8")@èHóh7™¢ƒÉé“e€MK8BÓÏ0f‘¸ô¬İ¸?õ)Ô–èà•z¾y(­vaÿªT7Ê!²™ÙªqCšÌSÇ—J‰£=\™ëGsü:FÄî¿,­ÏÊä+3L§ĞK‡¨ŒÅ¤#•ş:¤—b>%iOYŞªWb&3ğ'ÂOZºOÈd§`àIBŸ¿ ÊÒĞ'½^Ï}õ%ŞxÈ–
+0:¶"¨4ñPÅl³HÏæiRâQF	LâÑpİ6\çØw¶•m07ÅIssKO«×Z²
+†D¤Ğ>É"©IHUm¿3¨ÿØÄCÓì¤¢NHSUš*5Ê™ Şû<'3Oò@ši­£†y«Ñ{¸˜»è‘Lƒ&!‘6qw¥9ğµ/¾WÍKåØí¶T¯]U>úÁè/Ï¹Ÿ\…˜úäá4çX¼ê’üé.Y³Å,UÜ"ƒa0,ğAe%ŒÓ1ÜúÍsó5`Zİ“%ÖâŠ¦’Õ`‘·h£T·APşŠƒİJ¢]¡Õnfìj_d«Í9G#s·_ w²Ùn-…æšViêõÛ`nü®²%ôÏìQİ+¹Ó«’ìNõŞ”Ş©şîü.BŸ40=
+ÇË†ßJòÖšËÓóÃ‰„¶û¡yÆ"_yŞ+Ï{åy•Nšç)×ƒ¬Ì¸ ùk+2æ¯tÏáz¥{¯tïî¯>ºg Bò½&6_-n”H_!¯¬O_YŸÊÿ_*ís`u¦Bú´N—°QÄ¦SÜ+«3«’´†iJêà“¿7¥Ëä‡ş©%Ñ€r¤3x‡>t¿‹Ğ9µ0—DŸ‰>ƒâÈ…Æ; Ãz–Â\rUÛl–8¨– Hk¡áÇàD°èšf£ 2ŒyÖh ÖÎLÁ0»«Óe1Ù§ Â‡™ÉÉ`5Dj.šÿ@Ø“w>÷)ãÏ)NÎÂSsˆ¢íJwó”¤–CÅµÜi@oŞ8æ0•§".Ê3ïdşı®d÷ÂEŒ!WèHÉâŸ#ÑyÎLÄ®¾ q(Ä}é/Ç“\yêÉ¿*sø¸ÈçlİHFÜŞt’º#`>xfXsÔ¬nèšÆ¼Æp¦¶êóaZW_XÇc“1!}ÊM´úÛgQqæm¡5pİ<™*ew™ˆé•7¨
+[Ç©ôë²K5úw(Rá*[vÇhÿU2¹·fÛ5Í7â­ˆ·º',ÿ
+—w&Ÿ4C™]v$ÌÏ¤¦Ñô…AGXR6ô›Ö;æ¨?;¬•­ÍvÔ>Ö”JÙâéÅB€¢  øÂ[âc™Í÷Ò<p=¥©$-eÛŒ³İK!N)øš€¼L
+RòIíÔÍ‘ŒK“ÄÆq!nmƒdİ²Ä/8õ8DMwdÍÇT{V[ê6Jw¼Ñí7à^NP´s‹Ï:*ÓßƒüYJ!Î¼°ØQR©³J »Ô‹ªÇ­ÕµJÃ÷ÖÖ\£ã&™0õ´â$Û;A&‰Ç—‹„¬Pçüó°xv¬ºh¼@?K,DæF)vM§¤Å}¥ÅœßÈ¡2~ã2‚Ë®Èû¦ñü=rÅC
+şÅâúïœP¶3¬'r"ÓÕ8Íº_°ü½
+•[şİ%İE=hX·ı„b]3S˜/ÿ'3D!õ‹Û¥§£ú¸Ú[Yç%›N#Rû›Œmñ´ºAøÁºAxPŠ'‡6CšmÛCqÕ¿»uZ^¤LÔ@SG–q7á-´µ¦S@ş+4%Tæ'	š ˜Î9ªˆMå¾Œ>û>,_â±`ŸkŞÍ”3-––Üù‡P6­JÓOcäMRV
+×pÓÔÜsz•$bmßô¸[{Õ
+ˆ}ƒ³v‰zë1¯—lCş’kmã¦Ôj#£õ¢³AÍÒ:i ùx.¹nÀjÚ?Óímõ“rúİ¢Š2è0“;;¹È‘+€Äsh:;¿Gè¸$qÂ8æa´@	%I@„Qø!5ğ¸’?Ã)R¿ŸœÀâCÎÎõò×$ÈŸ¿DìÈgGé“BFe®_‰§!î/¿ÁVÔTKš?,”ª¨Šó]òp:…û—z¡l’šÕŞ'Xh¹é3Á7d, ó rë)!ğÜg”_í?q2™ ñ£<DâQİœ—ËÍ$ Ü1aÍİód¥|’W%ËÅ“pP‘&ç*lhRÖ÷c¹¬U–©%+{@?Cæ½DÒëTësğ¥»Ÿ•t<’›Å%r:ö²Nù®Ö”ZÈ¹Ê^6Ùyşv£¯ægp7·k3Èkf½cÛAY›œ¬u&×"âîdæ[à””ÅÖÙ®”f’+Ä§¶*Àe69êq««MTöM¹l­çºí§½ŒÆ[5°ãı­Gı˜I|ïm´íj)9êŸÑ0[ùâ'>eŞË‡êş°·Úû?   ÿÿ v+y
