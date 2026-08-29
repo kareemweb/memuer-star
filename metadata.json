@@ -1,0 +1,16 @@
+{
+  "name": "Memuer | Social+",
+  "description": "Ultra-secure, fast, and minimalist messaging platform with end-to-end encryption, real-time video calls, high-fidelity sound engine, and AI assistance (v4.0 Star Build).",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "notifications",
+    "display-capture"
+  ],
+  "majorCapabilities": [
+    "real-time-chat",
+    "video-calling",
+    "e2e-encryption",
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
