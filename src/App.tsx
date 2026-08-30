@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Music, MessageSquare, Pencil, Trash2, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, ChevronDown, ExternalLink } from 'lucide-react';
+import { Music, MessageSquare, Users, Settings, Edit3, Trash2, PinOff, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, ChevronDown, ExternalLink } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from './i18n/LanguageContext';
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
@@ -7,14 +7,13 @@ import { useAuth } from './hooks/useAuth';
 import { usePeer } from './hooks/usePeer';
 import { db, auth, handleFirestoreError, OperationType, isDefaultSandbox } from './lib/firebase';
 import { 
-  collection, query, where, onSnapshot, addDoc, 
+  collection, query, where, onSnapshot, addDoc, deleteField, 
   serverTimestamp, doc, setDoc, orderBy, limit, 
   getDocs, getDoc, updateDoc, deleteDoc,
   Timestamp,
-  getDocFromServer,
-  deleteField
+  getDocFromServer
 } from 'firebase/firestore';
-import { ChatSession, Message as MessageType, UserProfile, FriendRequest, ActiveCallData } from './types';
+import { ChatSession, Message as MessageType, UserProfile, FriendRequest } from './types';
 import { 
   encryptMessage, decryptMessage, getStoredKeyPair, generateKeyPair, storeKeyPair,
   generateSymmetricKey, encryptSymmetric, decryptSymmetric 
@@ -24,8 +23,6 @@ import { format } from 'date-fns';
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { VoiceMessagePlayer } from './components/VoiceMessagePlayer';
-import { useWorldCup } from './context/WorldCupContext';
-import { WorldCupMatchTracker } from './components/WorldCupMatchTracker';
 import { MemuerSocial } from './components/MemuerSocial';
 import { CyberStarsBackground } from './components/CyberStarsBackground';
 import { CallCenterAdminPanel } from './components/CallCenterAdminPanel';
@@ -428,7 +425,8 @@ export default function App() {
   });
 
   const themeName = user?.preferences?.theme || localTheme || 'liquidglass';
-  const isThemeAnimated = (themeName === 'luxury' || themeName === 'egypt') ? false : (themeName === 'liquidglass' ? true : user?.preferences?.animatedTheme !== false);
+  const isAllAnimationsStopped = !!(user?.preferences?.stopAllAnimations || user?.preferences?.disableAllAnimations);
+  const isThemeAnimated = isAllAnimationsStopped ? false : ((themeName === 'luxury' || themeName === 'egypt') ? false : (themeName === 'liquidglass' ? true : user?.preferences?.animatedTheme !== false));
   const animationLook = user?.preferences?.animationLook || (
     themeName === 'midnight' ? 'cyber' :
     themeName === 'forest' ? 'nebula' :
@@ -436,9 +434,9 @@ export default function App() {
   );
   const starsSpeed = user?.preferences?.starsSpeed || 2;
   // Cyber stars effect is active for Aurora look (or when Cyber Stars is explicitly enabled)
-  const isCyberStarsActive = themeName !== 'luxury' && themeName !== 'egypt' && isThemeAnimated && (animationLook === 'aurora' || animationLook === 'stars' || animationLook === 'cyber_stars' || themeName === 'cyber_stars');
-  const cursorFollowStars = user?.preferences?.cursorFollowStars ?? true;
-  const touchSparkles = user?.preferences?.touchSparkles ?? true;
+  const isCyberStarsActive = !isAllAnimationsStopped && themeName !== 'luxury' && themeName !== 'egypt' && isThemeAnimated && (animationLook === 'aurora' || animationLook === 'stars' || animationLook === 'cyber_stars' || themeName === 'cyber_stars');
+  const cursorFollowStars = !isAllAnimationsStopped && (user?.preferences?.cursorFollowStars ?? true);
+  const touchSparkles = !isAllAnimationsStopped && (user?.preferences?.touchSparkles ?? true);
 
   const getThemeModalClasses = () => {
     switch (themeName) {
@@ -877,7 +875,7 @@ export default function App() {
   };
 
   const renderAnimatedThemeBackground = () => {
-    if (themeName === 'luxury' || themeName === 'egypt' || !isThemeAnimated) return null;
+    if (isAllAnimationsStopped || themeName === 'luxury' || themeName === 'egypt' || !isThemeAnimated) return null;
 
     if (isCyberStarsActive) {
       return (
@@ -1037,10 +1035,11 @@ export default function App() {
   const [groupCallBusyNotice, setGroupCallBusyNotice] = useState<string | null>(null);
   const [activeCallStream, setActiveCallStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
-  const [remoteStreams, setRemoteStreams] = useState<Record<string, { peerId: string; uid?: string; name?: string; photoURL?: string; stream: MediaStream }>>({});
-  const [editingMessage, setEditingMessage] = useState<{ id: string; text: string } | null>(null);
-  const [showParticipantsList, setShowParticipantsList] = useState<boolean>(false);
-  const peerCallsRef = useRef<Map<string, any>>(new Map());
+  const [groupRemoteStreams, setGroupRemoteStreams] = useState<Record<string, { peerId: string; uid: string; stream: MediaStream; name: string; photoURL?: string; isMuted?: boolean; isVideoOff?: boolean }>>({});
+  const meshCallsRef = useRef<Map<string, any>>(new Map());
+  const [isCallParticipantsOpen, setIsCallParticipantsOpen] = useState(false);
+  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingMessageText, setEditingMessageText] = useState<string>('');
 
   // Non-image file preview states
   const [previewingFile, setPreviewingFile] = useState<{
@@ -1472,7 +1471,8 @@ export default function App() {
   );
 
   const isUserCallCenterMe = !!(
-    user && user.role === 'callcenter'
+    auth.currentUser?.email === 'koke.kozkoz@gmail.com' ||
+    (user && (user.role === 'callcenter' || user.role === 'admin' || user.role === 'owner' || user.role === 'headowner'))
   );
 
   useEffect(() => {
@@ -1640,18 +1640,18 @@ export default function App() {
 
   const { 
     peer, 
-    myPeerId,
+    myPeerId, 
     incomingCall, 
     peerError, 
     startCall, 
-    answerCall,
-    callPeer, 
+    answerCall, 
     connectToPeer,
     dataConnection,
     setDataConnection,
     clearIncomingCall, 
     clearPeerError, 
-    streamRef 
+    streamRef,
+    registerIncomingCallHandler
   } = usePeer(user?.uid);
 
   useEffect(() => {
@@ -1661,20 +1661,6 @@ export default function App() {
       setTimeout(() => setAuthError(null), 5000);
     }
   }, [authError, setAuthError]);
-
-  
-  // Sync mute / camera status to active call in Firestore
-  useEffect(() => {
-    if (!calling || !user?.uid) return;
-    const currentChatId = calling.chatId || activeChat?.id;
-    if (!currentChatId) return;
-
-    const updateData: Record<string, any> = {};
-    updateData[`activeCall.joinedUsers.${user.uid}.isAudioMuted`] = isMuted;
-    updateData[`activeCall.joinedUsers.${user.uid}.isVideoOff`] = isCameraOff;
-
-    updateDoc(doc(db, 'chats', currentChatId), updateData).catch(console.warn);
-  }, [isMuted, isCameraOff, calling, user?.uid, activeChat?.id]);
 
   const handleLogout = async () => {
     if (user?.uid) {
@@ -2098,249 +2084,181 @@ export default function App() {
   const responsiveButtonSize = "w-10 h-10 sm:w-12 sm:h-12";
   const responsiveIconSize = "w-4 h-4 sm:w-5 sm:h-5";
 
-  const handleStartCall = async (type: 'voice' | 'video', targetChatParam?: ChatSession) => {
-    const targetChat = targetChatParam || activeChat;
-    if (!targetChat || !user) return;
-    if (targetChat.participants?.includes('memuer-call-center') || targetChat.id?.includes('memuer-call-center')) {
+  const handleStartCall = async (type: 'voice' | 'video') => {
+    if (!activeChat || !user) return;
+    if (activeChat.participants?.includes('memuer-call-center') || activeChat.id?.includes('memuer-call-center')) {
       setIsCallCenterCallActive(true);
       return;
     }
     setIsCameraOff(type === 'voice');
     setIsScreenSharing(false);
     callStartTimeRef.current = null;
-    setRemoteStreams({});
-    setRemoteStream(null);
 
-    const isGroup = targetChat.type === 'group';
-    const callId = `call_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
-    const activeCallData: ActiveCallData = {
-      callId,
-      chatId: targetChat.id,
-      callerId: user.uid,
-      callerName: user.displayName || 'User',
-      callerPhoto: user.photoURL || '',
-      type,
-      status: 'active',
-      createdAt: new Date().toISOString(),
-      isGroup,
-      groupName: targetChat.name || '',
-      declinedBy: {},
-      joinedUsers: {
-        [user.uid]: {
-          name: user.displayName || 'User',
-          peerId: myPeerId || '',
-          photoURL: user.photoURL || '',
-          joinedAt: new Date().toISOString(),
-          isAudioMuted: false,
-          isVideoOff: type === 'voice'
-        }
-      },
-      allParticipants: targetChat.participants || []
-    };
-
-    try {
-      const constraints = getMediaConstraints(type, callQuality);
-      let stream: MediaStream;
+    // Support for Group Calls (Rings all participants in the group)
+    if (activeChat.type === 'group') {
       try {
+        const callId = `group_call_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        await updateDoc(doc(db, 'chats', activeChat.id), {
+          activeCall: {
+            callId,
+            callerId: user.uid,
+            callerName: user.displayName || 'User',
+            callerPhoto: user.photoURL || '',
+            type,
+            status: 'active',
+            createdAt: new Date().toISOString(),
+            declinedBy: {},
+            joinedUsers: {
+              [user.uid]: {
+                name: user.displayName || 'User',
+                joinedAt: new Date().toISOString(),
+                photoURL: user.photoURL || '',
+                peerId: myPeerId || '',
+                isMuted: false,
+                isVideoOff: type === 'voice'
+              }
+            },
+            allParticipants: activeChat.participants || []
+          }
+        });
+
+        const constraints = getMediaConstraints(type, callQuality);
+        let stream: MediaStream;
         if (type === 'video') {
           stream = await navigator.mediaDevices.getUserMedia(constraints);
         } else {
           stream = await navigator.mediaDevices.getUserMedia({ audio: constraints.audio });
           const blankTrack = createBlankVideoTrack();
-          if (blankTrack) stream.addTrack(blankTrack);
+          if (blankTrack) {
+            stream.addTrack(blankTrack);
+          }
         }
-      } catch (mediaErr) {
-        console.warn("Primary media constraint failed, falling back to standard audio/video:", mediaErr);
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
-      }
-      streamRef.current = stream;
-      setActiveCallStream(stream);
+        streamRef.current = stream;
+        setActiveCallStream(stream);
 
-      // Signal active call in Firestore
-      await updateDoc(doc(db, 'chats', targetChat.id), {
-        activeCall: activeCallData
-      });
-
-      if (isGroup) {
-        setCalling({
-          type,
+        setCalling({ 
+          type, 
           isGroup: true,
-          chatId: targetChat.id,
-          groupName: targetChat.name || (isAr ? 'Ù…ÙƒØ§Ù„Ù…Ø© Ø¬Ù…Ø§Ø¹ÙŠØ©' : 'Group Call'),
+          chatId: activeChat.id,
+          groupName: activeChat.name || (isAr ? 'Ù…ÙƒØ§Ù„Ù…Ø© Ø¬Ù…Ø§Ø¹ÙŠØ©' : 'Group Call'),
           isWaitingForUsers: false,
-          user: {
-            uid: targetChat.id,
-            displayName: targetChat.name || (isAr ? 'Ù…ÙƒØ§Ù„Ù…Ø© Ø¬Ù…Ø§Ø¹ÙŠØ©' : 'Group Call'),
-            photoURL: targetChat.photoURL || '',
+          user: { 
+            uid: activeChat.id, 
+            displayName: activeChat.name || (isAr ? 'Ù…ÙƒØ§Ù„Ù…Ø© Ø¬Ù…Ø§Ø¹ÙŠØ©' : 'Group Call'),
+            photoURL: activeChat.photoURL || '',
             status: isAr ? 'ØºØ±ÙØ© Ø¬Ù…Ø§Ø¹ÙŠØ© Ù‚ÙŠØ¯ Ø§Ù„Ø§ØªØµØ§Ù„...' : 'Group Room Ringing...',
             isOnline: true,
             lastSeen: new Date().toISOString(),
             publicKey: ''
-          }
+          } 
         });
-      } else {
-        const recipientId = targetChat.participants.find(id => id !== user.uid);
-        const recipient = contacts.find(c => c.uid === recipientId) || {
-          uid: recipientId || '',
-          displayName: targetChat.name || 'User',
-          photoURL: targetChat.photoURL || '',
-          isOnline: true,
-          lastSeen: new Date().toISOString(),
-          publicKey: '',
-          status: 'Outgoing Call'
-        };
-
-        setCalling({
-          type,
-          user: recipient,
-          chatId: targetChat.id,
-          isIncoming: false,
-          isConnecting: true,
-          isGroup: false
-        });
-
-        // Direct call attempt if peer ID is known
-        if (recipient.currentPeerId) {
-          try {
-            const { call } = await startCall(recipient.currentPeerId, type, constraints);
-            connectToPeer(recipient.currentPeerId);
-            setCalling(prev => prev ? { ...prev, callObj: call } : null);
-            call.on('stream', (rStream: MediaStream) => {
-              callStartTimeRef.current = Date.now();
-              setRemoteStream(rStream);
-              setRemoteStreams(prev => ({
-                ...prev,
-                [recipient.uid]: {
-                  peerId: recipient.currentPeerId!,
-                  uid: recipient.uid,
-                  name: recipient.displayName,
-                  photoURL: recipient.photoURL,
-                  stream: rStream
-                }
-              }));
-              setCalling(prev => prev ? { ...prev, isConnecting: false } : null);
-            });
-            call.on('close', () => cleanupCall());
-            call.on('error', (e: any) => console.warn("Direct peer error:", e));
-          } catch (e) {
-            console.warn("Direct peer connection waiting for answer:", e);
-          }
-        }
+        return;
+      } catch (err) {
+        console.error("Failed to signal group call:", err);
+        setErrorMessage(isAr ? "ØªØ¹Ø°Ø± Ø¨Ø¯Ø¡ Ø§Ù„Ù…ÙƒØ§Ù„Ù…Ø© Ø§Ù„Ø¬Ù…Ø§Ø¹ÙŠØ©" : "Could not initiate group signal.");
+        return;
       }
+    }
+
+    // Direct 1-1 Call
+    const recipientId = activeChat.participants.find(id => id !== user.uid);
+    const recipient = contacts.find(c => c.uid === recipientId);
+    if (!recipient) return;
+
+    setCalling({ 
+      type, 
+      user: recipient,
+      chatId: activeChat.id,
+      isIncoming: false,
+      isConnecting: true
+    });
+
+    try {
+      const targetPeerId = recipient.currentPeerId;
+      if (!targetPeerId) {
+        setErrorMessage(`${recipient.displayName} has no active secure signaling ID. Try refreshing or wait for them to reconnect.`);
+        setTimeout(() => setErrorMessage(null), 5000);
+        setCalling(null);
+        return;
+      }
+
+      const constraints = getMediaConstraints(type, callQuality);
+      const { call, stream } = await startCall(targetPeerId, type, constraints);
+      setActiveCallStream(stream);
+      connectToPeer(targetPeerId);
+      setCalling(prev => ({ ...prev!, callObj: call, isConnecting: false }));
 
       if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
       callTimeoutRef.current = setTimeout(() => {
-        console.log("Call timed out - no response from participants");
+        console.log("Call timed out - no response from recipient");
         handleDeclineCall('timeout');
       }, 45000);
 
+      call.on('stream', (rStream: MediaStream) => {
+        console.log("Remote stream received");
+        callStartTimeRef.current = Date.now();
+        setRemoteStream(rStream);
+      });
+
+      call.on('error', (err: any) => {
+        console.error("Call error:", err);
+        setErrorMessage("Connection failed. The other user might have disconnected.");
+        cleanupCall();
+      });
+
+      call.on('close', () => cleanupCall());
     } catch (err: any) {
-      console.error("Failed to start call:", err);
+      console.error("Call failed:", err);
       if (err.name === 'NotAllowedError' || err.message?.includes('Permission denied')) {
-        setErrorMessage(isAr ? "ØªØ¹Ø°Ø± ØªØ´ØºÙŠÙ„ Ø§Ù„ÙƒØ§Ù…ÙŠØ±Ø§ Ø£Ùˆ Ø§Ù„Ù…ÙŠÙƒØ±ÙˆÙÙˆÙ†. ÙŠØ±Ø¬Ù‰ Ø§Ù„ØªØ­Ù‚Ù‚ Ù…Ù† Ø£Ø°ÙˆÙ†Ø§Øª Ø§Ù„Ù…ØªØµÙØ­." : "Could not start audio/video. Please check your camera/microphone permissions.");
+        setErrorMessage("Could not start audio/video. Please check your camera/microphone permissions.");
       } else {
-        setErrorMessage(isAr ? "ØªØ¹Ø°Ø± Ø¨Ø¯Ø¡ Ø§Ù„Ù…ÙƒØ§Ù„Ù…Ø©. ÙŠØ±Ø¬Ù‰ Ø§Ù„ØªØ­Ù‚Ù‚ Ù…Ù† Ø§Ù„Ø£Ø¬Ù‡Ø²Ø© ÙˆØ§Ù„ØªÙˆØµÙŠÙ„." : "Could not start audio/video source. Please check hardware and permissions.");
+        setErrorMessage("Could not start audio/video source. Please check hardware and permissions.");
       }
       setTimeout(() => setErrorMessage(null), 5000);
-      cleanupCall();
+      setCalling(null);
     }
   };
 
   const handleAnswerCall = async () => {
     stopRingtoneLoop();
-    if (callTimeoutRef.current) {
-      clearTimeout(callTimeoutRef.current);
-      callTimeoutRef.current = null;
+    if (!calling?.callObj) {
+      console.warn("No call object found to answer");
+      return;
     }
-    if (!calling || !user) return;
-
-    const targetChatId = calling.chatId || activeChat?.id;
-    if (!targetChatId) return;
 
     setIsCameraOff(calling.type === 'voice');
     setIsScreenSharing(false);
     setCalling(prev => prev ? { ...prev, isIncoming: false, isConnecting: true } : null);
 
+    calling.callObj.on('close', () => {
+      console.log("Call closed by remote while answering");
+      cleanupCall();
+    });
+
+    calling.callObj.on('error', (err: any) => {
+      console.error("Call error while answering:", err);
+      setErrorMessage("Disconnected while answering the call.");
+      cleanupCall();
+    });
+
     try {
       const constraints = getMediaConstraints(calling.type, callQuality);
-      let stream: MediaStream;
-      try {
-        if (calling.type === 'video') {
-          stream = await navigator.mediaDevices.getUserMedia(constraints);
-        } else {
-          stream = await navigator.mediaDevices.getUserMedia({ audio: constraints.audio });
-          const blankTrack = createBlankVideoTrack();
-          if (blankTrack) stream.addTrack(blankTrack);
-        }
-      } catch {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: calling.type === 'video' });
-      }
-      streamRef.current = stream;
+      const stream = await answerCall(calling.callObj, constraints);
       setActiveCallStream(stream);
       callStartTimeRef.current = Date.now();
 
-      // 1. Update Firestore joinedUsers
-      await updateDoc(doc(db, 'chats', targetChatId), {
-        [`activeCall.joinedUsers.${user.uid}`]: {
-          name: user.displayName || 'User',
-          peerId: myPeerId || '',
-          photoURL: user.photoURL || '',
-          joinedAt: new Date().toISOString(),
-          isAudioMuted: false,
-          isVideoOff: calling.type === 'voice'
-        }
+      calling.callObj.on('stream', (rStream: MediaStream) => {
+        console.log("Remote stream received (answered side)");
+        setRemoteStream(rStream);
+        setCalling(prev => prev ? { ...prev, isConnecting: false } : null);
       });
-
-      // 2. If we have callObj from peer, answer it
-      if (calling.callObj) {
-        calling.callObj.answer(stream);
-        calling.callObj.on('stream', (rStream: MediaStream) => {
-          setRemoteStream(rStream);
-          const callerUid = calling.callObj.peer.split('_')[0] || calling.user.uid;
-          setRemoteStreams(prev => ({
-            ...prev,
-            [callerUid]: {
-              peerId: calling.callObj.peer,
-              uid: callerUid,
-              name: calling.user.displayName,
-              photoURL: calling.user.photoURL,
-              stream: rStream
-            }
-          }));
-          setCalling(prev => prev ? { ...prev, isConnecting: false } : null);
-        });
-        calling.callObj.on('close', () => cleanupCall());
-        calling.callObj.on('error', (err: any) => console.warn("CallObj error:", err));
-      } else {
-        // Connect to caller/participants peerId from Firestore
-        const chatDoc = chats.find(c => c.id === targetChatId);
-        const activeCall = chatDoc?.activeCall;
-        const callerId = activeCall?.callerId;
-        const callerPeerId = activeCall?.joinedUsers?.[callerId]?.peerId || contacts.find(c => c.uid === callerId)?.currentPeerId;
-        if (callerPeerId && peer) {
-          const { call } = await startCall(callerPeerId, calling.type, constraints);
-          connectToPeer(callerPeerId);
-          setCalling(prev => prev ? { ...prev, callObj: call } : null);
-          call.on('stream', (rStream: MediaStream) => {
-            setRemoteStream(rStream);
-            setRemoteStreams(prev => ({
-              ...prev,
-              [callerId]: {
-                peerId: callerPeerId,
-                uid: callerId,
-                name: activeCall?.callerName || 'Host',
-                photoURL: activeCall?.callerPhoto || '',
-                stream: rStream
-              }
-            }));
-            setCalling(prev => prev ? { ...prev, isConnecting: false } : null);
-          });
-          call.on('close', () => cleanupCall());
-        }
-      }
     } catch (err: any) {
       console.error("Answer failed:", err);
-      setErrorMessage(isAr ? "ØªØ¹Ø°Ø± Ù‚Ø¨ÙˆÙ„ Ø§Ù„Ù…ÙƒØ§Ù„Ù…Ø©. ÙŠØ±Ø¬Ù‰ Ø§Ù„ØªØ­Ù‚Ù‚ Ù…Ù† Ø§Ù„ÙƒØ§Ù…ÙŠØ±Ø§/Ø§Ù„Ù…ÙŠÙƒØ±ÙˆÙÙˆÙ†." : "Could not answer call. Check permissions.");
+      if (err.name === 'NotAllowedError' || err.message?.includes('Permission denied')) {
+        setErrorMessage("Could not start audio/video. Please check your camera/microphone permissions.");
+      } else {
+        setErrorMessage("Could not start audio/video source. Please check hardware and permissions.");
+      }
       setTimeout(() => setErrorMessage(null), 5000);
       cleanupCall();
     }
@@ -2350,56 +2268,71 @@ export default function App() {
     const resolutions = {
       '360p': { width: { ideal: 640 }, height: { ideal: 360 } },
       '720p': { width: { ideal: 1280 }, height: { ideal: 720 } },
-      '1080p': { width: { ideal: 1920 }, height: { ideal: 1080 } },
+      '1080p': { width: { ideal: 1920 }, height: { ideal: 1080 } }
     };
-
+    
     return {
       video: type === 'video' ? {
-        ...resolutions[quality],
+        ...resolutions[quality.resolution],
         frameRate: { ideal: 30 }
       } : false,
       audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true,
+        echoCancellation: quality.echoCancellation,
+        noiseSuppression: quality.noiseSuppression
       }
     };
   };
 
-  const cleanupCall = async () => {
+  const stopAllSounds = () => {
     stopRingtoneLoop();
+    if (outgoingToneRef.current) {
+      outgoingToneRef.current.pause();
+      outgoingToneRef.current.currentTime = 0;
+    }
+  };
+
+  const cleanupCall = async () => {
+    stopAllSounds();
     if (callTimeoutRef.current) {
       clearTimeout(callTimeoutRef.current);
       callTimeoutRef.current = null;
     }
-    callStartTimeRef.current = null;
-
-    const currentChatId = calling?.chatId || activeChat?.id;
-    if (currentChatId && user) {
+    
+    if (calling?.callObj) {
       try {
-        const chatDoc = chats.find(c => c.id === currentChatId);
-        if (chatDoc?.activeCall) {
-          const joinedUsers = chatDoc.activeCall.joinedUsers || {};
-          const remainingUsers = Object.entries(joinedUsers).filter(([uid, data]: [string, any]) => uid !== user.uid && data && data.joinedAt);
+        calling.callObj.close();
+      } catch (e) {
+        console.warn("Error closing call object:", e);
+      }
+    }
 
-          if (!calling?.isGroup || chatDoc.activeCall.callerId === user.uid || remainingUsers.length === 0) {
-            await updateDoc(doc(db, 'chats', currentChatId), {
-              activeCall: null
-            });
-          } else {
-            const updateData: any = {};
-            updateData[`activeCall.joinedUsers.${user.uid}`] = deleteField();
-            await updateDoc(doc(db, 'chats', currentChatId), updateData);
-          }
+    // Close all multi-party mesh calls
+    meshCallsRef.current.forEach((call: any) => {
+      try { call.close(); } catch (_) {}
+    });
+    meshCallsRef.current.clear();
+    setGroupRemoteStreams({});
+    setIsCallParticipantsOpen(false);
+
+    if (activeChat?.type === 'group' && activeChat.activeCall && user) {
+      try {
+        const remainingUsers = Object.keys(activeChat.activeCall.joinedUsers || {}).filter(uid => uid !== user.uid);
+        if (remainingUsers.length === 0 || (activeChat.activeCall.callerId === user.uid && remainingUsers.length === 0)) {
+          await updateDoc(doc(db, 'chats', activeChat.id), {
+            activeCall: null
+          });
+        } else {
+          const updateData: any = {};
+          updateData[`activeCall.joinedUsers.${user.uid}`] = deleteField();
+          await updateDoc(doc(db, 'chats', activeChat.id), updateData);
         }
       } catch (e) {
-        console.warn("Failed to update activeCall during cleanup:", e);
+        console.error("Failed to update group call state on leaving:", e);
       }
     }
 
     if (streamRef.current) {
       streamRef.current.getTracks().forEach(track => track.stop());
-      streamRef.current = null;
     }
     if (screenStreamRef.current) {
       screenStreamRef.current.getTracks().forEach(track => track.stop());
@@ -2410,14 +2343,9 @@ export default function App() {
       setDataConnection(null);
     }
 
-        peerCallsRef.current.forEach((call) => {
-      try { call.close(); } catch (_) {}
-    });
-    peerCallsRef.current.clear();
     clearIncomingCall();
     setActiveCallStream(null);
     setRemoteStream(null);
-    setRemoteStreams({});
     setCalling(null);
     setIsCallSettingsOpen(false);
     setIsMuted(false);
@@ -2445,13 +2373,13 @@ export default function App() {
       }
     }
 
+    // Direct 1-1 or Group Call logging
     if (calling && user) {
       const isGroup = calling.isGroup || activeChat?.type === 'group';
       const effectiveChatId = calling.chatId || activeChat?.id || '';
-      const currentChat = chats.find(c => c.id === effectiveChatId) || activeChat;
       
       let status: 'answered' | 'declined' | 'missed' | 'cancelled' | 'busy' = 'declined';
-      if (remoteStream || Object.keys(remoteStreams).length > 0 || duration > 0) {
+      if (remoteStream || duration > 0) {
         status = 'answered';
       } else if (calling.isIncoming) {
         status = reason === 'declined' ? 'declined' : 'missed';
@@ -2459,33 +2387,53 @@ export default function App() {
         status = (reason === 'declined' || reason === 'busy') ? 'declined' : 'cancelled';
       }
 
-      if (isGroup && currentChat?.activeCall) {
-        if (calling.isIncoming && user) {
-          const updateData: any = {};
-          updateData[`activeCall.declinedBy.${user.uid}`] = {
-            name: user.displayName || 'User',
-            declinedAt: new Date().toISOString()
-          };
-          updateDoc(doc(db, 'chats', effectiveChatId), updateData).catch(console.warn);
+      if (isGroup) {
+        const targetChat = chats.find(c => c.id === effectiveChatId) || activeChat;
+        if (targetChat?.activeCall) {
+          if (calling.isIncoming && user) {
+            const updateData: any = {};
+            updateData[`activeCall.declinedBy.${user.uid}`] = {
+              name: user.displayName || 'User',
+              declinedAt: new Date().toISOString()
+            };
+            updateDoc(doc(db, 'chats', effectiveChatId), updateData).catch(console.warn);
+          } else if (user && !calling.isIncoming) {
+            // Leaving user: remove self from joinedUsers, do NOT terminate call if others remain
+            const joinedMap = targetChat.activeCall.joinedUsers || {};
+            const remainingUids = Object.keys(joinedMap).filter(uid => uid !== user.uid);
+            if (remainingUids.length === 0) {
+              updateDoc(doc(db, 'chats', effectiveChatId), { activeCall: null }).catch(console.warn);
+            } else {
+              const updateData: any = {};
+              updateData[`activeCall.joinedUsers.${user.uid}`] = deleteField();
+              // If host left, assign host to remaining participant
+              if (targetChat.activeCall.callerId === user.uid && remainingUids.length > 0) {
+                updateData['activeCall.callerId'] = remainingUids[0];
+              }
+              updateDoc(doc(db, 'chats', effectiveChatId), updateData).catch(console.warn);
+            }
+          }
+
+          const callId = targetChat.activeCall.createdAt || targetChat.id;
+          setDeclinedGroupCalls(prev => [...prev, callId]);
+
+          // Record group call log
+          const declinedNames = Object.values(targetChat.activeCall.declinedBy || {}).map((d: any) => d.name);
+          recordCallLog({
+            chatId: effectiveChatId,
+            type: calling.type,
+            status,
+            callerId: targetChat.activeCall.callerId || user.uid,
+            callerName: targetChat.activeCall.callerName || user.displayName || 'User',
+            callerPhoto: targetChat.activeCall.callerPhoto || '',
+            duration,
+            isGroup: true,
+            groupName: targetChat.name || (isAr ? 'Ù…ÙƒØ§Ù„Ù…Ø© Ø¬Ù…Ø§Ø¹ÙŠØ©' : 'Group Call'),
+            declinedByNames: declinedNames
+          });
         }
-
-        const callId = currentChat.activeCall.callId || currentChat.activeCall.createdAt || currentChat.id;
-        setDeclinedGroupCalls(prev => [...prev, callId]);
-
-        const declinedNames = Object.values(currentChat.activeCall.declinedBy || {}).map((d: any) => d.name);
-        recordCallLog({
-          chatId: effectiveChatId,
-          type: calling.type,
-          status,
-          callerId: currentChat.activeCall.callerId || user.uid,
-          callerName: currentChat.activeCall.callerName || user.displayName || 'User',
-          callerPhoto: currentChat.activeCall.callerPhoto || '',
-          duration,
-          isGroup: true,
-          groupName: currentChat.name || (isAr ? 'Ù…ÙƒØ§Ù„Ù…Ø© Ø¬Ù…Ø§Ø¹ÙŠØ©' : 'Group Call'),
-          declinedByNames: declinedNames
-        });
       } else {
+        // Direct call log
         const recipientId = calling.user.uid;
         recordCallLog({
           chatId: effectiveChatId,
@@ -2520,6 +2468,7 @@ export default function App() {
     }, 3000);
     cleanupCall();
   };
+
   const toggleCallMinimize = () => {
     setIsCallMinimized(!isCallMinimized);
   };
@@ -2529,13 +2478,23 @@ export default function App() {
       const audioTrack = activeCallStream.getAudioTracks()[0];
       if (audioTrack) {
         audioTrack.enabled = !audioTrack.enabled;
-        setIsMuted(!audioTrack.enabled);
+        const newMuted = !audioTrack.enabled;
+        setIsMuted(newMuted);
+
+        if (calling?.isGroup && (activeChat || calling.chatId) && user) {
+          const chatIdToUse = calling.chatId || activeChat?.id;
+          if (chatIdToUse) {
+            const updateData: any = {};
+            updateData[`activeCall.joinedUsers.${user.uid}.isMuted`] = newMuted;
+            updateDoc(doc(db, 'chats', chatIdToUse), updateData).catch(console.warn);
+          }
+        }
       }
     }
   };
 
   const toggleCamera = async () => {
-    if (!activeCallStream || !calling?.callObj) return;
+    if (!activeCallStream) return;
 
     let videoTrack = activeCallStream.getVideoTracks()[0];
     
@@ -2543,7 +2502,7 @@ export default function App() {
       // TURN CAMERA ON
       try {
         const constraints = getMediaConstraints('video', callQuality);
-        const cameraStream = await navigator.mediaDevices.getUserMedia({ video: constraints.video });
+        const cameraStream = await navigator.mediaDevices.getUserMedia({ video: constraints.video || true });
         const realVideoTrack = cameraStream.getVideoTracks()[0];
         
         if (realVideoTrack) {
@@ -2554,18 +2513,38 @@ export default function App() {
           }
           activeCallStream.addTrack(realVideoTrack);
           
-          // Replace track in RTCRtpSenders
-          const pc = calling.callObj.peerConnection;
-          if (pc) {
-            pc.getSenders().forEach((sender: any) => {
+          // Replace track in RTCRtpSenders (Direct 1-1 Call)
+          if (calling?.callObj?.peerConnection) {
+            calling.callObj.peerConnection.getSenders().forEach((sender: any) => {
               if (sender.track && sender.track.kind === 'video') {
                 sender.replaceTrack(realVideoTrack);
               }
             });
           }
+
+          // Replace track in RTCRtpSenders (Group Call Mesh)
+          meshCallsRef.current.forEach((meshCall: any) => {
+            if (meshCall?.peerConnection) {
+              meshCall.peerConnection.getSenders().forEach((sender: any) => {
+                if (sender.track && sender.track.kind === 'video') {
+                  sender.replaceTrack(realVideoTrack);
+                }
+              });
+            }
+          });
           
           setIsCameraOff(false);
           setCalling(prev => prev ? { ...prev, type: 'video' } : null);
+
+          // Update Firestore in Group Call
+          if (calling?.isGroup && (activeChat || calling.chatId) && user) {
+            const chatIdToUse = calling.chatId || activeChat?.id;
+            if (chatIdToUse) {
+              const updateData: any = {};
+              updateData[`activeCall.joinedUsers.${user.uid}.isVideoOff`] = false;
+              updateDoc(doc(db, 'chats', chatIdToUse), updateData).catch(console.warn);
+            }
+          }
           
           // Notify remote peer to upgrade layout to video call
           if (dataConnection && dataConnection.open) {
@@ -2574,7 +2553,7 @@ export default function App() {
         }
       } catch (err) {
         console.error("Failed to access camera:", err);
-        setErrorMessage("Could not start camera source. Check permissions.");
+        setErrorMessage(isAr ? "ØªØ¹Ø°Ø± ØªØ´ØºÙŠÙ„ Ø§Ù„ÙƒØ§Ù…ÙŠØ±Ø§. ÙŠØ±Ø¬Ù‰ Ø§Ù„ØªØ­Ù‚Ù‚ Ù…Ù† Ø§Ù„Ø£Ø°ÙˆÙ†Ø§Øª." : "Could not start camera source. Check permissions.");
         setTimeout(() => setErrorMessage(null), 3000);
       }
     } else {
@@ -2591,16 +2570,35 @@ export default function App() {
       if (blankTrack) {
         activeCallStream.addTrack(blankTrack);
         
-        const pc = calling.callObj.peerConnection;
-        if (pc) {
-          pc.getSenders().forEach((sender: any) => {
+        if (calling?.callObj?.peerConnection) {
+          calling.callObj.peerConnection.getSenders().forEach((sender: any) => {
             if (sender.track && sender.track.kind === 'video') {
               sender.replaceTrack(blankTrack);
             }
           });
         }
+
+        meshCallsRef.current.forEach((meshCall: any) => {
+          if (meshCall?.peerConnection) {
+            meshCall.peerConnection.getSenders().forEach((sender: any) => {
+              if (sender.track && sender.track.kind === 'video') {
+                sender.replaceTrack(blankTrack);
+              }
+            });
+          }
+        });
       }
       setIsCameraOff(true);
+
+      // Update Firestore in Group Call
+      if (calling?.isGroup && (activeChat || calling.chatId) && user) {
+        const chatIdToUse = calling.chatId || activeChat?.id;
+        if (chatIdToUse) {
+          const updateData: any = {};
+          updateData[`activeCall.joinedUsers.${user.uid}.isVideoOff`] = true;
+          updateDoc(doc(db, 'chats', chatIdToUse), updateData).catch(console.warn);
+        }
+      }
     }
   };
 
@@ -3026,227 +3024,373 @@ export default function App() {
     setMessageInput(prev => prev + emojiData.emoji);
   };
 
-  // Global Incoming Call Listener across all direct and group chats
+  // Global Incoming Group Call Listener across ALL user chats (even if not currently opened)
   useEffect(() => {
-    if (!user?.uid || !chats || chats.length === 0) return;
+    if (!user || calling || incomingCall) return;
 
-    // If currently on an ongoing active call, don't override
-    if (calling && !calling.isIncoming) return;
-
-    // Find any active call in any chat where user is a participant but not the caller
-    const activeIncomingChat = chats.find(c => {
-      if (!c.activeCall || c.activeCall.status !== 'active') return false;
-      if (c.activeCall.callerId === user.uid) return false;
-      if (!c.participants?.includes(user.uid)) return false;
+    // Search through all chats for an active group call that includes the user
+    const groupChatWithActiveCall = chats.find(chat => {
+      if (chat.type !== 'group' || !chat.activeCall) return false;
+      const call = chat.activeCall;
+      if (call.status !== 'active') return false;
+      if (call.callerId === user.uid) return false; // Don't ring self if we started it
       
-      const callId = c.activeCall.callId || c.activeCall.createdAt || c.id;
+      const isParticipant = chat.participants?.includes(user.uid);
+      if (!isParticipant) return false;
+
+      // Check if user has already joined
+      const isAlreadyJoined = call.joinedUsers && call.joinedUsers[user.uid];
+      if (isAlreadyJoined) return false;
+
+      // Check if user has declined this call
+      const callId = call.createdAt || chat.id;
       if (declinedGroupCalls.includes(callId)) return false;
-      if (c.activeCall.declinedBy?.[user.uid]) return false;
-      if (c.activeCall.joinedUsers?.[user.uid]) return false;
+
       return true;
     });
 
-    if (activeIncomingChat && activeIncomingChat.activeCall) {
-      const ac = activeIncomingChat.activeCall;
-      const isGroup = activeIncomingChat.type === 'group';
-      const callerId = ac.callerId;
-      const caller = contacts.find(c => c.uid === callerId);
-
-      const callDisplayName = isGroup
-        ? `${activeIncomingChat.name || 'Group Call'} (${isAr ? 'Ø¨Ø¯Ø£Ù‡Ø§' : 'Started by'} ${ac.callerName || 'Participant'})`
-        : (ac.callerName || caller?.displayName || 'User');
-      const callPhoto = isGroup
-        ? (activeIncomingChat.photoURL || caller?.photoURL || '')
-        : (ac.callerPhoto || caller?.photoURL || '');
-
-      if (!calling || calling.chatId !== activeIncomingChat.id || calling.user.uid !== (isGroup ? activeIncomingChat.id : callerId)) {
-        setCalling({
-          type: ac.type || 'video',
-          user: {
-            uid: isGroup ? activeIncomingChat.id : callerId,
-            displayName: callDisplayName,
-            photoURL: callPhoto,
-            status: isGroup ? (isAr ? 'Ø§Ù†Ø¶Ù… Ø¥Ù„Ù‰ Ø§Ù„Ù…ÙƒØ§Ù„Ù…Ø© Ø§Ù„Ø¬Ù…Ø§Ø¹ÙŠØ©' : 'Join Group Call') : (isAr ? 'Ù…ÙƒØ§Ù„Ù…Ø© ÙˆØ§Ø±Ø¯Ø©' : 'Incoming Call'),
-            isOnline: true,
-            lastSeen: new Date().toISOString(),
-            publicKey: ''
-          },
-          chatId: activeIncomingChat.id,
-          isGroup,
-          groupName: activeIncomingChat.name,
-          isIncoming: true,
-          callObj: incomingCall
-        });
-
-        startRingtoneLoop(user?.preferences);
-
-        if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
-        callTimeoutRef.current = setTimeout(() => {
-          handleDeclineCall('timeout');
-        }, 45000);
-      }
-    } else if (calling && calling.isIncoming) {
-      // If the incoming call in Firestore was ended or cancelled by the caller
-      const chatOfCall = chats.find(c => c.id === calling.chatId);
-      if (!chatOfCall?.activeCall || chatOfCall.activeCall.status !== 'active') {
-        stopRingtoneLoop();
-        cleanupCall();
-      }
+    if (groupChatWithActiveCall && groupChatWithActiveCall.activeCall) {
+      const call = groupChatWithActiveCall.activeCall;
+      const caller = contacts.find(c => c.uid === call.callerId);
+      
+      setCalling({
+        type: call.type || 'video',
+        isGroup: true,
+        chatId: groupChatWithActiveCall.id,
+        groupName: groupChatWithActiveCall.name || (isAr ? 'Ù…ÙƒØ§Ù„Ù…Ø© Ø¬Ù…Ø§Ø¹ÙŠØ©' : 'Group Call'),
+        isIncoming: true,
+        user: {
+          uid: groupChatWithActiveCall.id,
+          displayName: `${groupChatWithActiveCall.name} (Started by ${caller?.displayName || call.callerName || 'Participant'})`,
+          photoURL: caller?.photoURL || '',
+          status: 'Incoming Group Call',
+          isOnline: true,
+          lastSeen: new Date().toISOString(),
+          publicKey: ''
+        }
+      });
     }
-  }, [chats, user?.uid, calling, declinedGroupCalls, contacts, incomingCall, isAr]);
+  }, [chats, user?.uid, calling, incomingCall, contacts, declinedGroupCalls, isAr]);
 
-  const handleJoinGroupCall = async () => {
-    await handleAnswerCall();
+  const handleJoinGroupCall = async (targetChatId?: string) => {
+    const effectiveChatId = targetChatId || calling?.chatId || activeChat?.id;
+    const targetChat = effectiveChatId ? (chats.find(c => c.id === effectiveChatId) || activeChat) : activeChat;
+    if (!targetChat || !user || !targetChat.activeCall) return;
+
+    if (targetChat.id !== activeChat?.id) {
+      setActiveChat(targetChat);
+    }
+
+    const callId = targetChat.activeCall.createdAt || targetChat.id;
+    setDeclinedGroupCalls(prev => prev.filter(id => id !== callId));
+
+    const type = targetChat.activeCall.type || 'video';
+    setCalling({
+      type,
+      isGroup: true,
+      chatId: targetChat.id,
+      groupName: targetChat.name || (isAr ? 'Ù…ÙƒØ§Ù„Ù…Ø© Ø¬Ù…Ø§Ø¹ÙŠØ©' : 'Group Call'),
+      isIncoming: false,
+      isConnecting: true,
+      user: {
+        uid: targetChat.id,
+        displayName: `${targetChat.name} (Started by ${targetChat.activeCall.callerName || 'Participant'})`,
+        photoURL: '',
+        status: 'Joining Group Call...',
+        isOnline: true,
+        lastSeen: new Date().toISOString(),
+        publicKey: ''
+      }
+    });
+
+    try {
+      const constraints = getMediaConstraints(type, callQuality);
+      let stream: MediaStream;
+      if (type === 'video') {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } else {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: constraints.audio });
+        const blankTrack = createBlankVideoTrack();
+        if (blankTrack) {
+          stream.addTrack(blankTrack);
+        }
+      }
+      streamRef.current = stream;
+      setActiveCallStream(stream);
+
+      // Register self in joinedUsers for full mesh routing
+      const updateData: any = {};
+      updateData[`activeCall.joinedUsers.${user.uid}`] = {
+        name: user.displayName || 'User',
+        joinedAt: new Date().toISOString(),
+        photoURL: user.photoURL || '',
+        peerId: myPeerId || '',
+        isMuted: false,
+        isVideoOff: type === 'voice'
+      };
+      await updateDoc(doc(db, 'chats', targetChat.id), updateData);
+      setCalling(prev => prev ? { ...prev, isConnecting: false } : null);
+    } catch (err) {
+      console.error("Failed to join group call:", err);
+      setErrorMessage(isAr ? "ØªØ¹Ø°Ø± Ø§Ù„Ø§Ù†Ø¶Ù…Ø§Ù… Ø¥Ù„Ù‰ Ø§Ù„Ù…ÙƒØ§Ù„Ù…Ø© Ø§Ù„Ø¬Ù…Ø§Ø¹ÙŠØ©" : "Failed to join group call.");
+      cleanupCall();
+    }
   };
 
-  // Group Mesh Auto-Connector: Connects to all participants in joinedUsers
+  // Auto-end group call if only 1 participant remains after having multiple participants
+  const hasHadMultipleGroupCallParticipantsRef = useRef(false);
+  const singleParticipantTimerRef = useRef<any>(null);
+
   useEffect(() => {
-    if (!calling || !user?.uid || !activeCallStream || !peer) return;
-    const currentChatId = calling.chatId || activeChat?.id;
-    if (!currentChatId) return;
+    const effectiveChat = calling?.chatId ? (chats.find(c => c.id === calling.chatId) || activeChat) : activeChat;
+    if (!calling?.isGroup || !effectiveChat?.activeCall || !user) {
+      hasHadMultipleGroupCallParticipantsRef.current = false;
+      if (singleParticipantTimerRef.current) {
+        clearTimeout(singleParticipantTimerRef.current);
+        singleParticipantTimerRef.current = null;
+      }
+      return;
+    }
 
-    const currentChat = chats.find(c => c.id === currentChatId);
-    const activeCall = currentChat?.activeCall;
-    if (!activeCall || activeCall.status !== 'active' || !activeCall.joinedUsers) return;
+    const joinedUsersMap = effectiveChat.activeCall.joinedUsers || {};
+    const joinedUids = Object.keys(joinedUsersMap);
 
-    const joinedMap = activeCall.joinedUsers;
+    if (joinedUids.length >= 2) {
+      hasHadMultipleGroupCallParticipantsRef.current = true;
+      if (singleParticipantTimerRef.current) {
+        clearTimeout(singleParticipantTimerRef.current);
+        singleParticipantTimerRef.current = null;
+      }
+    } else if (hasHadMultipleGroupCallParticipantsRef.current && joinedUids.length <= 1) {
+      if (!singleParticipantTimerRef.current) {
+        singleParticipantTimerRef.current = setTimeout(async () => {
+          console.log("Only 1 participant left in group call. Auto-ending.");
+          setErrorMessage(isAr ? "Ø§Ù†ØªÙ‡Øª Ø§Ù„Ù…ÙƒØ§Ù„Ù…Ø©: ØºØ§Ø¯Ø± Ø¨Ù‚ÙŠØ© Ø§Ù„Ù…Ø´Ø§Ø±ÙƒÙŠÙ†" : "Call ended: All other participants have left.");
+          setTimeout(() => setErrorMessage(null), 4000);
+          
+          try {
+            if (effectiveChat?.id) {
+              await updateDoc(doc(db, 'chats', effectiveChat.id), {
+                activeCall: null
+              });
+            }
+          } catch (e) {
+            console.error("Failed to clear group activeCall:", e);
+          }
+          cleanupCall();
+        }, 3000);
+      }
+    }
+  }, [chats, activeChat?.activeCall?.joinedUsers, calling, user?.uid, isAr]);
+
+  // Robust Mesh Connection Synchronizer for Multi-Party Group Calls
+  useEffect(() => {
+    const currentChat = calling?.chatId ? (chats.find(c => c.id === calling.chatId) || activeChat) : activeChat;
+    if (!calling || !calling.isGroup || !currentChat || currentChat.type !== 'group' || !currentChat.activeCall || !peer || !user) {
+      return;
+    }
+
+    const localStream = activeCallStream || streamRef.current;
+    if (!localStream) return;
+
+    const joinedUsers = currentChat.activeCall.joinedUsers || {};
+
+    // For every participant joined in the call
+    Object.entries(joinedUsers).forEach(([targetUid, targetData]: [string, any]) => {
+      if (targetUid === user.uid || !targetData?.peerId) return;
+
+      // Check if we already have an active call to this peer
+      const existingCall = meshCallsRef.current.get(targetUid);
+      if (existingCall && existingCall.open) {
+        // Update mute / cam status if changed
+        setGroupRemoteStreams(prev => {
+          if (!prev[targetUid]) return prev;
+          return {
+            ...prev,
+            [targetUid]: {
+              ...prev[targetUid],
+              name: targetData.name || prev[targetUid].name,
+              photoURL: targetData.photoURL || prev[targetUid].photoURL,
+              isMuted: !!targetData.isMuted,
+              isVideoOff: !!targetData.isVideoOff
+            }
+          };
+        });
+        return;
+      }
+
+      // Tie-breaker: user with lexicographically larger UID initiates call
+      if (user.uid > targetUid) {
+        try {
+          const call = peer.call(targetData.peerId, localStream);
+          if (call) {
+            meshCallsRef.current.set(targetUid, call);
+
+            call.on('stream', (rStream: MediaStream) => {
+              setGroupRemoteStreams(prev => ({
+                ...prev,
+                [targetUid]: {
+                  peerId: targetData.peerId,
+                  uid: targetUid,
+                  stream: rStream,
+                  name: targetData.name || 'Participant',
+                  photoURL: targetData.photoURL || '',
+                  isMuted: !!targetData.isMuted,
+                  isVideoOff: !!targetData.isVideoOff
+                }
+              }));
+              setRemoteStream(rStream);
+              setCalling(prev => prev ? { ...prev, isConnecting: false } : null);
+            });
+
+            call.on('close', () => {
+              meshCallsRef.current.delete(targetUid);
+              setGroupRemoteStreams(prev => {
+                const updated = { ...prev };
+                delete updated[targetUid];
+                return updated;
+              });
+            });
+
+            call.on('error', (err: any) => {
+              console.warn(`Mesh call error with ${targetUid}:`, err);
+              meshCallsRef.current.delete(targetUid);
+            });
+          }
+        } catch (err) {
+          console.error(`Failed to initiate mesh call to ${targetUid}:`, err);
+        }
+      }
+    });
 
     // Clean up disconnected participants
-    Object.keys(peerCallsRef.current).forEach(peerUid => {
-      if (!joinedMap[peerUid] || !joinedMap[peerUid].peerId) {
-        console.log(`Participant ${peerUid} left group call. Closing connection.`);
-        try { peerCallsRef.current.get(peerUid)?.close(); } catch (_) {}
-        peerCallsRef.current.delete(peerUid);
-        setRemoteStreams(prev => {
-          const next = { ...prev };
-          delete next[peerUid];
-          return next;
+    meshCallsRef.current.forEach((call: any, peerUid: string) => {
+      if (!joinedUsers[peerUid]) {
+        try { call.close(); } catch (_) {}
+        meshCallsRef.current.delete(peerUid);
+        setGroupRemoteStreams(prev => {
+          const updated = { ...prev };
+          delete updated[peerUid];
+          return updated;
         });
       }
     });
+  }, [chats, activeChat?.activeCall?.joinedUsers, calling, peer, user?.uid, activeCallStream]);
 
-    // Call remaining participants
-    Object.entries(joinedMap).forEach(([participantUid, participantData]: [string, any]) => {
-      if (participantUid === user.uid || !participantData || !participantData.peerId) return;
-      const targetPeerId = participantData.peerId;
+  // Instant Incoming Peer Call Handler for Group Calls
+  useEffect(() => {
+    registerIncomingCallHandler((call: any) => {
+      const currentChat = calling?.chatId ? (chats.find(c => c.id === calling.chatId) || activeChat) : activeChat;
+      const isGroupActive = calling?.isGroup && currentChat?.type === 'group' && currentChat?.activeCall?.status === 'active';
+      const localStream = activeCallStream || streamRef.current;
 
-      if (remoteStreams[participantUid]?.stream?.active) return;
-      if (peerCallsRef.current.has(participantUid)) return;
+      if (isGroupActive && localStream) {
+        call.answer(localStream);
+        const callerUid = call.peer.split('_')[0];
+        meshCallsRef.current.set(callerUid, call);
 
-      const shouldInitiate = user.uid < participantUid || activeCall.callerId === user.uid;
-      if (shouldInitiate) {
-        console.log(`Initiating mesh call to ${participantUid} (${targetPeerId})`);
-        const call = callPeer(targetPeerId, activeCallStream);
-        if (call) {
-          peerCallsRef.current.set(participantUid, call);
+        call.on('stream', (rStream: MediaStream) => {
+          const callerInfo = currentChat?.activeCall?.joinedUsers?.[callerUid] || contacts.find(c => c.uid === callerUid);
+          setGroupRemoteStreams(prev => ({
+            ...prev,
+            [callerUid]: {
+              peerId: call.peer,
+              uid: callerUid,
+              stream: rStream,
+              name: callerInfo?.name || callerInfo?.displayName || 'Participant',
+              photoURL: callerInfo?.photoURL || '',
+              isMuted: !!callerInfo?.isMuted,
+              isVideoOff: !!callerInfo?.isVideoOff
+            }
+          }));
+          setRemoteStream(rStream);
+          setCalling(prev => prev ? { ...prev, isConnecting: false } : null);
+        });
 
-          call.on('stream', (rStream: MediaStream) => {
-            console.log(`Mesh remote stream received from ${participantUid}`);
-            setRemoteStreams(prev => ({
-              ...prev,
-              [participantUid]: {
-                peerId: targetPeerId,
-                uid: participantUid,
-                name: participantData.name || 'Participant',
-                photoURL: participantData.photoURL || '',
-                isAudioMuted: !!participantData.isAudioMuted,
-                isVideoOff: !!participantData.isVideoOff,
-                stream: rStream
-              }
-            }));
-            setRemoteStream(rStream);
-            setCalling(prev => prev ? { ...prev, isConnecting: false } : null);
+        call.on('close', () => {
+          meshCallsRef.current.delete(callerUid);
+          setGroupRemoteStreams(prev => {
+            const updated = { ...prev };
+            delete updated[callerUid];
+            return updated;
           });
+        });
 
-          call.on('close', () => {
-            peerCallsRef.current.delete(participantUid);
-            setRemoteStreams(prev => {
-              const next = { ...prev };
-              delete next[participantUid];
-              return next;
-            });
-          });
+        call.on('error', (err: any) => {
+          console.warn("Incoming group call error:", err);
+          meshCallsRef.current.delete(callerUid);
+        });
 
-          call.on('error', (e: any) => {
-            console.warn(`Mesh call error with ${participantUid}:`, e);
-            peerCallsRef.current.delete(participantUid);
-          });
-        }
+        clearIncomingCall();
       }
     });
-  }, [chats, calling, user?.uid, activeCallStream, peer, callPeer, activeChat?.id]);
 
-  // PeerJS Direct Incoming Call auto-answer listener
-  useEffect(() => {
-    if (!peer) return;
-
-    const handlePeerCall = (incomingPeerCall: any) => {
-      console.log("PeerJS incoming call received from:", incomingPeerCall.peer);
-      const callerPeerId = incomingPeerCall.peer;
-      const callerUid = callerPeerId.split('_')[0];
-
-      if (activeCallStream) {
-        console.log(`Auto-answering incoming peer call from ${callerPeerId}`);
-        try {
-          incomingPeerCall.answer(activeCallStream);
-          peerCallsRef.current.set(callerUid, incomingPeerCall);
-
-          incomingPeerCall.on('stream', (rStream: MediaStream) => {
-            console.log(`Incoming call stream received from ${callerUid}`);
-            const caller = contacts.find(c => c.uid === callerUid);
-            setRemoteStreams(prev => ({
-              ...prev,
-              [callerUid]: {
-                peerId: callerPeerId,
-                uid: callerUid,
-                name: caller?.displayName || 'Participant',
-                photoURL: caller?.photoURL || '',
-                stream: rStream
-              }
-            }));
-            setRemoteStream(rStream);
-            setCalling(prev => prev ? { ...prev, isConnecting: false } : null);
-          });
-
-          incomingPeerCall.on('close', () => {
-            peerCallsRef.current.delete(callerUid);
-            setRemoteStreams(prev => {
-              const next = { ...prev };
-              delete next[callerUid];
-              return next;
-            });
-          });
-
-          incomingPeerCall.on('error', (e: any) => {
-            console.warn("Peer call error:", e);
-            peerCallsRef.current.delete(callerUid);
-          });
-        } catch (err) {
-          console.error("Failed to answer peer call:", err);
-        }
-      }
-    };
-
-    peer.on('call', handlePeerCall);
     return () => {
-      try { peer.off('call', handlePeerCall); } catch (_) {}
+      registerIncomingCallHandler(null);
     };
-  }, [peer, activeCallStream, contacts]);
+  }, [chats, calling?.isGroup, calling?.chatId, activeChat, activeCallStream, contacts, registerIncomingCallHandler, clearIncomingCall]);
 
-  // Handle ringtone and modal for single incoming calls
+  // Peer incoming call listener
   useEffect(() => {
     if (!incomingCall) return;
 
-    if (!calling) {
+    const currentChat = calling?.chatId ? (chats.find(c => c.id === calling.chatId) || activeChat) : activeChat;
+    const isGroupActive = calling?.isGroup && currentChat?.type === 'group' && currentChat?.activeCall?.status === 'active';
+
+    if (isGroupActive) {
+      // Auto-answer incoming peer connections in the mesh room
+      const localStream = activeCallStream || streamRef.current;
+      if (localStream) {
+        incomingCall.answer(localStream);
+        const callerUid = incomingCall.peer.split('_')[0];
+        meshCallsRef.current.set(callerUid, incomingCall);
+
+        incomingCall.on('stream', (rStream: MediaStream) => {
+          const callerInfo = currentChat?.activeCall?.joinedUsers?.[callerUid] || contacts.find(c => c.uid === callerUid);
+          setGroupRemoteStreams(prev => ({
+            ...prev,
+            [callerUid]: {
+              peerId: incomingCall.peer,
+              uid: callerUid,
+              stream: rStream,
+              name: callerInfo?.name || callerInfo?.displayName || 'Participant',
+              photoURL: callerInfo?.photoURL || '',
+              isMuted: !!callerInfo?.isMuted,
+              isVideoOff: !!callerInfo?.isVideoOff
+            }
+          }));
+          setRemoteStream(rStream);
+          setCalling(prev => prev ? { ...prev, isConnecting: false } : null);
+        });
+
+        incomingCall.on('close', () => {
+          meshCallsRef.current.delete(callerUid);
+          setGroupRemoteStreams(prev => {
+            const updated = { ...prev };
+            delete updated[callerUid];
+            return updated;
+          });
+        });
+
+        incomingCall.on('error', (err: any) => {
+          console.warn("Incoming group call error:", err);
+          meshCallsRef.current.delete(callerUid);
+        });
+
+        clearIncomingCall();
+      }
+    } else if (!calling) {
+      // Normal 1-1 direct incoming call flow
       const callerUid = incomingCall.peer.split('_')[0];
       if (user?.preferences?.blockedUsers?.includes(callerUid)) {
+        console.log(`Auto-rejecting call signal from blocked workspace user: ${callerUid}`);
         incomingCall.close();
         return;
       }
       const caller = contacts.find(c => c.uid === callerUid);
       const callerProfile: UserProfile = caller || {
         uid: callerUid,
-        displayName: `User (${callerUid.slice(0, 4)})`,
+        displayName: `Unknown Unit (${callerUid.slice(0, 4)})`,
         photoURL: `https://api.dicebear.com/7.x/avataaars/svg?seed=${callerUid}`,
         publicKey: '',
         status: 'Identity Pending',
@@ -3261,28 +3405,31 @@ export default function App() {
         callObj: incomingCall 
       });
 
-      startRingtoneLoop(user?.preferences);
-
       if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
       callTimeoutRef.current = setTimeout(() => {
+        console.log("Incoming call ring timeout");
         handleDeclineCall('timeout');
       }, 45000);
 
-      incomingCall.on('close', () => cleanupCall());
+      incomingCall.on('close', () => {
+        console.log("Peer call closed by remote");
+        cleanupCall();
+      });
       incomingCall.on('error', (err: any) => {
-        console.warn("Call object error:", err);
+        console.error("Call object error:", err);
         cleanupCall();
       });
     }
-  }, [incomingCall, activeCallStream, calling, contacts, user, clearIncomingCall]);
+  }, [incomingCall, contacts, calling, activeChat, user, callQuality, activeCallStream]);
 
-  // Clear ringing timeout when stream established
+  // Clear ringing timeout when the audio/video stream is established
   useEffect(() => {
-    if ((remoteStream || Object.keys(remoteStreams).length > 0) && callTimeoutRef.current) {
+    if (remoteStream && callTimeoutRef.current) {
       clearTimeout(callTimeoutRef.current);
       callTimeoutRef.current = null;
     }
-  }, [remoteStream, remoteStreams]);
+  }, [remoteStream]);
+
 
   // Call History Sync (Firestore Listener)
   useEffect(() => {
@@ -3356,7 +3503,7 @@ export default function App() {
         await addDoc(collection(db, "chats", logData.chatId, "messages"), {
           chatId: logData.chatId,
           senderId: user?.uid || logData.callerId,
-          content: `ğŸ“ ${logData.type === "video" ? "Video" : "Voice"} Call â€¢ ${logData.status}${logData.duration ? ` â€¢ ${Math.floor(logData.duration / 60)}m ${logData.duration % 60}s` : ''}`,
+          content: `ğŸ“ ${logData.type === "video" ? "Video" : "Voice"} Call â€¢ ${logData.status}`,
           nonce: `call_log_${Date.now()}`,
           type: "call",
           callMetadata: {
@@ -3377,81 +3524,82 @@ export default function App() {
         });
       }
 
-      // 2. Save to caller's callLogs collection
-      if (logData.callerId) {
-        await setDoc(doc(db, "users", logData.callerId, "callLogs", logId), {
-          id: logId,
-          chatId: logData.chatId,
-          type: logData.type,
-          status: logData.status,
-          callerId: logData.callerId,
-          callerName: logData.callerName,
-          callerPhoto: logData.callerPhoto || "",
-          receiverId: logData.receiverId || "",
-          receiverName: logData.receiverName || "",
-          receiverPhoto: logData.receiverPhoto || "",
-          isIncoming: false,
-          isGroup: logData.isGroup || false,
-          groupName: logData.groupName || "",
-          duration: logData.duration || 0,
-          declinedByNames: logData.declinedByNames || [],
-          createdAt: nowIso
+      // 2. Persist call logs: For group calls, persist for ALL participants in the room
+      if (logData.isGroup && activeChat?.participants) {
+        const allMembers = Array.from(new Set(activeChat.participants));
+        const logPromises = (allMembers as string[]).map(async (memberUid: string) => {
+          const isCaller = memberUid === logData.callerId;
+          const memberLogId = `call_${Date.now()}_${memberUid.slice(0, 5)}_${Math.random().toString(36).substring(2, 6)}`;
+          return setDoc(doc(db, "users", memberUid, "callLogs", memberLogId), {
+            id: memberLogId,
+            chatId: logData.chatId,
+            type: logData.type,
+            status: logData.status,
+            callerId: logData.callerId,
+            callerName: logData.callerName,
+            callerPhoto: logData.callerPhoto || "",
+            receiverId: memberUid,
+            receiverName: logData.groupName || "Group Call",
+            receiverPhoto: "",
+            isIncoming: !isCaller,
+            isGroup: true,
+            groupName: logData.groupName || "Group Call",
+            duration: logData.duration || 0,
+            declinedByNames: logData.declinedByNames || [],
+            createdAt: nowIso
+          });
         });
-      }
+        await Promise.all(logPromises);
+      } else {
+        // Direct 1-1 Call: Save to caller's callLogs
+        if (logData.callerId) {
+          await setDoc(doc(db, "users", logData.callerId, "callLogs", logId), {
+            id: logId,
+            chatId: logData.chatId,
+            type: logData.type,
+            status: logData.status,
+            callerId: logData.callerId,
+            callerName: logData.callerName,
+            callerPhoto: logData.callerPhoto || "",
+            receiverId: logData.receiverId || "",
+            receiverName: logData.receiverName || "",
+            receiverPhoto: logData.receiverPhoto || "",
+            isIncoming: false,
+            isGroup: false,
+            groupName: "",
+            duration: logData.duration || 0,
+            declinedByNames: logData.declinedByNames || [],
+            createdAt: nowIso
+          });
+        }
 
-      // 3. Save to receiver's callLogs collection if direct call
-      if (!logData.isGroup && logData.receiverId && logData.receiverId !== logData.callerId) {
-        await setDoc(doc(db, "users", logData.receiverId, "callLogs", logId), {
-          id: logId,
-          chatId: logData.chatId,
-          type: logData.type,
-          status: logData.status,
-          callerId: logData.callerId,
-          callerName: logData.callerName,
-          callerPhoto: logData.callerPhoto || "",
-          receiverId: logData.receiverId,
-          receiverName: logData.receiverName || "",
-          receiverPhoto: logData.receiverPhoto || "",
-          isIncoming: true,
-          isGroup: false,
-          groupName: logData.groupName || "",
-          duration: logData.duration || 0,
-          declinedByNames: logData.declinedByNames || [],
-          createdAt: nowIso
-        });
-      }
-
-      // 4. Save to all participants if group call
-      if (logData.isGroup && logData.chatId) {
-        const currentChat = chats.find(c => c.id === logData.chatId);
-        const participants = currentChat?.participants || [];
-        for (const partUid of participants) {
-          if (partUid && partUid !== logData.callerId) {
-            await setDoc(doc(db, "users", partUid, "callLogs", logId), {
-              id: logId,
-              chatId: logData.chatId,
-              type: logData.type,
-              status: logData.status,
-              callerId: logData.callerId,
-              callerName: logData.callerName,
-              callerPhoto: logData.callerPhoto || "",
-              receiverId: partUid,
-              receiverName: currentChat?.name || "Group",
-              receiverPhoto: currentChat?.photoURL || "",
-              isIncoming: true,
-              isGroup: true,
-              groupName: logData.groupName || currentChat?.name || "Group Call",
-              duration: logData.duration || 0,
-              declinedByNames: logData.declinedByNames || [],
-              createdAt: nowIso
-            }).catch(e => console.warn("Could not save group call log for participant", partUid, e));
-          }
+        // Direct 1-1 Call: Save to receiver's callLogs
+        if (logData.receiverId && logData.receiverId !== logData.callerId) {
+          await setDoc(doc(db, "users", logData.receiverId, "callLogs", logId), {
+            id: logId,
+            chatId: logData.chatId,
+            type: logData.type,
+            status: logData.status,
+            callerId: logData.callerId,
+            callerName: logData.callerName,
+            callerPhoto: logData.callerPhoto || "",
+            receiverId: logData.receiverId,
+            receiverName: logData.receiverName || "",
+            receiverPhoto: logData.receiverPhoto || "",
+            isIncoming: true,
+            isGroup: false,
+            groupName: "",
+            duration: logData.duration || 0,
+            declinedByNames: logData.declinedByNames || [],
+            createdAt: nowIso
+          });
         }
       }
     } catch (err) {
       console.error("Failed to record call log:", err);
     }
   };
+
   // Group Call Busy Status & All Declined / Waiting Listener
   useEffect(() => {
     if (!activeChat || activeChat.type !== "group" || !activeChat.activeCall || !calling) return;
@@ -3472,7 +3620,7 @@ export default function App() {
     const allOthersDeclined = otherParticipants.length > 0 && otherParticipants.every((p: string) => declinedIds.includes(p));
     
     if (allOthersDeclined && activeCall.callerId === user?.uid && !remoteStream) {
-      stopRingtoneLoop();
+      stopAllSounds();
       setCalling(prev => prev ? { ...prev, isWaitingForUsers: true } : null);
     }
   }, [activeChat?.activeCall, activeChat?.participants, calling, user?.uid, remoteStream]);
@@ -3803,81 +3951,83 @@ export default function App() {
     }
   };
 
-  
-  // Message Management Handlers
-  const handleEditMessage = async (msgId: string, newText: string) => {
-    if (!activeChat?.id || !user?.uid || !newText.trim()) return;
+    const handleSaveEditMessage = async (msgId: string) => {
+    if (!activeChat || !user || !editingMessageText.trim()) return;
+    const newText = editingMessageText.trim();
+    setEditingMessageId(null);
+    setEditingMessageText('');
+
     try {
-      const msgToEdit = messages.find(m => m.id === msgId);
-      if (!msgToEdit) return;
-
-      let encryptedContent = newText.trim();
-      let nonce = msgToEdit.nonce || '';
-
       let localKeys = getStoredKeyPair(user.uid);
       if (!localKeys) {
         localKeys = generateKeyPair();
         storeKeyPair(user.uid, localKeys);
       }
 
-      if (activeChat.type === 'direct') {
-        const otherParticipantId = activeChat.participants.find(p => p !== user.uid) || activeChat.participants[0];
-        const otherUser = contacts.find(c => c.uid === otherParticipantId);
-        const recipientPubKey = activeChat.participantKeys?.[otherParticipantId] || otherUser?.publicKey;
-        if (recipientPubKey && !recipientPubKey.startsWith('mock-') && localKeys) {
-          const enc = encryptMessage(newText.trim(), recipientPubKey, localKeys.secretKey);
-          encryptedContent = enc.content;
-          nonce = enc.nonce;
+      let encryptedData: { content: string; nonce: string } | null = null;
+      const isAIChat = activeChat.id.startsWith('ai_');
+      const recipientId = activeChat.type === 'direct' ? activeChat.participants.find(id => id !== user.uid) : undefined;
+
+      if (isAIChat) {
+        encryptedData = encryptMessage(newText, '', '');
+      } else if (activeChat.type === 'direct') {
+        const recipient = contacts.find(c => c.uid === recipientId);
+        if (recipient && recipient.publicKey && localKeys) {
+          encryptedData = encryptMessage(newText, recipient.publicKey, localKeys.secretKey);
         } else {
-          const enc = encryptMessage(newText.trim(), '', '');
-          encryptedContent = enc.content;
-          nonce = enc.nonce;
+          encryptedData = encryptMessage(newText, '', '');
         }
-      } else if (activeChat.type === 'group' && activeGroupKey) {
-        const enc = encryptSymmetric(newText.trim(), activeGroupKey);
-        encryptedContent = enc.content;
-        nonce = enc.nonce;
+      } else if (activeChat.type === 'group') {
+        if (activeGroupKey) {
+          encryptedData = encryptSymmetric(newText, activeGroupKey);
+        } else {
+          encryptedData = encryptMessage(newText, '', '');
+        }
       }
 
-      await updateDoc(doc(db, "chats", activeChat.id, "messages", msgId), {
-        content: encryptedContent,
-        nonce: nonce,
-        isEdited: true,
-        updatedAt: new Date().toISOString()
-      });
-
-      setEditingMessage(null);
-      setMessageInput('');
-      setErrorMessage(isAr ? "ØªÙ… ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ø±Ø³Ø§Ù„Ø©" : "Message edited successfully");
-      setTimeout(() => setErrorMessage(null), 2500);
+      if (encryptedData) {
+        await updateDoc(doc(db, `chats/${activeChat.id}/messages`, msgId), {
+          content: encryptedData.content,
+          nonce: encryptedData.nonce,
+          isEdited: true,
+          editedAt: new Date().toISOString()
+        });
+      }
     } catch (err) {
       console.error("Failed to edit message:", err);
-      setErrorMessage("Failed to edit message.");
+      setErrorMessage(isAr ? "ÙØ´Ù„ ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ø±Ø³Ø§Ù„Ø©" : "Failed to edit message.");
+      setTimeout(() => setErrorMessage(null), 3000);
     }
   };
 
   const handleDeleteMessage = async (msgId: string) => {
-    if (!activeChat?.id || !user?.uid) return;
+    if (!activeChat) return;
     try {
-      await deleteDoc(doc(db, "chats", activeChat.id, "messages", msgId));
-      setErrorMessage(isAr ? "ØªÙ… Ø­Ø°Ù Ø§Ù„Ø±Ø³Ø§Ù„Ø© Ø¨Ù†Ø¬Ø§Ø­" : "Message deleted successfully");
-      setTimeout(() => setErrorMessage(null), 2500);
+      await updateDoc(doc(db, `chats/${activeChat.id}/messages`, msgId), {
+        isDeleted: true,
+        content: '',
+        fileMetadata: null,
+        deletedAt: new Date().toISOString()
+      });
     } catch (err) {
       console.error("Failed to delete message:", err);
-      setErrorMessage("Failed to delete message.");
+      setErrorMessage(isAr ? "ÙØ´Ù„ Ø­Ø°Ù Ø§Ù„Ø±Ø³Ø§Ù„Ø©" : "Failed to delete message.");
+      setTimeout(() => setErrorMessage(null), 3000);
     }
   };
 
   const handlePinMessage = async (msgId: string, currentPinned: boolean) => {
-    if (!activeChat?.id || !user?.uid) return;
+    if (!activeChat) return;
     try {
-      await updateDoc(doc(db, "chats", activeChat.id, "messages", msgId), {
-        isPinned: !currentPinned
+      await updateDoc(doc(db, `chats/${activeChat.id}/messages`, msgId), {
+        isPinned: !currentPinned,
+        pinnedAt: !currentPinned ? new Date().toISOString() : null,
+        pinnedBy: !currentPinned ? user?.displayName || 'User' : null
       });
-      setErrorMessage(!currentPinned ? (isAr ? "ØªÙ… ØªØ«Ø¨ÙŠØª Ø§Ù„Ø±Ø³Ø§Ù„Ø©" : "Message pinned") : (isAr ? "ØªÙ… Ø¥Ù„ØºØ§Ø¡ ØªØ«Ø¨ÙŠØª Ø§Ù„Ø±Ø³Ø§Ù„Ø©" : "Message unpinned"));
-      setTimeout(() => setErrorMessage(null), 2500);
     } catch (err) {
       console.error("Failed to pin message:", err);
+      setErrorMessage(isAr ? "ÙØ´Ù„ ØªØ«Ø¨ÙŠØª Ø§Ù„Ø±Ø³Ø§Ù„Ø©" : "Failed to pin message.");
+      setTimeout(() => setErrorMessage(null), 3000);
     }
   };
 
@@ -5201,6 +5351,17 @@ export default function App() {
     }
   };
 
+    const handleSaveAnnouncement = () => {
+    handleAdminUpdateSystemAnnouncement(
+      true,
+      announcementEmojiInput,
+      announcementTitleInput,
+      announcementMessageInput,
+      announcementBadgeInput,
+      announcementThemeInput
+    );
+  };
+
   const handleAdminUpdateSystemAnnouncement = async (
     active: boolean,
     emoji: string,
@@ -6191,21 +6352,6 @@ export default function App() {
               <Globe className="w-2.5 h-2.5 text-cyan-400" />
               <span>{isAr ? 'EN' : 'Ø¹Ø±Ø¨ÙŠ'}</span>
             </button>
-            {isUserCallCenterMe && (
-              <button 
-                onClick={() => setIsCallCenterPanelOpen(!isCallCenterPanelOpen)}
-                className="px-2 py-1 bg-pink-500/10 hover:bg-pink-500/25 text-pink-400 hover:text-pink-300 border border-pink-500/20 hover:border-pink-500/30 rounded-lg text-[9px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shrink-0 shadow-[0_0_10px_rgba(236,72,153,0.1)] hover:scale-105 active:scale-95 relative"
-                title="Call Center"
-              >
-                <Phone className={`w-2.5 h-2.5 ${incomingCallCount > 0 ? 'animate-bounce text-pink-300' : ''}`} />
-                <span>Call Center</span>
-                {incomingCallCount > 0 && (
-                  <span className="w-4 h-4 rounded-full bg-pink-500 text-white text-[8px] font-black flex items-center justify-center animate-pulse shadow-[0_0_8px_rgba(236,72,153,0.8)]">
-                    {incomingCallCount}
-                  </span>
-                )}
-              </button>
-            )}
             {isUserAdminMe && (
               <button 
                 onClick={() => setIsAdminPanelOpen(true)}
@@ -7162,6 +7308,35 @@ export default function App() {
                 </button>
               </div>
             )}
+
+            {/* Pinned Messages Header Banner */}
+            {messages.some(m => m.isPinned && !m.isDeleted) && (
+              <div className="bg-amber-500/10 border-b border-amber-500/20 px-4 sm:px-8 py-2 flex items-center justify-between backdrop-blur-md relative z-10">
+                <div className="flex items-center gap-2 overflow-hidden text-xs">
+                  <Pin className="w-3.5 h-3.5 text-amber-400 rotate-45 shrink-0" />
+                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-400 shrink-0">Pinned Message:</span>
+                  <span className="text-zinc-200 truncate max-w-sm sm:max-w-xl text-xs">
+                    {(() => {
+                      const pinned = messages.find(m => m.isPinned && !m.isDeleted);
+                      if (!pinned) return '';
+                      if (pinned.type === 'audio') return 'ğŸ¤ Voice Message';
+                      if (pinned.type === 'file') return `ğŸ“ ${pinned.fileMetadata?.name || 'Shared File'}`;
+                      return pinned.content.slice(0, 90);
+                    })()}
+                  </span>
+                </div>
+                <button
+                  onClick={() => {
+                    const pinned = messages.find(m => m.isPinned && !m.isDeleted);
+                    if (pinned) handlePinMessage(pinned.id, true);
+                  }}
+                  className="text-[10px] text-amber-300/80 hover:text-amber-200 px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition-all shrink-0 font-bold"
+                  title="Unpin Message"
+                >
+                  Unpin
+                </button>
+              </div>
+            )}
             
             {/* Chat Message Area */}
             <div className="flex-1 p-3 sm:p-8 space-y-4 sm:space-y-6 overflow-y-auto overflow-x-hidden min-w-0 relative z-10 custom-scrollbar">
@@ -7294,7 +7469,40 @@ export default function App() {
                                   currentTheme.bubbleOther + " rounded-tl-none"
                                 )
                           )}>
-                            {msg.type === 'call' ? (
+                            {msg.isDeleted ? (
+                              <div className="flex items-center gap-2 py-1 px-2 italic text-xs text-zinc-400 bg-white/5 rounded-lg border border-white/5">
+                                <Trash2 className="w-3.5 h-3.5 text-zinc-500" />
+                                <span>{isAr ? "ØªÙ… Ø­Ø°Ù Ù‡Ø°Ù‡ Ø§Ù„Ø±Ø³Ø§Ù„Ø©" : "This message was deleted"}</span>
+                              </div>
+                            ) : editingMessageId === msg.id ? (
+                              <div className="space-y-2 min-w-[220px]">
+                                <input
+                                  type="text"
+                                  value={editingMessageText}
+                                  onChange={(e) => setEditingMessageText(e.target.value)}
+                                  className="w-full bg-black/60 border border-indigo-500/50 rounded-xl px-3 py-1.5 text-xs text-white outline-none focus:ring-1 focus:ring-indigo-400"
+                                  autoFocus
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') handleSaveEditMessage(msg.id);
+                                    if (e.key === 'Escape') setEditingMessageId(null);
+                                  }}
+                                />
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    onClick={() => setEditingMessageId(null)}
+                                    className="px-2.5 py-1 rounded-lg text-[10px] bg-white/10 hover:bg-white/20 text-zinc-300 transition-all"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    onClick={() => handleSaveEditMessage(msg.id)}
+                                    className="px-2.5 py-1 rounded-lg text-[10px] bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition-all shadow"
+                                  >
+                                    Save
+                                  </button>
+                                </div>
+                              </div>
+                            ) : msg.type === 'call' ? (
                               <CallLogMessageBubble
                                 message={msg}
                                 currentUserId={user?.uid || ''}
@@ -7414,44 +7622,59 @@ export default function App() {
                             )}
                           </div>
 
-                          <div className={cn("flex items-center gap-1 opacity-0 group-hover/bubble:opacity-100 transition-all z-20 ml-2 mr-2 shrink-0", isMe ? "order-first" : "order-last")}>
+                          <div className={cn(
+                            "flex items-center gap-1 opacity-0 group-hover/bubble:opacity-100 transition-all z-20 shrink-0",
+                            isMe ? "order-first mr-2" : "order-last ml-2"
+                          )}>
                             <button 
                               onClick={() => setReactingTo(reactingTo === msg.id ? null : msg.id)}
-                              className="p-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/60 hover:text-white shadow-lg hover:scale-110 transition-all"
-                              title="Reaction"
+                              className="p-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/60 hover:text-white shadow-lg transition-all hover:scale-110"
+                              title="React"
                             >
                               <Smile className="w-3.5 h-3.5" />
                             </button>
 
-                            <button
-                              onClick={() => handlePinMessage(msg.id, !!msg.isPinned)}
-                              className={cn(
-                                "p-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/60 hover:text-amber-300 shadow-lg hover:scale-110 transition-all",
-                                msg.isPinned && "text-amber-400 bg-amber-500/20 border border-amber-400/40"
-                              )}
-                              title={msg.isPinned ? "Unpin Message" : "Pin Message"}
-                            >
-                              <Pin className={cn("w-3.5 h-3.5", msg.isPinned && "fill-amber-400")} />
-                            </button>
-
-                            {isMe && (msg.type === 'text' || !msg.type) && (
+                            {/* Pin / Unpin Button */}
+                            {!msg.isDeleted && (
                               <button
-                                onClick={() => {
-                                  setEditingMessage({ id: msg.id, text: decryptedContent });
-                                  setMessageInput(decryptedContent);
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handlePinMessage(msg.id, !!msg.isPinned);
                                 }}
-                                className="p-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/60 hover:text-cyan-300 shadow-lg hover:scale-110 transition-all"
-                                title="Edit Message"
+                                className={cn(
+                                  "p-1.5 rounded-full bg-white/10 backdrop-blur-md shadow-lg transition-all hover:scale-110",
+                                  msg.isPinned ? "text-amber-400" : "text-white/60 hover:text-amber-300"
+                                )}
+                                title={msg.isPinned ? "Unpin message" : "Pin message"}
                               >
-                                <Pencil className="w-3.5 h-3.5" />
+                                <Pin className="w-3.5 h-3.5 rotate-45" />
                               </button>
                             )}
 
-                            {(isMe || user?.isAdmin) && (
+                            {/* Edit Button for Text Messages sent by me */}
+                            {isMe && msg.type === 'text' && !msg.isDeleted && (
                               <button
-                                onClick={() => handleDeleteMessage(msg.id)}
-                                className="p-1.5 rounded-full bg-white/10 backdrop-blur-md text-rose-400 hover:text-rose-200 hover:bg-rose-500/20 shadow-lg hover:scale-110 transition-all"
-                                title="Delete Message"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setEditingMessageId(msg.id);
+                                  setEditingMessageText(decryptedContent);
+                                }}
+                                className="p-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/60 hover:text-indigo-300 shadow-lg transition-all hover:scale-110"
+                                title="Edit message"
+                              >
+                                <Edit3 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+
+                            {/* Delete Button for Text and Voice Messages */}
+                            {(isMe || user?.role === 'admin' || user?.role === 'owner') && !msg.isDeleted && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteMessage(msg.id);
+                                }}
+                                className="p-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/60 hover:text-red-400 shadow-lg transition-all hover:scale-110"
+                                title="Delete message"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -7510,10 +7733,10 @@ export default function App() {
                         )}>
                           <span>{isMe ? 'You' : isAI ? 'Memuer AI' : otherUser?.displayName}</span>
                           {!isAI && (isMe ? <UserRoleBadge role={user?.role} email={user?.email} /> : <UserRoleBadge role={otherUser?.role} email={otherUser?.email} />)}
+                          {msg.isEdited && <span className="text-indigo-400 font-mono font-bold">(edited)</span>}
+                          {msg.isPinned && <span className="text-amber-400 font-mono font-bold flex items-center gap-0.5"><Pin className="w-2.5 h-2.5 rotate-45" /> pinned</span>}
                           <span className="opacity-40">â€¢</span>
                           <span>{formatMessageTime(msg.createdAt)}</span>
-                          {msg.isEdited && <span className="text-[8px] italic text-cyan-300 ml-1">(edited)</span>}
-                          {msg.isPinned && <Pin className="w-2.5 h-2.5 text-amber-400 fill-amber-400 ml-1 inline" />}
                           {isMe && (
                             msg.isRead ? (
                               <div className="flex items-center gap-0.5" title="Read Receipt - Message Seen">
@@ -7559,23 +7782,7 @@ export default function App() {
             </div>
 
             {/* Input Area */}
-            {editingMessage && (
-              <div className="bg-cyan-500/10 border border-cyan-500/30 rounded-t-xl px-4 py-2 flex items-center justify-between backdrop-blur-md mb-1">
-                <div className="flex items-center gap-2 text-cyan-300 text-xs font-bold truncate">
-                  <Pencil className="w-3.5 h-3.5 shrink-0" />
-                  <span>{isAr ? "ØªØ¹Ø¯ÙŠÙ„ Ø§Ù„Ø±Ø³Ø§Ù„Ø©..." : "Editing message..."}</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => { setEditingMessage(null); setMessageInput(''); }}
-                  className="text-cyan-400 hover:text-cyan-200 text-xs font-bold p-1"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-            
-<form onSubmit={handleSendMessage} className="p-3 sm:p-6 sm:pt-0 relative z-10">
+            <form onSubmit={handleSendMessage} className="p-3 sm:p-6 sm:pt-0 relative z-10">
               {(() => {
                 const receiverId = activeChat?.participants?.find(uid => uid !== user?.uid);
                 const directContact = contacts.find(c => c.uid === receiverId);
@@ -9014,17 +9221,6 @@ export default function App() {
                     <div className="flex items-center gap-2">
                       {/* Manual heal connection button */}
                       <button 
-                        onClick={() => setShowParticipantsList(!showParticipantsList)}
-                        className={cn(
-                          "px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1.5",
-                          showParticipantsList ? "bg-cyan-500/30 text-cyan-200 border border-cyan-400/40" : callTheme.controlBtn
-                        )}
-                        title="View call participants"
-                      >
-                        <Users className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>{isAr ? "Ø§Ù„Ù…Ø´Ø§Ø±ÙƒÙˆÙ†" : "Participants"} ({Object.keys(activeChat?.activeCall?.joinedUsers || remoteStreams || {}).length || 1})</span>
-                      </button>
-                      <button 
                         onClick={() => {
                           handleMaximizeAndFixBuffering();
                           setErrorMessage(isAr ? "ØªÙ…Øª Ø¥Ø¹Ø§Ø¯Ø© Ù…Ø­Ø§Ø°Ø§Ø© Ù…Ø³Ø§Ø±Ø§Øª Ø§Ù„ØµÙˆØª ÙˆØ§Ù„ÙÙŠØ¯ÙŠÙˆ" : "Synthesizer pipeline realigned. Audio/video buffers synced.");
@@ -9055,58 +9251,6 @@ export default function App() {
                   </div>
 
                   {/* Main Call Viewport (Call content) */}
-{/* Participant List Overlay Drawer */}
-                    {showParticipantsList && (
-                      <div className="absolute top-2 right-2 bottom-2 w-72 sm:w-80 bg-zinc-950/95 backdrop-blur-2xl border border-white/20 rounded-2xl p-4 shadow-2xl z-40 flex flex-col gap-3 overflow-hidden animate-in slide-in-from-right">
-                        <div className="flex items-center justify-between pb-2 border-b border-white/10">
-                          <div className="flex items-center gap-2 text-cyan-400 font-bold text-xs uppercase tracking-wider">
-                            <Users className="w-4 h-4" />
-                            <span>{isAr ? "Ø£Ø¹Ø¶Ø§Ø¡ Ø§Ù„Ù…ÙƒØ§Ù„Ù…Ø©" : "Call Participants"}</span>
-                          </div>
-                          <button onClick={() => setShowParticipantsList(false)} className="text-white/60 hover:text-white p-1">
-                            <X className="w-4 h-4" />
-                          </button>
-                        </div>
-
-                        <div className="flex-1 overflow-y-auto space-y-2 custom-scrollbar pr-1">
-                          {/* Current User Row */}
-                          <div className="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <img src={user?.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.uid}`} className="w-8 h-8 rounded-full object-cover shrink-0" referrerPolicy="no-referrer" />
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-white truncate">{user?.displayName} <span className="text-[10px] text-cyan-400 font-mono">(You)</span></p>
-                                <p className="text-[9px] text-zinc-400 font-mono uppercase">{activeChat?.activeCall?.callerId === user?.uid ? "Host" : "Participant"}</p>
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {isMuted ? <MicOff className="w-3.5 h-3.5 text-rose-400" /> : <Mic className="w-3.5 h-3.5 text-emerald-400" />}
-                              {isCameraOff ? <VideoOff className="w-3.5 h-3.5 text-rose-400" /> : <Video className="w-3.5 h-3.5 text-cyan-400" />}
-                            </div>
-                          </div>
-
-                          {/* Remote Participants Rows */}
-                          {Object.entries(activeChat?.activeCall?.joinedUsers || {}).map(([pUid, pData]: [string, any]) => {
-                            if (pUid === user?.uid) return null;
-                            return (
-                              <div key={pUid} className="p-2.5 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between">
-                                <div className="flex items-center gap-2.5 min-w-0">
-                                  <img src={pData.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${pUid}`} className="w-8 h-8 rounded-full object-cover shrink-0" referrerPolicy="no-referrer" />
-                                  <div className="min-w-0">
-                                    <p className="text-xs font-bold text-white truncate">{pData.name || 'Participant'}</p>
-                                    <p className="text-[9px] text-zinc-400 font-mono uppercase">{activeChat?.activeCall?.callerId === pUid ? "Host" : "Participant"}</p>
-                                  </div>
-                                </div>
-                                <div className="flex items-center gap-1.5 shrink-0">
-                                  {pData.isAudioMuted ? <MicOff className="w-3.5 h-3.5 text-rose-400" /> : <Mic className="w-3.5 h-3.5 text-emerald-400" />}
-                                  {pData.isVideoOff ? <VideoOff className="w-3.5 h-3.5 text-rose-400" /> : <Video className="w-3.5 h-3.5 text-cyan-400" />}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                    
                   <div className="flex-1 min-h-0 flex flex-col items-center justify-center relative w-full my-2 overflow-hidden">
                     {groupCallBusyNotice && (
                       <div className="absolute top-2 z-30 px-3 py-1.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-rose-300 text-xs font-bold flex items-center gap-2 shadow-lg backdrop-blur-md animate-bounce">
@@ -9114,193 +9258,307 @@ export default function App() {
                         <span>{groupCallBusyNotice}</span>
                       </div>
                     )}
-                    {(!remoteStream && Object.keys(remoteStreams).length === 0) ? (
-                      /* Wave animation background and large avatar for dialing/ringing */
-                      <div className="flex flex-col items-center text-center max-w-sm w-full space-y-4 relative z-10 animate-fade-in my-auto">
-                        <div className="relative">
-                          <div className={cn("absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] rounded-full border animate-pulse opacity-40", callTheme.avatarPing)} />
-                          <div className={cn("absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[140%] h-[140%] rounded-full border opacity-50", callTheme.avatarBorder)} />
-                          <div className={cn(
-                            "relative w-28 h-28 sm:w-36 sm:h-36 mx-auto rounded-full overflow-hidden shadow-2xl ring-[10px] ring-white/5",
-                            callTheme.avatarBorder
-                          )}>
-                            <img 
-                              src={calling.user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${calling.user.uid}`} 
-                              className="w-full h-full object-cover" 
-                              referrerPolicy="no-referrer"
-                            />
+                    {(() => {
+                      const remotePeersList = Object.values(groupRemoteStreams);
+                      const isGroupCall = calling.isGroup || remotePeersList.length > 0;
+
+                      if (!remoteStream && remotePeersList.length === 0) {
+                        return (
+                          /* Wave animation background and large avatar for dialing/ringing */
+                          <div className="flex flex-col items-center text-center max-w-sm w-full space-y-4 relative z-10 animate-fade-in my-auto">
+                            <div className="relative">
+                              <div className={cn("absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] rounded-full border animate-pulse opacity-40", callTheme.avatarPing)} />
+                              <div className={cn("absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[140%] h-[140%] rounded-full border opacity-50", callTheme.avatarBorder)} />
+                              <div className={cn(
+                                "relative w-28 h-28 sm:w-36 sm:h-36 mx-auto rounded-full overflow-hidden shadow-2xl ring-[10px] ring-white/5",
+                                callTheme.avatarBorder
+                              )}>
+                                <img 
+                                  src={calling.user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${calling.user.uid}`} 
+                                  className="w-full h-full object-cover" 
+                                  referrerPolicy="no-referrer"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="space-y-1">
+                              <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">{calling.user.displayName}</h3>
+                              <p className={cn("text-[10px] sm:text-xs font-mono tracking-[0.2em] uppercase font-bold", callTheme.accentText)}>
+                                {calling.isWaitingForUsers 
+                                  ? (isAr ? "ÙÙŠ Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù†Ø¶Ù…Ø§Ù… Ø§Ù„Ù…Ø³ØªØ®Ø¯Ù…ÙŠÙ† (ØªÙ… Ø¥ÙŠÙ‚Ø§Ù Ø§Ù„Ø±Ù†ÙŠÙ†)" : "Waiting for users to join (Ringing stopped)")
+                                  : calling.isIncoming 
+                                  ? (isAr ? "Ù…ÙƒØ§Ù„Ù…Ø© ÙˆØ§Ø±Ø¯Ø© Ù…Ø´ÙØ±Ø©" : "Secure Incoming Link") 
+                                  : (isAr ? "Ø¬Ø§Ø±Ù Ø§Ù„Ø§ØªØµØ§Ù„ Ø¹Ø¨Ø± Ø®Ø§Ø¯Ù… Ù…Ø´ÙØ±..." : "Connecting secure handshake link...")}
+                              </p>
+                              {calling.isWaitingForUsers && (
+                                <p className="text-[10px] text-zinc-400 max-w-xs mx-auto">
+                                  {isAr ? "Ø±ÙØ¶ Ø§Ù„Ù…Ø´Ø§Ø±ÙƒÙˆÙ† Ø§Ù„Ø¢Ø®Ø±ÙˆÙ† Ø§Ù„Ù…ÙƒØ§Ù„Ù…Ø© Ø£Ùˆ Ù‡Ù… Ù…Ø´ØºÙˆÙ„ÙˆÙ†. Ø§Ù„ØºØ±ÙØ© Ù…ÙØªÙˆØ­Ø© Ù„Ù…Ù† ÙŠØ±ÙŠØ¯ Ø§Ù„Ø§Ù†Ø¶Ù…Ø§Ù…." : "Participants declined or are busy. Room remains open for any member to join."}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                        </div>
+                        );
+                      }
 
-                        <div className="space-y-1">
-                          <h3 className="text-xl sm:text-2xl font-black tracking-tight text-white">{calling.user.displayName}</h3>
-                          <p className={cn("text-[10px] sm:text-xs font-mono tracking-[0.2em] uppercase font-bold", callTheme.accentText)}>
-                            {calling.isWaitingForUsers 
-                              ? (isAr ? "ÙÙŠ Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù†Ø¶Ù…Ø§Ù… Ø§Ù„Ù…Ø³ØªØ®Ø¯Ù…ÙŠÙ† (ØªÙ… Ø¥ÙŠÙ‚Ø§Ù Ø§Ù„Ø±Ù†ÙŠÙ†)" : "Waiting for users to join (Ringing stopped)")
-                              : calling.isIncoming 
-                              ? (isAr ? "Ù…ÙƒØ§Ù„Ù…Ø© ÙˆØ§Ø±Ø¯Ø© Ù…Ø´ÙØ±Ø©" : "Secure Incoming Link") 
-                              : (isAr ? "Ø¬Ø§Ø±Ù Ø§Ù„Ø§ØªØµØ§Ù„ Ø¹Ø¨Ø± Ø®Ø§Ø¯Ù… Ù…Ø´ÙØ±..." : "Connecting secure handshake link...")}
-                          </p>
-                          {calling.isWaitingForUsers && (
-                            <p className="text-[10px] text-zinc-400 max-w-xs mx-auto">
-                              {isAr ? "Ø±ÙØ¶ Ø§Ù„Ù…Ø´Ø§Ø±ÙƒÙˆÙ† Ø§Ù„Ø¢Ø®Ø±ÙˆÙ† Ø§Ù„Ù…ÙƒØ§Ù„Ù…Ø© Ø£Ùˆ Ù‡Ù… Ù…Ø´ØºÙˆÙ„ÙˆÙ†. Ø§Ù„ØºØ±ÙØ© Ù…ÙØªÙˆØ­Ø© Ù„Ù…Ù† ÙŠØ±ÙŠØ¯ Ø§Ù„Ø§Ù†Ø¶Ù…Ø§Ù…." : "Participants declined or are busy. Room remains open for any member to join."}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ) : (Object.keys(remoteStreams).length >= 1 || calling?.isGroup) ? (
-                      /* Multi-User Group Call Video Grid */
-                      <div className="w-full h-full min-h-0 rounded-2xl border border-white/10 overflow-hidden bg-black relative p-2 flex flex-col">
-                        <div className={cn(
-                          "w-full h-full grid gap-2 flex-1 min-h-0 overflow-y-auto custom-scrollbar p-1",
-                          Object.keys(remoteStreams).length <= 1 ? "grid-cols-1" :
-                          Object.keys(remoteStreams).length === 2 ? "grid-cols-1 sm:grid-cols-2" :
-                          Object.keys(remoteStreams).length <= 4 ? "grid-cols-2 grid-rows-2" :
-                          "grid-cols-2 sm:grid-cols-3"
-                        )}>
-                          {Object.entries(remoteStreams).map(([uid, peerData]: [string, any]) => {
-                            const pData = activeChat?.activeCall?.joinedUsers?.[uid];
-                            const isAudioMuted = pData ? !!pData.isAudioMuted : !!peerData.isAudioMuted;
-                            const isCamOff = pData ? !!pData.isVideoOff : !!peerData.isVideoOff;
+                      if (isGroupCall && remotePeersList.length > 0) {
+                        return (
+                          /* Multi-Party Mesh Call Grid */
+                          <div className={cn(
+                            "w-full h-full min-h-0 rounded-2xl border border-white/10 overflow-hidden bg-black/80 relative p-2 sm:p-3 gap-2 sm:gap-3",
+                            remotePeersList.length === 1 
+                              ? "flex flex-col sm:flex-row items-center justify-center" 
+                              : remotePeersList.length === 2 
+                              ? "grid grid-cols-1 sm:grid-cols-2" 
+                              : "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 auto-rows-fr overflow-y-auto custom-scrollbar"
+                          )}>
+                            {/* Continuous Audio for all Remote Participants */}
+                            {remotePeersList.map((peerItem: any) => (
+                              <audio
+                                key={`audio_${peerItem.uid || peerItem.peerId}`}
+                                autoPlay
+                                playsInline
+                                ref={(el) => {
+                                  if (el && peerItem.stream && el.srcObject !== peerItem.stream) {
+                                    el.srcObject = peerItem.stream;
+                                    el.play().catch(e => console.log("Remote peer audio play:", e));
+                                  }
+                                }}
+                              />
+                            ))}
 
-                            return (
-                              <div key={uid} className="relative rounded-xl overflow-hidden bg-zinc-900 border border-white/10 flex items-center justify-center min-h-[160px]">
+                            {/* All Remote Mesh Participants */}
+                            {remotePeersList.map((peerItem: any) => (
+                              <div key={peerItem.uid || peerItem.peerId} className="relative w-full h-full min-h-[160px] rounded-xl overflow-hidden bg-zinc-950 border border-white/15 flex items-center justify-center shadow-xl group/tile">
                                 <video
                                   autoPlay
                                   playsInline
                                   ref={(el) => {
-                                    if (el && peerData.stream && el.srcObject !== peerData.stream) {
-                                      el.srcObject = peerData.stream;
-                                      el.play().catch(e => console.log("Stream play err:", e));
+                                    if (el && peerItem.stream && (el as HTMLVideoElement).srcObject !== peerItem.stream) {
+                                      (el as HTMLVideoElement).srcObject = peerItem.stream;
+                                      (el as HTMLVideoElement).play().catch(e => console.log("Remote peer stream play:", e));
                                     }
                                   }}
-                                  className={cn("w-full h-full object-cover", isCamOff && "hidden")}
+                                  className="w-full h-full object-contain bg-black"
                                 />
-                                <audio
-                                  autoPlay
-                                  ref={(el) => {
-                                    if (el && peerData.stream && el.srcObject !== peerData.stream) {
-                                      el.srcObject = peerData.stream;
-                                    }
-                                  }}
-                                />
-
-                                {isCamOff && (
-                                  <div className="flex flex-col items-center justify-center gap-2 text-white/60 p-4 text-center">
-                                    <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-white/20 shadow-xl">
-                                      <img
-                                        src={peerData.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${uid}`}
-                                        className="w-full h-full object-cover"
+                                {peerItem.isVideoOff && (
+                                  <div className="absolute inset-0 w-full h-full flex flex-col items-center justify-center bg-zinc-950 p-4 space-y-2 z-10">
+                                    <div className="w-16 h-16 rounded-full overflow-hidden border-2 border-white/20 shadow-2xl">
+                                      <img 
+                                        src={peerItem.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${peerItem.uid}`} 
+                                        className="w-full h-full object-cover" 
                                         referrerPolicy="no-referrer"
                                       />
                                     </div>
-                                    <span className="text-xs font-bold text-white/80 truncate max-w-[140px]">{peerData.name || 'Participant'}</span>
+                                    <p className="text-xs font-bold text-white/90">{peerItem.name}</p>
+                                    <span className="text-[9px] font-mono text-zinc-400 uppercase tracking-wider bg-white/5 px-2 py-0.5 rounded-full">Camera Off</span>
                                   </div>
                                 )}
 
-                                <div className="absolute bottom-2 left-2 right-2 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 flex items-center justify-between z-10">
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <div className={cn("w-2 h-2 rounded-full shrink-0", isAudioMuted ? "bg-rose-500" : "bg-emerald-400 animate-pulse")} />
-                                    <span className="text-xs font-bold text-white truncate max-w-[100px] sm:max-w-[140px]">{peerData.name || 'Participant'}</span>
-                                  </div>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    {isAudioMuted ? <MicOff className="w-3.5 h-3.5 text-rose-400" /> : <Mic className="w-3.5 h-3.5 text-emerald-400" />}
-                                    {isCamOff ? <VideoOff className="w-3.5 h-3.5 text-rose-400" /> : <Video className="w-3.5 h-3.5 text-cyan-400" />}
+                                {/* Participant Bottom Bar */}
+                                <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none z-20">
+                                  <span className="px-2.5 py-1 rounded-lg bg-black/75 backdrop-blur-md text-[11px] font-bold text-white border border-white/10 truncate max-w-[140px] shadow">
+                                    {peerItem.name}
+                                  </span>
+                                  <div className="flex items-center gap-1.5">
+                                    {peerItem.isMuted ? (
+                                      <span className="p-1.5 rounded-lg bg-red-500/90 text-white shadow-md" title="Muted">
+                                        <MicOff className="w-3.5 h-3.5" />
+                                      </span>
+                                    ) : (
+                                      <span className="p-1.5 rounded-lg bg-emerald-500/90 text-white shadow-md" title="Mic Active">
+                                        <Mic className="w-3.5 h-3.5" />
+                                      </span>
+                                    )}
+                                    {peerItem.isVideoOff && (
+                                      <span className="p-1.5 rounded-lg bg-zinc-800/90 text-zinc-300 shadow-md" title="Camera Disabled">
+                                        <VideoOff className="w-3.5 h-3.5" />
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                               </div>
-                            );
-                          })}
+                            ))}
+
+                            {/* Self View in Multi-Party Grid */}
+                            <div className={cn(
+                              remotePeersList.length === 1
+                                ? "w-full sm:w-1/2 h-full min-h-[160px] rounded-xl overflow-hidden bg-zinc-950 border border-indigo-500/40 relative shadow-xl"
+                                : "relative w-full h-full min-h-[160px] rounded-xl overflow-hidden bg-zinc-950 border border-indigo-500/40 shadow-xl flex items-center justify-center"
+                            )}>
+                              <video
+                                autoPlay
+                                muted
+                                playsInline
+                                style={{
+                                  filter: videoFilters[activeVideoFilter].filter,
+                                  transform: "scaleX(-1)"
+                                }}
+                                ref={(el) => {
+                                  if (el && activeCallStream && (el as HTMLVideoElement).srcObject !== activeCallStream) {
+                                    (el as HTMLVideoElement).srcObject = activeCallStream;
+                                    (el as HTMLVideoElement).play().catch(e => console.log("Local self play failed", e));
+                                  }
+                                }}
+                                className={cn("w-full h-full object-cover", isCameraOff && "hidden")}
+                              />
+                              {isCameraOff && (
+                                <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-950 p-4 space-y-2">
+                                  <div className="w-14 h-14 rounded-full overflow-hidden border border-white/20 shadow-xl">
+                                    <img 
+                                      src={user?.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.uid}`} 
+                                      className="w-full h-full object-cover" 
+                                      referrerPolicy="no-referrer"
+                                    />
+                                  </div>
+                                  <span className="text-[10px] text-zinc-400 font-mono">You (Camera Off)</span>
+                                </div>
+                              )}
+                              <div className="absolute bottom-2 left-2 right-2 flex items-center justify-between pointer-events-none z-10">
+                                <span className="px-2.5 py-1 rounded-lg bg-indigo-950/80 backdrop-blur-md text-[11px] font-bold text-indigo-200 border border-indigo-500/40 shadow">
+                                  You {isMuted && "(Muted)"}
+                                </span>
+                                {isMuted && (
+                                  <span className="p-1.5 rounded-lg bg-red-500/90 text-white shadow-md" title="Muted">
+                                    <MicOff className="w-3.5 h-3.5" />
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      /* Direct 1-to-1 Video Viewport */
+                      return (
+                        <div className="w-full h-full min-h-0 rounded-2xl border border-white/10 overflow-hidden bg-black relative flex items-center justify-center">
+                          <video 
+                            autoPlay 
+                            playsInline 
+                            ref={(el) => {
+                              if (el) {
+                                if (remoteStream && (el as HTMLVideoElement).srcObject !== remoteStream) {
+                                  (el as HTMLVideoElement).srcObject = remoteStream;
+                                  (el as HTMLVideoElement).play().catch(e => console.log("Remote play failed", e));
+                                }
+                                // @ts-ignore
+                                remoteVideoRef.current = el;
+                              } else {
+                                // @ts-ignore
+                                remoteVideoRef.current = null;
+                              }
+                            }}
+                            style={{
+                              filter: videoFilters[remoteVideoFilter].filter
+                            }}
+                            className="w-full h-full max-h-full max-w-full object-contain"
+                          />
+
+                          {/* Local Self-Video Thumbnail Overlay */}
+                          {calling.type === "video" && (
+                            <div className="absolute bottom-4 right-4 w-32 h-44 rounded-xl overflow-hidden border border-white/20 bg-zinc-900 shadow-2xl z-20">
+                              <video 
+                                autoPlay 
+                                muted 
+                                playsInline 
+                                style={{ 
+                                  filter: videoFilters[activeVideoFilter].filter,
+                                  transform: "scaleX(-1)" // Mirror self
+                                }}
+                                ref={(el) => {
+                                  if (el) {
+                                    if (activeCallStream && (el as HTMLVideoElement).srcObject !== activeCallStream) {
+                                      (el as HTMLVideoElement).srcObject = activeCallStream;
+                                      (el as HTMLVideoElement).play().catch(e => console.log("Local play failed", e));
+                                    }
+                                    // @ts-ignore
+                                    localVideoRef.current = el;
+                                  } else {
+                                    // @ts-ignore
+                                    localVideoRef.current = null;
+                                  }
+                                }}
+                                className={cn("w-full h-full object-cover", isCameraOff && "hidden")}
+                              />
+                              {isCameraOff && (
+                                <div className="w-full h-full flex items-center justify-center bg-zinc-950">
+                                  <User className="w-6 h-6 text-white/40" />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Active Call Participants Drawer */}
+                  {isCallParticipantsOpen && (
+                    <div className={cn(
+                      "absolute right-6 bottom-28 sm:bottom-32 w-80 max-w-[90vw] border rounded-2xl p-4 space-y-3 z-30 shadow-2xl backdrop-blur-xl",
+                      callTheme.panel
+                    )}>
+                      <div className="flex items-center justify-between border-b border-white/10 pb-2.5">
+                        <div className="flex items-center gap-2">
+                          <Users className={cn("w-4 h-4", callTheme.accentText)} />
+                          <h4 className="text-xs font-black uppercase tracking-wider text-white">
+                            {isAr ? "Ø§Ù„Ù…Ø´Ø§Ø±ÙƒÙˆÙ† ÙÙŠ Ø§Ù„Ù…ÙƒØ§Ù„Ù…Ø©" : "Call Participants"} ({1 + Object.keys(groupRemoteStreams).length})
+                          </h4>
+                        </div>
+                        <button 
+                          onClick={() => setIsCallParticipantsOpen(false)}
+                          className="p-1 rounded-lg hover:bg-white/10 text-white/60 hover:text-white"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="max-h-60 overflow-y-auto space-y-2 pr-1 custom-scrollbar">
+                        {/* You */}
+                        <div className="flex items-center justify-between p-2.5 rounded-xl bg-indigo-950/40 border border-indigo-500/20">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-full overflow-hidden border border-indigo-400/40 shrink-0">
+                              <img src={user?.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.uid}`} className="w-full h-full object-cover" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-bold text-white truncate">You (Host / Member)</p>
+                              <p className="text-[9px] font-mono text-emerald-400">Connected HD</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className={cn("p-1 rounded-md text-xs", isMuted ? "bg-red-500/20 text-red-400" : "bg-emerald-500/20 text-emerald-400")}>
+                              {isMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                            </span>
+                            <span className={cn("p-1 rounded-md text-xs", isCameraOff ? "bg-zinc-800 text-zinc-400" : "bg-cyan-500/20 text-cyan-400")}>
+                              {isCameraOff ? <VideoOff className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
+                            </span>
+                          </div>
                         </div>
 
-                        {/* Local Self-Video Thumbnail Overlay */}
-                        {calling.type === "video" && (
-                          <div className="absolute bottom-4 right-4 w-28 h-36 sm:w-32 sm:h-44 rounded-xl overflow-hidden border border-white/20 bg-zinc-900 shadow-2xl z-20">
-                            <video 
-                              autoPlay 
-                              muted 
-                              playsInline 
-                              style={{ 
-                                filter: videoFilters[activeVideoFilter].filter,
-                                transform: "scaleX(-1)"
-                              }}
-                              ref={(el) => {
-                                if (el && activeCallStream && (el as HTMLVideoElement).srcObject !== activeCallStream) {
-                                  (el as HTMLVideoElement).srcObject = activeCallStream;
-                                  (el as HTMLVideoElement).play().catch(e => console.log("Local play failed", e));
-                                }
-                              }}
-                              className={cn("w-full h-full object-cover", isCameraOff && "hidden")}
-                            />
-                            {isCameraOff && (
-                              <div className="w-full h-full flex items-center justify-center bg-zinc-950">
-                                <User className="w-6 h-6 text-white/40" />
+                        {/* Remote Participants */}
+                        {Object.values(groupRemoteStreams).map((p: any) => (
+                          <div key={p.uid || p.peerId} className="flex items-center justify-between p-2.5 rounded-xl bg-white/5 border border-white/5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-8 h-8 rounded-full overflow-hidden border border-white/10 shrink-0">
+                                <img src={p.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${p.uid}`} className="w-full h-full object-cover" />
                               </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      /* Big Video Feed spanning the workspace area */
-                      <div className="w-full h-full min-h-0 rounded-2xl border border-white/10 overflow-hidden bg-black relative flex items-center justify-center">
-                        <video 
-                          autoPlay 
-                          playsInline 
-                          ref={(el) => {
-                            if (el) {
-                              if (remoteStream && (el as HTMLVideoElement).srcObject !== remoteStream) {
-                                (el as HTMLVideoElement).srcObject = remoteStream;
-                                (el as HTMLVideoElement).play().catch(e => console.log("Remote play failed", e));
-                              }
-                              // @ts-ignore
-                              remoteVideoRef.current = el;
-                            } else {
-                              // @ts-ignore
-                              remoteVideoRef.current = null;
-                            }
-                          }}
-                          style={{
-                            filter: videoFilters[remoteVideoFilter].filter
-                          }}
-                          className="w-full h-full max-h-full max-w-full object-contain"
-                        />
-
-                        {/* Local Self-Video Thumbnail Overlay */}
-                        {calling.type === "video" && (
-                          <div className="absolute bottom-4 right-4 w-32 h-44 rounded-xl overflow-hidden border border-white/20 bg-zinc-900 shadow-2xl z-20">
-                            <video 
-                              autoPlay 
-                              muted 
-                              playsInline 
-                              style={{ 
-                                filter: videoFilters[activeVideoFilter].filter,
-                                transform: "scaleX(-1)" // Mirror self
-                              }}
-                              ref={(el) => {
-                                if (el) {
-                                  if (activeCallStream && (el as HTMLVideoElement).srcObject !== activeCallStream) {
-                                    (el as HTMLVideoElement).srcObject = activeCallStream;
-                                    (el as HTMLVideoElement).play().catch(e => console.log("Local play failed", e));
-                                  }
-                                  // @ts-ignore
-                                  localVideoRef.current = el;
-                                } else {
-                                  // @ts-ignore
-                                  localVideoRef.current = null;
-                                }
-                              }}
-                              className={cn("w-full h-full object-cover", isCameraOff && "hidden")}
-                            />
-                            {isCameraOff && (
-                              <div className="w-full h-full flex items-center justify-center bg-zinc-950">
-                                <User className="w-6 h-6 text-white/40" />
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-white truncate">{p.name}</p>
+                                <p className="text-[9px] font-mono text-cyan-400">Live Peer Stream</p>
                               </div>
-                            )}
+                            </div>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className={cn("p-1 rounded-md text-xs", p.isMuted ? "bg-red-500/20 text-red-400" : "bg-emerald-500/20 text-emerald-400")}>
+                                {p.isMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
+                              </span>
+                              <span className={cn("p-1 rounded-md text-xs", p.isVideoOff ? "bg-zinc-800 text-zinc-400" : "bg-cyan-500/20 text-cyan-400")}>
+                                {p.isVideoOff ? <VideoOff className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
+                              </span>
+                            </div>
                           </div>
-                        )}
+                        ))}
                       </div>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   {/* Active Call Settings Drawer */}
                   {isCallSettingsOpen && (
@@ -9439,6 +9697,28 @@ export default function App() {
                           </button>
                         )}
 
+                        {/* Participants Drawer Toggle Button */}
+                        <button 
+                          onClick={() => {
+                            setIsCallParticipantsOpen(!isCallParticipantsOpen);
+                            if (isCallSettingsOpen) setIsCallSettingsOpen(false);
+                          }}
+                          className={cn(
+                            "w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center transition-all border shrink-0 relative",
+                            isCallParticipantsOpen 
+                              ? "bg-indigo-600 text-white border-indigo-400 shadow-lg shadow-indigo-500/30" 
+                              : callTheme.controlBtn
+                          )}
+                          title="View Call Participants"
+                        >
+                          <Users className="w-4 h-4" />
+                          {(1 + Object.keys(groupRemoteStreams).length > 1) && (
+                            <span className="absolute -top-1 -right-1 px-1.5 py-0.2 bg-cyan-400 text-black font-black text-[8px] rounded-full shadow">
+                              {1 + Object.keys(groupRemoteStreams).length}
+                            </span>
+                          )}
+                        </button>
+
                         {/* Audio Routing Settings */}
                         <button 
                           onClick={() => setIsCallSettingsOpen(!isCallSettingsOpen)}
@@ -9458,7 +9738,7 @@ export default function App() {
                       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         {calling.isIncoming && !remoteStream && (
                           <button 
-                            onClick={activeChat?.type === "group" ? handleJoinGroupCall : handleAnswerCall} 
+                            onClick={() => (calling?.isGroup || calling?.chatId) ? handleJoinGroupCall(calling.chatId) : handleAnswerCall()} 
                             className={cn(
                               "w-11 h-11 sm:w-12 sm:h-12 rounded-xl flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all shrink-0",
                               callTheme.acceptBtn
@@ -9644,6 +9924,17 @@ export default function App() {
           </div>
         )}
 
+        {/* Memuer Call Center Active Outbound Call Screen */}
+        <AnimatePresence>
+          {isCallCenterCallActive && user && (
+            <CallCenterCallScreen
+              currentUser={user}
+              isAr={isAr}
+              onClose={() => setIsCallCenterCallActive(false)}
+            />
+          )}
+        </AnimatePresence>
+
         {/* Floating Call Center */}
         <AnimatePresence>
           {isCallCenterPanelOpen && isUserCallCenterMe && (
@@ -9654,6 +9945,37 @@ export default function App() {
             />
           )}
         </AnimatePresence>
+
+        {/* Floating Call Center Trigger Button at Bottom Right of Screen */}
+        <div className="fixed bottom-6 right-6 z-40 flex items-center gap-2">
+          <motion.button
+            whileHover={{ scale: 1.08 }}
+            whileTap={{ scale: 0.92 }}
+            onClick={() => {
+              if (isUserCallCenterMe) {
+                setIsCallCenterPanelOpen(!isCallCenterPanelOpen);
+              } else {
+                setIsCallCenterCallActive(true);
+              }
+            }}
+            className="px-4 py-3 bg-gradient-to-r from-rose-600 via-pink-600 to-purple-600 hover:from-rose-500 hover:to-purple-500 text-white rounded-2xl shadow-[0_8px_25px_rgba(225,29,72,0.4)] border border-white/20 flex items-center gap-2.5 font-bold text-xs uppercase tracking-wider cursor-pointer group backdrop-blur-xl relative"
+            title={isAr ? 'Ù…Ø±ÙƒØ² Ø§Ù„Ø§ØªØµØ§Ù„ ÙˆØ§Ù„Ø¯Ø¹Ù…' : 'Call Center Hotline & Console'}
+          >
+            <div className="relative">
+              <Headphones className={incomingCallCount > 0 ? "w-5 h-5 text-yellow-300 animate-bounce" : "w-5 h-5 text-white group-hover:scale-110 transition-transform"} />
+              {incomingCallCount > 0 && (
+                <span className="absolute -top-2 -right-2 w-4 h-4 rounded-full bg-yellow-400 text-black text-[9px] font-black flex items-center justify-center animate-pulse shadow-md">
+                  {incomingCallCount}
+                </span>
+              )}
+            </div>
+            <span className="hidden sm:inline font-black">
+              {isUserCallCenterMe 
+                ? (isAr ? 'Ù…Ø±ÙƒØ² Ø§Ù„Ø§ØªØµØ§Ù„' : 'Call Center')
+                : (isAr ? 'Ø§ØªØµÙ„ Ø¨Ù…Ø±ÙƒØ² Ø§Ù„Ø¯Ø¹Ù…' : 'Call Support Line')}
+            </span>
+          </motion.button>
+        </div>
 
         {/* Secret Admin Panel */}
         <AnimatePresence>
@@ -10121,208 +10443,33 @@ export default function App() {
                                       className={cn(
                                         "py-1.5 px-3 border text-[10px] font-bold uppercase tracking-wider rounded-xl transition-all font-sans shrink-0 flex items-center gap-1.5",
                                         usr.canMessageAnyone
-                                          ? "bg-cyan-500/10 border-cyan-500/35 text-cyan-300 hover:bg-cyan-500/20"
-                                          : "bg-white/5 border-white/5 text-zinc-350 hover:bg-white/10"
-                                      )}
-                                      title={usr.canMessageAnyone ? "Can direct-message anyone without request. Click to restrict." : "Required friend/request to message. Click to grant privileges."}
-                                    >
-                                      <MessageSquare className={cn("w-3.5 h-3.5 shrink-0", usr.canMessageAnyone ? "text-cyan-400" : "text-zinc-500")} />
-                                      <span>{usr.canMessageAnyone ? 'Msg Anyone' : 'Standard'}</span>
-                                    </button>
-
-                                    {/* Ban Option Trigger list */}
-                                    {!isUserMe && (!isTargetHeadOwner || isHeadOwnerMe) && (
-                                      <div className="flex items-center gap-1 shrink-0">
-                                        {isUserBanned ? (
-                                          <button
-                                            onClick={() => handleAdminUnbanUser(usr.uid, usr.role, usr.email)}
-                                            className="py-1.5 px-3 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-wider rounded-xl transition-all border border-emerald-500/10 font-sans cursor-pointer"
-                                          >
-                                            Lift Ban
-                                          </button>
-                                        ) : (
-                                          <div className="flex items-center gap-1 bg-black/20 p-1 rounded-xl border border-white/5">
-                                            <span className="text-[8px] text-zinc-500 font-bold uppercase tracking-widest px-1 font-sans hidden sm:inline">Ban:</span>
-                                            <button 
-                                              onClick={() => handleAdminBanUser(usr.uid, 30, usr.role, usr.email)}
-                                              className="py-1 px-2 bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 hover:text-red-300 text-[9px] font-mono rounded-lg transition-colors border border-rose-500/10 cursor-pointer"
-                                              title="Suspend user for 30 minutes"
-                                            >
-                                              30m
-                                            </button>
-                                            <button 
-                                              onClick={() => handleAdminBanUser(usr.uid, 120, usr.role, usr.email)}
-                                              className="py-1 px-2 bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 hover:text-red-300 text-[9px] font-mono rounded-lg transition-colors border border-rose-500/10 cursor-pointer"
-                                              title="Suspend user for 2 hours"
-                                            >
-                                              2h
-                                            </button>
-                                            <button 
-                                              onClick={() => handleAdminBanUser(usr.uid, 1440, usr.role, usr.email)}
-                                              className="py-1 px-2 bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 hover:text-red-350 text-[9px] font-mono rounded-lg transition-colors border border-rose-500/10 cursor-pointer"
-                                              title="Suspend user for 24 hours"
-                                            >
-                                              24h
-                                            </button>
-                                            <button 
-                                              onClick={() => handleAdminBanUser(usr.uid, 'perm', usr.role, usr.email)}
-                                              className="py-1 px-2.5 bg-rose-500/30 hover:bg-rose-500/40 text-rose-100 hover:text-white text-[9px] font-mono rounded-lg transition-colors border border-rose-500/20 font-bold cursor-pointer"
-                                              title="Suspend user permanently"
-                                            >
-                                              Perm
-                                            </button>
-                                          </div>
-                                        )}
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                        </div>
-                      </div>
-                    ) : adminActiveTab === 'support' ? (
-                      <div className="space-y-4 flex-1 flex flex-col overflow-hidden">
-                        <div className="flex justify-between items-center bg-zinc-900 py-1 shrink-0">
-                          <h3 className="text-sm font-bold uppercase tracking-wider text-pink-400 font-sans flex items-center gap-2">
-                            <Mail className="w-4 h-4" />
-                            Secure In-App Support Tickets ({adminContactMessages.length})
-                          </h3>
-                          <span className="text-[9px] text-zinc-500 font-mono uppercase">
-                            Direct Support Node
-                          </span>
-                        </div>
-
-                        {/* Support Tickets List */}
-                        <div className="flex-1 overflow-y-auto space-y-4 pr-1 custom-scrollbar">
-                          {adminContactMessages.length === 0 ? (
-                            <div className="h-48 border border-white/5 bg-black/10 rounded-2xl flex flex-col items-center justify-center text-center p-6 space-y-2">
-                              <Mail className="w-8 h-8 text-zinc-650 animate-pulse" />
-                              <h4 className="text-sm font-bold text-zinc-400">No active support tickets</h4>
-                              <p className="text-xs text-zinc-500 max-w-sm">All user contact messages have been answered or cleared securely from the persistent datastores.</p>
-                            </div>
-                          ) : (
-                            adminContactMessages.map((msg) => {
-                              const msgDate = msg.createdAt ? (msg.createdAt instanceof Timestamp ? msg.createdAt.toDate() : new Date(msg.createdAt.seconds * 1000 || msg.createdAt)) : new Date();
-                              return (
-                                <div key={msg.id} className="border border-white/5 bg-black/20 hover:bg-neutral-900/40 transition-all rounded-2xl p-4 sm:p-5 flex flex-col gap-4">
-                                  {/* Ticket Head */}
-                                  <div className="flex flex-col sm:flex-row sm:justify-between sm:items-start gap-2 border-b border-white/5 pb-3">
-                                    <div className="space-y-0.5">
-                                      <div className="flex items-center gap-2">
-                                        <span className="text-xs font-black uppercase text-pink-400 tracking-wide font-sans">{msg.senderName || "Unknown User"}</span>
-                                        <span className="text-[10px] text-zinc-500 font-mono">({msg.senderEmail})</span>
-                                      </div>
-                                      <h4 className="text-sm font-bold text-white font-sans">{msg.subject || "(No Subject)"}</h4>
-                                    </div>
-                                    <div className="flex items-center gap-2 text-zinc-500 font-mono text-[10px] self-start sm:self-auto">
-                                      <span>{msgDate.toLocaleString()}</span>
-                                      {msg.replied && (
-                                        <span className="text-[9px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-bold uppercase tracking-widest px-2 py-0.5 rounded-full">Replied</span>
-                                      )}
-                                    </div>
-                                  </div>
-
-                                  {/* Message Body */}
-                                  <div className="text-xs text-zinc-300 leading-relaxed font-sans whitespace-pre-wrap bg-black/30 p-3 sm:p-4 rounded-xl border border-white/5">
-                                    {msg.message}
-                                  </div>
-
-                                  {/* Actions section */}
-                                  <div className="flex flex-col gap-3 border-t border-white/5 pt-3">
-                                    {/* Sub-reply UI */}
-                                    {replyingToMessageId === msg.id ? (
-                                      <div className="w-full space-y-2 mt-1">
-                                        <textarea
-                                          value={adminSupportReplyText}
-                                          onChange={(e) => setAdminSupportReplyText(e.target.value)}
-                                          placeholder="Type secure reply to client... (saves and syncs in-app ticket)"
-                                          className="w-full h-20 bg-zinc-950 border border-white/10 rounded-xl p-3 text-xs text-white focus:outline-none focus:ring-1 focus:ring-pink-500 font-sans resize-none"
-                                        />
-                                        <div className="flex gap-2">
-                                          <button
-                                            onClick={() => handleAdminReplySupport(msg.id, adminSupportReplyText)}
-                                            className="py-1.5 px-3 bg-pink-600 hover:bg-pink-500 text-white font-black uppercase text-[10px] tracking-wider rounded-xl transition-all"
-                                          >
-                                            Submit Reply
-                                          </button>
-                                          <button
-                                            onClick={() => { setReplyingToMessageId(null); setAdminSupportReplyText(''); }}
-                                            className="py-1.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-400 text-[10px] uppercase rounded-xl transition-all"
-                                          >
-                                            Cancel
-                                          </button>
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <div className="flex items-center gap-2 w-full justify-between flex-wrap">
-                                        <div className="flex gap-2">
-                                          <button
-                                            onClick={() => { setReplyingToMessageId(msg.id); setAdminSupportReplyText(''); }}
-                                            className="py-1.5 px-3 bg-pink-500/10 border border-pink-500/10 hover:bg-pink-500/20 text-pink-300 text-[10px] font-bold uppercase tracking-wider rounded-xl transition-all"
-                                          >
-                                            Reply In-App
-                                          </button>
-                                          <a
-                                            href={`mailto:${msg.senderEmail}?subject=Re: ${encodeURIComponent(msg.subject || 'Support Ticket Reply')}`}
-                                            className="py-1.5 px-3 bg-cyan-500/10 border border-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-[10px] font-bold uppercase tracking-wider rounded-xl transition-all"
-                                          >
-                                            Open Mail App
-                                          </a>
-                                        </div>
-
-                                        <button
-                                          onClick={() => handleAdminDeleteContactMessage(msg.id)}
-                                          className="py-1.5 px-3 bg-rose-600/10 hover:bg-rose-600/20 text-rose-300 text-[10px] font-bold uppercase tracking-wider rounded-xl transition-all font-sans"
-                                        >
-                                          Delete Ticket
-                                        </button>
-                                      </div>
-                                    )}
-
-                                    {/* Display existing reply history inside document */}
-                                    {msg.replied && msg.replyMessage && (
-                                      <div className="w-full bg-emerald-950/20 border border-emerald-500/20 rounded-xl p-3 sm:p-4 mt-2 space-y-1 text-left">
-                                        <div className="flex justify-between items-center text-[10px] font-mono text-emerald-400">
-                                          <span>ADMIN REPLY:</span>
-                                          <span>SENDER: {msg.repliedBy || 'Administrator'}</span>
-                                        </div>
-                                        <p className="text-xs text-zinc-300 leading-relaxed font-sans">{msg.replyMessage}</p>
-                                      </div>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })
-                          )}
-                        </div>
-                      </div>
-                    ) : adminActiveTab === 'social' ? (
-                      <div className="space-y-4 flex-1 flex flex-col overflow-hidden">
-                        {/* Section Header */}
-                        <div className="flex justify-between items-center bg-zinc-900 py-1 shrink-0">
-                          <div className="flex items-center gap-2">
-                            <ShieldAlert className="w-5 h-5 text-amber-500" />
-                            <h3 className="text-sm font-bold uppercase tracking-wider text-amber-400 font-sans">
-                              Social+ Central Moderation Control
-                            </h3>
-                          </div>
-                          <span className="text-[9px] text-zinc-500 font-mono uppercase">
-                            Operational Integrity
-                          </span>
-                        </div>
-
-                        {/* Switch Subtabs */}
-                        <div className="flex gap-2 shrink-0 border-b border-white/5 pb-2">
-                          
-                          <button
-                            onClick={() => { setAdminSocialSubTab('posts'); setAdminSelectedContent(nuxœì[[oã6~Ï¯àz±=ÙÎm:ã:™ S“ú°ØZ¢mm$R å$®ëÿ¾‡©‹/"•ÉmÓh'%^Îå;çã¡£¨û#Z­öPÍåGXˆßpLN–>íÔ¾ŠP+¹õP²ğö{Çˆ³9HàES”’ÛÔ»hÂhêY ”c*Â4dÔÃQ„æIB¸AşœÆ½„…4%¼õÎ2"â^0?ÄÑÅ||‰Çèääµ&RÑ¶|‹Ğ'ÔO=	÷ƒşş ›jöäh0@cÆÂõ?¥7-kïCÔR½ıR_u6c×„Õ³›Y˜ı ¦ nûÇõ}vë4uZûéïR¨³TâR7½ˆĞi:[uk¾õÇó4e´®ïQöJíèŒş…şÕÉ²ÓE'§h‰IÏÖ×i‹ã 5°É¼DÄOIğ3Ø¡i‡Î£k²zõ¯6k®e"1f{¡î¡İr’¼ÃEœD8¯É]-ØÈáÕ„ÍõMÀ"¾fb1f¬o{“0¡w¸´,Ş)NçB/BƒNÛİû±õQ?¯O÷v¶/ûo¨15jsEgœ`ô¶¿{á#è²d®­IDn½}$å:‰Ø·ğğ<e``"e±'|Î¢hŒ9	ö	´¢„{û­:é-kC;ØP½ƒlD:õõÀúİæÚïCf>QnRXdÕİbFYëô7†°/		5{¤¦ÜÓz¨ºÆk›^ia1N:²oiB¶Ïôº®Èâd)¿é…ÁªºÊ#¡Öõ<íıºf¾®j°æ6ÊÕyP«É]‚•Fƒş&NŞ˜¤7„PƒÄ¢"ê[áÔ;ôÓ¡•
-¬ÀKëô§LsğO
-¯¢¿şBmyÓ^ú²—;¨†ù÷ş ¹ıÏš™”Ì#Úƒ q–‚ERrƒ>Ã]§ÚÒí¥ìWæãˆ\¤ ¡#Í£İdŠ&§_L6–6],á@
-MO<Ã˜EâÒ³vãj<üÖ§üQ[¢ƒWêynøæ¡´Úq„ı«şQ]Ü(‡Èff«Æi2O_F(]$ZŒöpe®kÍ!ğë3¸ÿJ°`´>g(_¯Ì0B/¢2“Túë^Šù”¤=5dmx«^	ˆ™ÌÀŸ?ié>!k‚s$=}ş‚(KCŸôz=÷Õ—tzãM [*ÀèØŠD ÒÄ;@³Í"=›§QH‰G%0EˆGÃuÛpcßÙV¶ÁÜ'ÌÍ-=­^kÉ*B‘Bû$‹¤&!Ua´ıÎ8 şcMC4°“Š:!M=TiªÔ(g‚xïóœÌ<Éi¦µ2Œ^ä­Fïqàn`î¢G2š„<FÚÄİ•æÀ;Ö¾ø^5/m”c;´Ûv6R½viTùè£¿<ç~rbê“‡Óœs`mğªKò§»ld5Î³Tqkˆ6„Á°À••0şM#Äp7`è7ÏÍ×€huO–X‹+šJVƒEŞr R=8ÜAù+v+‰v…V»™±«}e­¶íÌİ~€ÜÉf»u´škZ¥©×oƒ¹ñ»Ê–ĞS<³Gu¯äN¯J²;Õ{Sz§>ú»ó»L|ÒÀô(/~+É[kzv,OÏ'Úî‡æ‹|åy¯<ï•çU:yh§\²2ã‚æ¯­È˜7¾Ò=‡ë•î½Ò½»¿ú|èÉ÷
-˜Ø |µ¸Q"}9„¼²>}5d}*ÿ©´ÏÕ™
-éĞ:]ÂF›NIp¯¬Î¬JÒ:¦)©ƒOşŞ”.“ú§–DO Ê‘ÎàúĞı.BçpÔÂ\}$úŠ#;>î€ëY
-sÉUm;°qXâ rX ­…†wƒÁ¢k˜AHL8‚Ê0æY£Z;37Àì®N—ÅdŸ‚
-f&'ƒÕ©¹hşaOŞù@Ş§Œ/T<§8I8KxOÍ!Š¶+uŞÍ#P’ZI×r§½yã˜gÀTŠ¸(;Ì<¼“ù÷»’yŞ1†\¡#%‹NŒDä93»ú‚PÄ¡÷¥¿Orå©'?Tæğp‘ÏÙºŒ¸½é$uGÀ|ğÌ°æ¨YİĞ5yáLmÕç<Â´®¾°Ç&c:Bú”›hõ·Ï¢âÌÛ,Bkàºy2UÊî2?3Ò+oP¶Sé×e—jô¯P¤2ÂU¶ìÑş«droÍ¶k6šnÄ[ouO Xş.ï&L>i†:2»ìH˜50IM£7èƒ°¤lèW6­wÌQvX+[›#ì¨|¬)”²ÅÓ‹… EA ğ!…¶ÄÇ2›ï=¥yàzJSIZÊ¶g»—BœR2ğ5y™¤ä’Ú©›#-–&‰ŒãBÜ
-ÚÈºd‰_p:ëqˆš,îÈš©ö¬¶Ô9l”îx£ÛoÀ½œ hçŸuT¦¾ù³”Bœya±£¤Rg•@4*v©U[«k•†ï­­¹FÇM2aêiÄI:!·w‚L/	Y¡Îùçañì<XuÑx~*–XˆÌRìšNI‹ûJ‹9¿‘CeüÆe—]‘'öMãù{äŠ‡ü?‹ëpBıÙÎ°È‰<BLWã4è:8~Áò÷*TnùCt—tõ aİöŠuÍL9`¾üŸÌ…Ôo<,n”êãjÿme—l:Hío2¶ÅÓêáëáA)Úiv´mÅUÿjìÖiy‘2QMYÆİ„·ĞÖvšNù¯Ğ”P™;"œ$h`:çD¨"6•;ø2ú ìû°|uˆÇ‚}n¬y7SÎ´XZrçBÙ´*AN?A‘7IaX)\ÃmLSsÌ9èU’ˆµ}WĞãníU+ öÎÚ%ê­Ç¼R\²ùK®µ›R«ŒÖ‹Î5Kë¤æã1¸äº«iÿB··ÕOÊéw‹(Ê ÃLîìüå"G® Ï¡éìü¡ã’Ä	ã˜‡Ñ%x.”$9Fà†Ô@À?àJş§Hı~r‹49;×Ë_G {|vş±#_œ5ü¦O
-•¹~%†¸¿ ü:[QS-yjşü±PB¨~ *RÌStÉÃéî_Tè…^°IjV{Ÿ`¡å¦Ïß±€ÌƒÈ­§„ÀsŸQJ|µÿÄÉPdf ÄBò‰Gus^.7“€pÇ„5wÏK•òI^•,OÀA	Dšœ«°y¢QHYßåR°VY¦–¬ìı™Cô=J¯S­ÏÁ—î~VÒñHnv—ÈéØË:å3¸ZSj!çr({ÙdçùÛ¾šŸÁİÜ®mp@Ì ¯™õmemr²Ö™\‹ˆ»“™oI€SR[g»RšI®,ŸÚj¨ —Ùä¨Ç­B¬6QÙ7å.°µëV´W œö27nÕÀ÷·>õc&ñ½·Ñ¶«¥4ä¨FÃlåwˆŸø”y/ªûãŞjoï   ÿÿ ›ù3ƒ
+                                          ? "bg-cyan-500/10 boxœì=ÙnG¶ïùŠNnH&&Em£HrdÉ™à– ¸É.‘=îmº›’€ù‚y¹÷å˜˜ÊÌ'Üsªª»«×ª¢HEÎ˜@õVÛYêìÙ4L–?Ø6¶wIB¯~c{4"³à’F{ãişÊÖ¨óÑşí‘||5sº±KÆA„İ¥—¬«_2ØŞ•ºâ7µûéßj¾˜8‰Knæq4œXşKÇÖ”ù‹À§ä)é[>±ˆN’ÇŸ‹?¼r’Y0OHDÿ:§q2$Ç®3ù@’ îÄIäL’a§úC6¹ˆêÛâ}|Q´(}:,?!aä\:.ÒxØÑ›Ç¡æl÷ÅÏş:·"J&®Ç¯,`â÷:Wƒíá.™±ãYäø£Î#Ò´69VìŒFl®9ğ +:ı[²¡=°8´üÃ&0t_ÆSÂ¯ºĞO÷,±|ÛŠìîíşûP«—ıñ<Ix[ëõ›/É3 ÿë0qŸœGÎtJ#â: ¼/7ôàró'~Óè%%_|AzpunESšü™Zöë+šûÛßˆg—/iŸ½¨»j¶s)±sáÒk„âÅƒ	õh~j…ƒÍ˜ºà€‘óÃø€»Oµ‡Ä†Å×ÙàBŸÁÁM¯OÉ ìÒ#ÛsüwşØòq,=Ä¹csŒŒ—ò¿¨g9®6ÁóŸ´háb°	^¶	pêÑÈrmÆ×6%$ßßq>•ŞC®Ènü´9
+¯&ŸÆk“yÒhbÅ”$‘5ùàøÀÊàw$
+æ¾MíÁµ‹OüØA$X®+bÊKÃa-Çğ>™Ì£8ˆaà  Mø¯>àï…s‘ ˜À?#4İ/ú@ÕF¦‰ø ·±ëÃkiÕ‹Ë,¶aÃ@æ#ƒ#ÁÄ/Tc0ÀÀM	À3Ç¶©OboÏñ]Ç§C€Â	ÃË†ÉÁAŒ>j#Ége‚Ü­‚(+d‰K²…@Œ‚˜rØÍ)2»¹-¨İÈ%~ÊäùMF^à:¸S™'Dq	AòŒî@zøãGçl‡ ÀbA'AkH`iç	ÍZ4ÃıxfØcLÍì«µãÜæÖ'¤Óş5!İ^/ÆmÍ~·³ó°1n÷£À¸{A¹ßÎuAXğºëÃ:|K(VÅ»ï6‹xÇä¦Õaİ–,)­ÿp1-Dw±^ô{­ÿö7@
+6±uñÅ ]­65ÛÓz­ÿmë·-jm¿å!ê&çÑ$q.é¹5&¤ƒ$DI·E9.«) ºOè`1Ø!¨° ´zûè‚ Y]¸ÁÕ€‹ş-ÊH­şó—yœ8‹Á˜&W4‡‚>Í”‘o€~õkÙögÛõ&ötô[öjˆ=ìŒdµµ^SÛR(^û/áÉ#¹‚5œv:*Ó.BÉ©?8
+CrÆAFÎûÒ$&½Øc5I„Õ)ºÔŸ&³Û~ÛÂlÌ¶[®^3ü¦A3d3[KÅbœ0{d6™WM[GÚ®0
+Ìo|f°òº½PÙÀêğp.CğÅÀš'Éé!Œàñ8ğñv:wlE­ëĞ:F #¥Õª<J@¨'õvÜ rQº±m]»%.àuJâ’[Kùßáàq6wê×"ÿ@ş'"=ÑÏòÏJè œ»€BjÓëşl§¶óæÑ¾{ø* ã€Dp>Øb: -ì(;+}]Ç%Jğ¬ëÁ¡sxäº|Ãpğ¦–òd%èŒÜ˜ÉE»:È”—ZøgÌ¨İ]‹(ğH2£¸ãÇ€¬°ìÄ¶ğ+,ÙßüFµ©VµèéYa¯çÅS&÷İ(Ö&doŸ XÉş5œD.ì£‘»xÃ·-Bƒ SX°ÄòBx«ğÒ0	°±ß§W„]ß€5|;&_õFhŸ.<ï>UlÇ„D4™G¾†mÑâº8¸ÁîûVÆMnIR«Oç°¹¸Ï1Áµh[•I7¶{{á`·DÅ¸!íhY‘7rHĞ„¯é¨İ¼³ŞaHìï(¸Â¿Ë›:š—ø	²Í3]˜qy…Âñ`[Ó¤Ù$ªŒ†úFQ=«¬šáI-Ön£À98—BèË"HAæ($¹Ò9dƒR@#lQ¼óÎÿàW>Aí«cäUj¦p4l÷Ã4ç¨ÑİöÍ:6R ôØ=×ç*‹5ÿE\©ìgüº+¥æıÆƒÕÄ£FAJ^ı˜º‚V€tØŠú8Í“‚ÿ|L,—% =O{}CTa«ÑĞu`·2pôµ”U¯U³©ìºÚÑwNl¡â ü ã¢s×í¾åÓ1[MeTiTRlşC-öcò,°K2íªƒ9Cl\4B¬kôùgz#,ÎTÃˆ®"+Ì7°môNmóİhgUN*†kBp2PÓ5—•aOPäbîñUl}HÕÛéd“Êf–hof\gÒäİ©¾¿}<œÚL™àB‰¼<Ó+F-¹ÔO¼d°i²"¢kˆ.-wN¸¢$T8$ÖÅ94eb<üã™åO¡©e’kL“£ºF{À Y|Ãumd¡è˜:ç‹
+ip ‚¶86ã'ÃáôbPbP@ä_ø“dßú=WHú&¶½*ˆfà‘™¹d·ÌLÓH$™Lm!İFA£İæ	ºo>Æ²ğ[¸w0_ovÁ¤–İ‚¥çş™ş„´nhÑT@[u°C%V=NtH-¯,àƒ-ıc9®-FY$ª8S1O3¾c}‘Àñ<'!l…Ö­± ß y[e·=ˆ°ÿm3éváéíª Ï¨ü‰}vçëú©ı£ ë~0£’ï®ÀfŠ…»À ÌGW	\»¬'3¡¥,“=öÁpÄFâà,ñşÈ#e…U¥B~Ráœ™šÁn¬2<n}tÅ–Px
+ÖÍ>M¤8Bf½8¸y&‚$Øû¼b6x*ôóƒ·t|~CıI`ÓwoO/ĞİÙ+)ñİ¢AŸO½Û¿}¿*´É"Ã+h#?©$/Åš?|´y·azS¼±Œ²şûÆ,¨Y$;¡.MhÑ’ò!|iÆæş\Â‰ìæV9ìee‘¶¹™K{&¸ÁNĞ˜¨Íø‰™·^[}>qbĞÈ„^;°±úS¡†Ít¡,ĞÙ€VU4+Ú
+vÉ –^.R“Ì¢ß…$ YÃ@{Côiµ†•Ô8aƒí|+SÖ79Ê¹ô"¹«4Ñê£¯ vnÍ”Ìuf²3Ê¼<}EŞ>óâÇ%ˆygÏ_<»W€à³ÛM› Äˆ,À³œÖ¾Y‹Ê•Øj‡mån•ŞÀ¥†úğBcÚÜ™÷6LËıM¢f˜YPØ+Ñ_$gÄ°– ›•¸ÍöÏfuí#—‚\WàŠ˜Ò%ë,o“³T–¢;Fşğ
+¡?J¾uÆ0ã+r“fG^‚,¡…ÒG´+½Ê­3f¤D>˜×)Àt9I›‘f%Q;WN2™¡Y(±Æ±9ªsı:Eá6's;nê£uú/×oRÀ€ôºa'qWVAÆš$ÔFAEGúo1ïQ–SwˆYå Ö‚+šyP‹âeN!¥HÖGŠ­òÄ9çä“WnOYzmFé(T—H²(åonk¤×²<wê‚K9»»ím¶n“í4õ×#ácz‘{jùz…Ï@ÏşEY1ûO8›ş<Â—$EÛ3võ ñ$äßâ6ÄCóË¢tº0š8‰92FãuŸÓ·>2lÆh)4Ê-.uP:âM?¹p\ P/B¼Œ†qb%óXl}ÔG}®ÛO|ÉHÇTPé®@¢™ÁrÉÁ”Ñ¢É#“ŞUÂrëª	WG˜;B²"qœçşÔV›:$?8ñÜr_,e ÆM§ÿ ã4[Ò28•¦Noìø; ä§ÖE‡ÒN‘°!vÔ»Á'á#’,BºÇ¥œî#BÙ$Ñ¶´GzáĞu>Ğ£>ù
+Æ¡{|Ênşôs†_’­>èºıvêNÇ"Ø/&ÎgƒaÌº<š¸0š/	òª¯ğv:¤c@®${¼…ÃiÍÏmz;_ê$S Ã*ÃKkÿó0FyÏzDÆzãa>b2 –tÙÆÀÿioôˆì¶šDø±uı<oê@ŠLŠO¥û?~–{ß#›m½8¤Wm“Åï÷ÓèaÜhÚÚĞ
+2.«8R„
+×‡Wâ……)b[¿¤†±AÃ¾WË™Æ;z{í1²Mi:L¯mÜ,µbğÎB+úàeTuJ±¹¦¹
+øûÁA£ ³&îLÎq"0Â^•3¶ï9l¨Za«†åxTï÷AäÍ]øÄÆ%¾>ÍÙÂÆ½ŠÉu¦³D3ÔWËòWF±iäØÿAûXŒf(o/¿Üåqv ½‘“e. j<"}­•¿€?ÎDù`Ğ¾@^ZÉš»îí>;~osüˆµ/ó"ûéó¤„¾2ë Ú™Ù
+²ì6„rú§ÙÎ'›À¤Ú<Î¯h¬,¾ÕJ¡eå¬êZ,ñf
+ı„eƒçÎ‰2ÂXã8pç˜È„\ôFe¥æÃ²À${ú«l£.÷)Ì¯øïj/Ø6qxüñHns¹®kÉo¨¸°¾†ÕşZV}ÊĞnˆFÌÍtYÜDíQè‘ôö6}Ãt.aS	HM!±ëw‘{[ã§›ñÿ,*ˆæÙ!`¡mÅh^;†éxSi°M©öÍÆ¦ï 7õ‚•0˜èàÊ¨ÂW­'­âV—³ü£¹?]»sø_8LÑóá[ZS¿OŠquÅä¢¾+m¶9Şša]nmkZœ	†7=,Kå$ ¿M:‡>Ÿ‰ÅKÎ¡oõU@Äe÷¶câ©lp¢Åœëˆ®øJ>ë¬ ¹³YR9âIÑ%ÖPÒÁ‡˜Â8nY 1Mï¹3ç!™q&•-ãìHÛß©î:šF–qõƒ$D,qVŠrK«à†'¬˜yC€4“ÙyÿùM.ßİş×{rkP÷q­¤hU¶Œ¬k“‰ôF26…Ò³¸ä…9·ÒKşà4}3ÀÒ§6¹Õ|ËczK½àÒrßR+|ªİˆAi‰™¼PÔ¨¦¸ŒÚUkÊ,IÂef£Ğn%1ª¹àÌrefô\¸±Ûj4È?³ø/m‚Ğ€z[ñíŞÔ™óÍ¹í÷ÚBÔĞÊ±C °'ò¸Íó$²®ÁÂôY¤O•	yß°ı!L©uÒ(j¹ÈØgd±G@Ÿ…€ô
+*¶ÂÇ›ìcå§EN;Åvİeå€·Z“ÖÒş€ÕÛº–H Ï}†¥ğ&ã–,¨mB,Àæ<r,êÒFKW¾m¦¦®1,ûDÏÖuÊĞ	¸_Š¦R$Ì›y4U±MÓR[Òz(§{˜ùôd¯èĞº²‚	èğ¢æHÁØE˜(B£ü1˜¬¢m±8+ü;-\7Ì;W¯™ëZó?öHWø…»·$œ]'ÁHÆ‹Éi¨£ICş®¾kISc+;$Giz¥,îÂ™pìºrPúÛ®ç$¨ŒÃÄ’u"ròr¨€ˆB;1çµU1ôŒ,ûX”øŠPáëÚQ¿,gÔäª[õ·Y´E­œB«n¸9{– ãˆø6‰õ#Ş:†§CrN#/&—Nà2€ƒ8ê[aaÄ3…D‹şp8ÔXj§•¤Íj%ÌæV;Š_]©9
+.İÄ°” T•…–ĞÙ5ôE¶åÆ"{áŞÛTÁhd4iÖl…÷6<ÈUÆÇ§¶6–=¶x¢ÇœèÑ¤ÈÕ$Ë™–Ò†ßœàQ
+şàõªöb¬Ø8Y›ÿÁö}å¬tDìç×ÀQaü:[´‰œ¿<òÜ¨bwšuDÔâïë;&Öæ»Û²à]P5³mu¡¹
+j#WKšßSiR’Lù=¥íµ«Ëùm×—óÃHáÇ5ıš"_•îˆJ ¨fÀ¦`[”¥$àRnö%Š¦aû<—g{hú×ŠBW˜Ìœ bu|‰X cX½?~Vf¨a¹¿1pjZd©ãf*Å7õp¼Œ›Ô¿Ãî­ ^»”½CäZsYé¹ZÅ^/FDË…ª]ç‡¯•wçÄÁMŒ
+ÜÜjó»–ò *r­$úš¸X2Wd>•Õ»"W¶Öì^zøå•E¹!è;²â¬=ş¹ÅÚ¨Ö›Q*Rí¢™€AôøÒ
+ß8åXYvükèö.Oß$MÜt¡×QÖ\/É4/Õ$9s]ùÜ%'.«™xÌ¯YÍD}/n7¹-­sÈÌnÙòëßÿIXÔYzó’… ah*ÈbÔÒ‡yX«şM+ôi¼hà¶[Òe§r×¥AÈè«k)ûê
+œ!÷Õ±Ûæ¾º;úé4}tŠêµµ:Z=wÅº-q]:Ş¹’”ÂÊt
+SKV²óN'Cè!3·°0IV£µ5x­üíö°ÕÖôí4×º1KOw*d#ı•§XxÚÃP›²L°µjL¬ÁEy„Çæ1÷ß•Û5©‰ÈÂN5*çş5));£Ç&b¬K±¯>)SzÊ_¬4ds
+Õã)Têã4DÚDY‚U‹S7ŒVÅ:9ñ);£Ñ(ğéÖ×)ô´‡ïÊ¦ğ40û“®WmQW×kŒ•= Kk{K”èşûÿşñ¯”ê¼yìLÎñÈ*Ã¾ïO«áı-Õšœ›Ëª¿ûIw)ç,¢ò’®˜¬½Q=W_øıOúËÇ¯¿0¹é£S`4ô“bnùïPAáŞã¼kRS¤úuk×TäĞ"dö"¶ë{×šÆäOÊ_½æRêU$ÿó¡xªzzôT»/Hx€à¥ÉdÃûÔ_šd&­´Ë®3í‡ÏZSı‘ şáı§”y€M“BG¹•xVŸ¤/V®-kæN¢®°ËfÍÎdA*ùc‘õ?xÜ&Á;ÜÒ4Œ°©ŒF]—âONùª)¥ÖxÖLÊ³›BâDYÔ¥ø«SWiÄ¨r±—¬æ¨TØ¥Xş¥È¸;Ûc•ê˜ÖT7İ®õcÒUÿÖĞçSXÎuú|î^1´6'O?ôWşqZnÙ@¥¬ù­İQQák‰ß	qœåüY~à/¼`gµTI¯üÁ©ı4'iE•âÒ­£Øé’°¾7UÌ^>ş0;„°ü¬_9¥#¬Ù!Šs~Ì[Wßg¨˜&5ºy*ƒ¤ëê–P®ÉáK¹L9ïC*>U»5;ş¬![·”#²6uÈfœ±À]oŒ;ëÙùÑùóòÃéëGç§¯±PñÑÙëW†•ŠÍlyÆmFW,Œ[?ÅÖÜç,ª;¡mšXÛ^•³Ğ­—äU¿tJU Â2&^İZk±ïf²4{~·Êû†±’eYÄ©QpÏlËlë±/³¦ŞFæ[^ÓåÏ‚¤–^MÃ®1$SÊËráFr/UL$s>U$D¡m¥§–û¶™ây-‰Z¡Á[ˆ²mÛ¬ÈƒjGØ•w„¼º…<Œc©ƒlî¾ûP¸hÔP2¡ÑèX²5ngöq™:ì5•µ7—r€Ã\ó’Î-^ƒ[õ÷À›}í.îÊ†<ŸĞğ„Æ¹"V‹ˆ½L‰Dº¶{NS»»¢ÃW´ò4òcW¾¹»uü.vpş3Ù«Nø‚	qÛ@O2>4í®ğ7)8¡ö•Ø÷8„ìªá¼¹gHzøz©RMN¢÷ïr“.;YZ"bU”Ëßõgtü™ú\"tµ.Ì²ÕÒßC8¨fˆ8¿´Í¶C/´P…¶‹òv‡_ÿ÷¿ùR³¼î»ù¸ÅA:g‹h¬{œ¡òJ­Í#Xoô00th
+š»Nò­ëCéÒã?PšäÙ_Ee˜rş5·VÀ§ã‡–:~èÏâd¸¦£‡$ÇÄº’üK?$é)Gˆ+äˆ»ÛGüzC#ÏÂs@Aâ9më>yˆ¯ÛK+fƒzLÃG>’à‘zú«D·ïšÇŒ¨Ì(…rŠ¥Ğ‰–ŞÒ	¬VL~¤‰N††Ë®äLâH'b=ˆƒUÈ©åS©”kâ‰Rl6BVîÆ¦øÊŒFkUsbqêxuµ3½À¦7Y¸Œ6/Ájmïv3­è<òÚ:6J+ĞF¹œu›‹ Z£¥9®]Å.Œ*gt î±ÚÈ‹
+G.ÅHUv™ÜŒW®fÑ9dàf/ ß¼{û§çfGe¶x—·‹ë,u0Aox)œŒØwê‚âåª˜˜ëåt =/L†¦[‚Y7ä·êú­x5YîzÛ#l]xu%Ù¼œß=µyÍİ£%@søëßÿişÑ³…ã¯¤!±ì€ïüÕ5€E÷µ%äÆO8	û†jiACÉñ(è^(ëR…õzì2€%ÚÔÊ_hz½G½ÉËÕ¬C»²XUøB‘L!İ›&³ò3KØRR‰TŠ]ÜÀ€çÊ§@%_?¹Á@ñ}VK’*Ò*É+t’5ª/Pc5Z§kÔ5š‘Y_Æ¡«
+ÄªMO£ËÍÁÍ;S|ä™åû4R…P/M¼¯sxŒk©« W
+ía!Gò¦Æ²™ö7XóÊA°bJ¦-ÕjT¾›–j”†ÄFtŠ=©÷‡ÚjµmU*6*Û®-øÎ5Ç†“¨J29ú'°ÜšfõÄB`­ ĞBII6U¬©øLeÔÑ(}ö[â«8^c±'¤êeQtµ"T”[ûøÌìbdnŸ~QwoˆÚ(ÑP_]HZ×Yœ¹ˆypÀ™uIåÉ7=[u‹ÈÅÂsç&¿õ8õnŠÈ¼âàUz6)Ì*1ªµœ7©Ù?•â»·R£àbëw‘ä±g>«½İ\²é‰Äö7¸=ğMDc
+ËÊßË:êûÙígŸ}öÿ   ÿÿ “/q

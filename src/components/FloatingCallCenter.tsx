@@ -97,9 +97,9 @@ export function FloatingCallCenter({ currentUser, isAr, onClose }: Props) {
       dragElastic={0.08}
       onDragStart={() => { isDraggingRef.current = true; }}
       onDragEnd={() => { setTimeout(() => { isDraggingRef.current = false; }, 150); }}
-      dragConstraints={{ top: -400, bottom: 400, left: -400, right: 400 }}
-      className={`fixed z-[200] bottom-4 right-4 flex flex-col overflow-hidden border rounded-2xl transition-all ${currentT.container} ${
-        isMinimized ? 'w-64 h-14' : 'w-[90vw] sm:w-[800px] h-[80vh] max-h-[800px]'
+      dragConstraints={{ top: -200, bottom: 200, left: -200, right: 200 }}
+      className={`fixed z-[200] bottom-2 sm:bottom-4 right-2 sm:right-4 left-2 sm:left-auto flex flex-col overflow-hidden border rounded-2xl transition-all shadow-2xl ${currentT.container} ${
+        isMinimized ? 'w-64 h-14' : 'w-[calc(100vw-1rem)] sm:w-[750px] max-w-full h-[85vh] sm:h-[80vh] max-h-[800px]'
       }`}
     >
       {/* Header (Drag Handle) */}

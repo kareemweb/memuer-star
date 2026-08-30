@@ -195,8 +195,57 @@ export function speakIVRGreeting(text: string, lang: 'ar' | 'en' = 'ar', onEnd?:
   window.speechSynthesis.speak(utterance);
 }
 
+// Speaks Arabic message first, then seamlessly speaks English message
+export function speakBilingualMessage(textAr: string, textEn: string, onEnd?: () => void) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+    if (onEnd) onEnd();
+    return;
+  }
+
+  window.speechSynthesis.cancel();
+
+  const utteranceAr = new SpeechSynthesisUtterance(textAr);
+  utteranceAr.rate = 0.92;
+  utteranceAr.pitch = 1.0;
+  utteranceAr.lang = 'ar-SA';
+
+  const utteranceEn = new SpeechSynthesisUtterance(textEn);
+  utteranceEn.rate = 0.92;
+  utteranceEn.pitch = 1.0;
+  utteranceEn.lang = 'en-US';
+
+  let hasEnded = false;
+  const finish = () => {
+    if (!hasEnded) {
+      hasEnded = true;
+      if (onEnd) onEnd();
+    }
+  };
+
+  utteranceAr.onend = () => {
+    try {
+      window.speechSynthesis.speak(utteranceEn);
+    } catch (_) {
+      finish();
+    }
+  };
+  utteranceAr.onerror = () => {
+    try {
+      window.speechSynthesis.speak(utteranceEn);
+    } catch (_) {
+      finish();
+    }
+  };
+
+  utteranceEn.onend = finish;
+  utteranceEn.onerror = finish;
+
+  window.speechSynthesis.speak(utteranceAr);
+}
+
 export function stopSpeechSynthesis() {
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     window.speechSynthesis.cancel();
   }
 }
+

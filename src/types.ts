@@ -12,6 +12,8 @@ export interface UserProfile {
   currentPeerId?: string | null;
   preferences?: {
     theme?: string;
+    stopAllAnimations?: boolean;
+    disableAllAnimations?: boolean;
     animatedTheme?: boolean;
     animationLook?: string;
     starsSpeed?: number;
@@ -43,24 +45,14 @@ export interface UserProfile {
 
 export interface ActiveCallData {
   callId: string;
-  chatId?: string;
   callerId: string;
   callerName: string;
   callerPhoto?: string;
   type: 'voice' | 'video';
   status: 'active' | 'ended';
   createdAt: string;
-  isGroup?: boolean;
-  groupName?: string;
   declinedBy?: Record<string, { name: string; declinedAt: string }>;
-  joinedUsers?: Record<string, { 
-    name: string; 
-    joinedAt: string; 
-    photoURL?: string; 
-    peerId?: string;
-    isAudioMuted?: boolean;
-    isVideoOff?: boolean;
-  }>;
+  joinedUsers?: Record<string, { name: string; joinedAt: string; photoURL?: string; peerId?: string; isMuted?: boolean; isVideoOff?: boolean }>;
   allParticipants?: string[];
 }
 
@@ -130,6 +122,13 @@ export interface Message {
   };
   reactions?: Record<string, string[]>;
   isRead?: boolean;
+  isEdited?: boolean;
+  editedAt?: any;
+  isDeleted?: boolean;
+  deletedAt?: any;
+  isPinned?: boolean;
+  pinnedAt?: any;
+  pinnedBy?: string;
   createdAt: any;
 }
 

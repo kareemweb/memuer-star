@@ -1,13 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   PhoneOff, Mic, MicOff, Volume2, VolumeX, Headphones, 
-  Clock, ShieldAlert, AlertTriangle, Sparkles, PhoneIncoming, Radio, Check, Globe, Pause, User
+  Clock, ShieldAlert, AlertTriangle, Sparkles, PhoneIncoming, Radio, Check, Globe, Pause, User, ShieldCheck, Disc
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { doc, setDoc, onSnapshot, updateDoc, getDoc, arrayUnion } from 'firebase/firestore';
 import { UserProfile } from '../types';
-import { playDTMFTone, HoldMusicSynthesizer, speakIVRGreeting, stopSpeechSynthesis } from '../lib/callCenterAudio';
+import { playDTMFTone, HoldMusicSynthesizer, speakIVRGreeting, speakBilingualMessage, stopSpeechSynthesis } from '../lib/callCenterAudio';
 import { getAudioFromFirestoreOrIDB } from '../lib/callCenterAudioStorage';
 import { CallCenterConfigData, CallCenterCallRecord } from './CallCenterAdminPanel';
 
@@ -23,14 +23,15 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
   const [config, setConfig] = useState<CallCenterConfigData>({});
 
   // Call Flow Phases:
-  // 'connecting' -> 'lang_select' -> 'greeting' -> 'dialpad' -> 'please_wait' -> 'queued' -> 'connected' -> 'shift_over' -> 'ended'
-  const [phase, setPhase] = useState<'connecting' | 'lang_select' | 'greeting' | 'dialpad' | 'please_wait' | 'queued' | 'connected' | 'shift_over' | 'ended'>('connecting');
+  // 'connecting' -> 'lang_select' -> 'greeting' -> 'dialpad' -> 'recording_notice' -> 'please_wait' -> 'queued' -> 'connected' -> 'shift_over' -> 'ended'
+  const [phase, setPhase] = useState<'connecting' | 'lang_select' | 'greeting' | 'dialpad' | 'recording_notice' | 'please_wait' | 'queued' | 'connected' | 'shift_over' | 'ended'>('connecting');
   
   const [selectedLanguage, setSelectedLanguage] = useState<'ar' | 'en'>('ar');
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [callTimer, setCallTimer] = useState(0);
   const [queueTimer, setQueueTimer] = useState(0);
-  const [hasPlayedLateMessage, setHasPlayedLateMessage] = useState(false);
+  const [busyAnnouncementActive, setBusyAnnouncementActive] = useState(false);
+  const spokenIntervalsRef = useRef<Set<number>>(new Set());
   const [isOnHold, setIsOnHold] = useState(false);
   const shouldPlayHoldMusicRef = useRef(false);
 
@@ -355,7 +356,7 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
     }
   }, [phase, selectedLanguage, config.greetingAudioUrl, config.greetingTextAr, config.greetingTextEn]);
 
-  // Step 3: Handle Option Selection (1 = Abuse Report, 2 = App Problem)
+  // Step 3: Handle Option Selection (1 = Abuse Report, 2 = App Problem) -> Moves to Pre-Ringing Recording Notice
   const handleSelectOption = async (optionNum: number) => {
     playDTMFTone(optionNum.toString());
     setSelectedOption(optionNum);
@@ -368,13 +369,13 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
       ? (selectedLanguage === 'ar' ? 'بلاغ عن إساءة مستخدمين' : 'User Abuse Report')
       : (selectedLanguage === 'ar' ? 'مشكلة في التطبيق' : 'App Problem');
 
-    setPhase('please_wait');
+    // Move to recording notice phase before ringing/queuing to operator
+    setPhase('recording_notice');
 
     // Update Firestore Call Record
     if (callId) {
       try {
         await updateDoc(doc(db, 'call_center_calls', callId), {
-          status: 'queued',
           selectedOption: optionNum,
           selectedOptionLabel: label,
           updatedAt: new Date().toISOString()
@@ -383,17 +384,41 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
         handleFirestoreError(err, OperationType.UPDATE, `call_center_calls/${callId}`);
       }
     }
+  };
 
-    // Speak "Please wait for someone from our team to answer you"
-    const pleaseWaitMsg = selectedLanguage === 'ar'
-      ? (config.pleaseWaitTextAr || 'الرجاء الانتظار حتى يقوم أحد أعضاء فريقنا بالرد عليك')
-      : (config.pleaseWaitTextEn || 'Please wait for someone from our team to answer you');
+  // Step 3.5: Pre-Ringing Chatbot Recording Notice in Selected Language
+  useEffect(() => {
+    if (phase !== 'recording_notice') return;
 
-    speakIVRGreeting(pleaseWaitMsg, selectedLanguage, () => {
-      // Once confirmation message finishes speaking, move to queued phase & start hold music
-      setPhase('queued');
-      startHoldMusic();
+    const noticeAr = config.recordingNoticeAr || 'يرجى العلم بأن هذه المكالمة قد تكون مسجلة لأغراض الجودة والتدريب.';
+    const noticeEn = config.recordingNoticeEn || 'Please ensure that the call may be recorded for quality and training purposes.';
+
+    const textToSpeak = selectedLanguage === 'en' ? noticeEn : noticeAr;
+    const langCode = selectedLanguage === 'en' ? 'en' : 'ar';
+
+    // Speak notice in chosen language only before ringing operators
+    speakIVRGreeting(textToSpeak, langCode, () => {
+      proceedToQueue();
     });
+  }, [phase, selectedLanguage, config.recordingNoticeAr, config.recordingNoticeEn]);
+
+  const proceedToQueue = async () => {
+    stopSpeechSynthesis();
+    if (phaseRef.current === 'ended' || phaseRef.current === 'shift_over') return;
+
+    setPhase('queued');
+    startHoldMusic();
+
+    if (callId) {
+      try {
+        await updateDoc(doc(db, 'call_center_calls', callId), {
+          status: 'queued',
+          updatedAt: new Date().toISOString()
+        });
+      } catch (err) {
+        console.warn("Error updating queued status:", err);
+      }
+    }
   };
 
   const duckHoldMusic = () => {
@@ -459,28 +484,40 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
     }
   };
 
-  // Queue Timer and 1-Minute Update Message ("We're sorry for being late, please wait")
+  // Queue Timer and Recurring Busy Announcements:
+  // At 1 minute (60s), 5 minutes (300s), 10 minutes (600s), and +5 min every time (900s, 1200s, ...)
+  // Says in Arabic & English: "Our workers are busy please wait / موظفونا مشغولون، يرجى الانتظار"
   useEffect(() => {
     let interval: any = null;
     if (phase === 'queued') {
       interval = setInterval(() => {
         setQueueTimer(prev => {
           const nextVal = prev + 1;
-          
-          // When waiting time reaches 60 seconds (1 minute), duck volume and speak apology line
-          if (nextVal === 60 && !hasPlayedLateMessage) {
-            setHasPlayedLateMessage(true);
-            duckHoldMusic();
-            
-            const lateMsg = selectedLanguage === 'ar'
-              ? (config.lateWaitTextAr || 'نعتذر عن التأخير، يرجى الانتظار')
-              : (config.lateWaitTextEn || "We're sorry for being late, please wait");
 
-            speakIVRGreeting(lateMsg, selectedLanguage, () => {
+          // Check if this second is 60s (1m), or 300s (5m), 600s (10m), 900s (15m), 1200s (20m)...
+          const isMilestone = nextVal === 60 || (nextVal >= 300 && nextVal % 300 === 0);
+
+          if (isMilestone && !spokenIntervalsRef.current.has(nextVal)) {
+            spokenIntervalsRef.current.add(nextVal);
+            duckHoldMusic();
+            setBusyAnnouncementActive(true);
+
+            const busyAr = config.busyWaitTextAr || 'موظفونا مشغولون حالياً، يرجى الانتظار.';
+            const busyEn = config.busyWaitTextEn || 'Our workers are busy, please wait.';
+
+            const textToSpeak = selectedLanguage === 'en' ? busyEn : busyAr;
+            const langCode = selectedLanguage === 'en' ? 'en' : 'ar';
+
+            speakIVRGreeting(textToSpeak, langCode, () => {
               if (phaseRef.current === 'queued') {
                 restoreHoldMusic();
+                // Keep the visual banner for 3 more seconds then fade out
+                setTimeout(() => {
+                  setBusyAnnouncementActive(false);
+                }, 3500);
               } else {
                 stopHoldMusic();
+                setBusyAnnouncementActive(false);
               }
             });
           }
@@ -495,7 +532,7 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
       }, 1000);
     }
     return () => clearInterval(interval);
-  }, [phase, selectedLanguage, config, hasPlayedLateMessage]);
+  }, [phase, config.busyWaitTextAr, config.busyWaitTextEn]);
 
   // Clean up all streams and WebAudio components cleanly (ZERO BEEP)
   const cleanupAllAudioAndRTC = () => {
@@ -695,7 +732,7 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
 
         {/* Profile Avatar / Call Visualizer */}
         <div className="relative mx-auto w-28 h-28 flex items-center justify-center">
-          {(phase === 'greeting' || phase === 'queued' || phase === 'connected') && (
+          {(phase === 'greeting' || phase === 'recording_notice' || phase === 'queued' || phase === 'connected') && (
             <motion.div 
               animate={{ scale: [1, 1.25, 1], opacity: [0.3, 0.7, 0.3] }}
               transition={{ repeat: Infinity, duration: 2 }}
@@ -828,27 +865,69 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
             </motion.div>
           )}
 
-          {/* STEP 3: PLEASE WAIT CONFIRMATION */}
-          {phase === 'please_wait' && (
-            <div className="space-y-2">
-              <div className="w-5 h-5 border-2 border-cyan-400 border-t-transparent rounded-full animate-spin mx-auto" />
-              <p className="text-xs text-cyan-300 font-bold max-w-xs mx-auto animate-pulse">
-                {selectedLanguage === 'ar'
-                  ? (config.pleaseWaitTextAr || 'الرجاء الانتظار حتى يقوم أحد أعضاء فريقنا بالرد عليك')
-                  : (config.pleaseWaitTextEn || 'Please wait for someone from our team to answer you')}
-              </p>
-            </div>
+          {/* STEP 3: PRE-RINGING CHATBOT RECORDING NOTICE (BILINGUAL) */}
+          {phase === 'recording_notice' && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="space-y-3 w-full p-4 rounded-2xl bg-rose-500/15 border border-rose-500/30 shadow-lg shadow-rose-500/10"
+            >
+              <div className="flex items-center justify-center gap-2 text-rose-300 font-bold text-xs">
+                <ShieldCheck className="w-4 h-4 text-rose-400 animate-pulse" />
+                <Disc className="w-4 h-4 text-rose-400 animate-spin" />
+                <span>{isAr ? 'تنبيه تسجيل المكالمة' : 'Call Recording Notice'}</span>
+              </div>
+
+              <div className="space-y-1.5 text-xs text-slate-200 leading-relaxed font-medium">
+                <p className="text-rose-200 font-sans">
+                  {selectedLanguage === 'en'
+                    ? (config.recordingNoticeEn || 'Please ensure that the call may be recorded for quality and training purposes.')
+                    : (config.recordingNoticeAr || 'يرجى العلم بأن هذه المكالمة قد تكون مسجلة لأغراض الجودة والتدريب.')}
+                </p>
+              </div>
+
+              <div className="pt-1">
+                <button
+                  onClick={proceedToQueue}
+                  className="px-4 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/30 cursor-pointer"
+                >
+                  {isAr ? 'متابعة للانتظار' : 'Continue to Operator'}
+                </button>
+              </div>
+            </motion.div>
           )}
 
-          {/* STEP 4: QUEUED IN LINE WITH MUSIC */}
+          {/* STEP 4: QUEUED IN LINE WITH MUSIC & RECURRING BUSY NOTICES */}
           {phase === 'queued' && (
-            <div className="space-y-3">
+            <div className="space-y-3 w-full">
               <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-bold flex items-center gap-1.5 mx-auto w-fit">
                 <Clock className="w-3.5 h-3.5 text-amber-400 animate-spin" />
                 <span>
                   {selectedLanguage === 'ar' ? 'قيد الانتظار في الطابور...' : 'Waiting in Queue for Admin...'}
                 </span>
               </span>
+
+              {/* Recurring Busy Announcement Toast Banner (1m, 5m, 10m, 15m, 20m...) */}
+              <AnimatePresence>
+                {busyAnnouncementActive && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                    className="p-3 rounded-2xl bg-amber-500/25 border-2 border-amber-400/60 shadow-lg shadow-amber-500/20 text-center space-y-1"
+                  >
+                    <div className="flex items-center justify-center gap-1.5 text-amber-300 font-bold text-xs">
+                      <AlertTriangle className="w-4 h-4 text-amber-300 animate-bounce" />
+                      <span>{selectedLanguage === 'en' ? 'Call Center Live Notice' : 'تحديث من مركز الاتصال'}</span>
+                    </div>
+                    <p className="text-xs font-bold text-white font-sans">
+                      {selectedLanguage === 'en'
+                        ? (config.busyWaitTextEn || 'Our workers are busy, please wait.')
+                        : (config.busyWaitTextAr || 'موظفونا مشغولون حالياً، يرجى الانتظار.')}
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <p className="text-xs text-slate-300 max-w-xs mx-auto">
                 {selectedLanguage === 'ar' 

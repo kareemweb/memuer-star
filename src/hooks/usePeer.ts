@@ -20,6 +20,7 @@ export function usePeer(userId: string | undefined) {
   const [peerError, setPeerError] = useState<string | null>(null);
   const [dataConnection, setDataConnection] = useState<any>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const onIncomingCallCallbackRef = useRef<((call: any) => void) | null>(null);
 
   useEffect(() => {
     if (!userId) return;
@@ -56,7 +57,14 @@ export function usePeer(userId: string | undefined) {
     });
 
     newPeer.on('call', (call) => {
-      console.log('Incoming call from:', call.peer);
+      console.log('Incoming peer call received from:', call.peer);
+      if (onIncomingCallCallbackRef.current) {
+        try {
+          onIncomingCallCallbackRef.current(call);
+        } catch (e) {
+          console.warn("Incoming call custom callback error:", e);
+        }
+      }
       setIncomingCall(call);
     });
 
@@ -235,16 +243,9 @@ export function usePeer(userId: string | undefined) {
     return conn;
   }, [peer]);
 
-  const callPeer = useCallback((targetId: string, stream: MediaStream) => {
-    if (!peer) return null;
-    try {
-      const call = peer.call(targetId, stream);
-      return call;
-    } catch (e) {
-      console.warn("PeerJS callPeer error:", e);
-      return null;
-    }
-  }, [peer]);
+  const registerIncomingCallHandler = useCallback((fn: ((call: any) => void) | null) => {
+    onIncomingCallCallbackRef.current = fn;
+  }, []);
 
   return { 
     peer, 
@@ -253,12 +254,12 @@ export function usePeer(userId: string | undefined) {
     peerError, 
     startCall, 
     answerCall, 
-    callPeer,
     connectToPeer,
     dataConnection,
     setDataConnection,
     clearIncomingCall, 
     clearPeerError, 
-    streamRef 
+    streamRef,
+    registerIncomingCallHandler
   };
 }

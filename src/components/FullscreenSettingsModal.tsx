@@ -121,12 +121,13 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   const soundEffectsEnabled = prefs.soundEffectsEnabled !== false;
 
   // Stars & Visuals
+  const stopAllAnimations = !!(prefs.stopAllAnimations || prefs.disableAllAnimations);
   const animationLook = prefs.animationLook || (
     themeName === 'midnight' ? 'cyber' :
     themeName === 'forest' ? 'nebula' :
     themeName === 'crimson' ? 'lava' : 'aurora'
   );
-  const animatedTheme = prefs.animatedTheme !== false;
+  const animatedTheme = stopAllAnimations ? false : (prefs.animatedTheme !== false);
   const starsSpeed = prefs.starsSpeed || 1;
   const cursorFollowStars = prefs.cursorFollowStars !== false;
   const touchSparkles = prefs.touchSparkles !== false;
@@ -953,6 +954,51 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
               <div>
                 <h3 className="text-xl sm:text-2xl font-black tracking-tight">{isAr ? 'المظهر والثيمات والتأثيرات' : 'Appearance & Visual Atmosphere'}</h3>
                 <p className="text-xs text-zinc-400 mt-1">{isAr ? 'اختر النمط البصري للمنصة، حركة نجوم السايبر، ولمعان الشاشة' : 'Select color theme palette, cyber stars speed, and magnetic touch particle effects.'}</p>
+              </div>
+
+              {/* Stop All Animations (Solid Color Only) Switch */}
+              <div className={cn(
+                "p-5 rounded-2xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl",
+                stopAllAnimations ? "bg-amber-500/15 border-amber-500/50 shadow-[0_0_25px_rgba(245,158,11,0.15)]" : "bg-white/5 border-white/10"
+              )}>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-black text-white">
+                      {isAr ? 'إيقاف جميع التأثيرات والحركات (عرض اللون الثابت فقط)' : 'Stop All Animations (Solid Color Only)'}
+                    </span>
+                    {stopAllAnimations && (
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-400 text-black">
+                        {isAr ? 'مفعل' : 'Active'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-zinc-400 leading-snug">
+                    {isAr 
+                      ? 'تعطيل كافة التأثيرات والنجوم المتحركة والكرات المضيئة وعرض ألوان الثيمات الأساسية بشكل ثابت وسلس وخفيف.' 
+                      : 'Disable all floating orbs, stars, particles, and animated gradients. Displays only clean solid theme colors.'}
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    const nextVal = !stopAllAnimations;
+                    updateProfile({
+                      preferences: {
+                        ...prefs,
+                        stopAllAnimations: nextVal,
+                        disableAllAnimations: nextVal,
+                        animatedTheme: !nextVal
+                      }
+                    });
+                  }}
+                  className={cn(
+                    "px-4 py-2.5 rounded-xl text-xs font-mono font-black border transition-all shrink-0 cursor-pointer shadow-md",
+                    stopAllAnimations 
+                      ? "bg-amber-500 text-black border-amber-400 hover:bg-amber-400" 
+                      : "bg-white/10 border-white/20 text-zinc-300 hover:bg-white/20 hover:text-white"
+                  )}
+                >
+                  {stopAllAnimations ? (isAr ? '✓ تم إيقاف الحركات' : '✓ ANIMATIONS STOPPED') : (isAr ? 'إيقاف جميع الحركات' : 'STOP ALL ANIMATIONS')}
+                </button>
               </div>
 
               {/* Theme Selector */}

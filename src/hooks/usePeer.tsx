@@ -17,9 +17,19 @@ export function usePeer(userId?: string) {
     // Use a unique but recognizable peer ID matching User uid Prefix
     const peerId = `${userId}_memuer_${Math.random().toString(36).slice(2, 6)}`;
     
-    // Create new Peer instance using default cloud server
+    // Create new Peer instance with Google STUN servers for reliable mesh networking
     const newPeer = new Peer(peerId, {
       debug: 1,
+      config: {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:stun1.l.google.com:19302' },
+          { urls: 'stun:stun2.l.google.com:19302' },
+          { urls: 'stun:stun3.l.google.com:19302' },
+          { urls: 'stun:stun4.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
+        ]
+      }
     });
 
     peerInstanceRef.current = newPeer;
@@ -92,6 +102,16 @@ export function usePeer(userId?: string) {
     }
   };
 
+  const callPeer = (targetPeerId: string, stream: MediaStream): MediaConnection | null => {
+    if (!peerInstanceRef.current) return null;
+    try {
+      return peerInstanceRef.current.call(targetPeerId, stream);
+    } catch (err: any) {
+      console.error('Failed to call peer directly:', err);
+      return null;
+    }
+  };
+
   const connectToPeer = (targetPeerId: string) => {
     if (!peerInstanceRef.current) return;
     try {
@@ -120,6 +140,7 @@ export function usePeer(userId?: string) {
     peerError,
     startCall,
     answerCall,
+    callPeer,
     connectToPeer,
     dataConnection,
     setDataConnection,

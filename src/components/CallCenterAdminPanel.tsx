@@ -140,6 +140,35 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
   const [isAdminHold, setIsAdminHold] = useState(false);
   const [isCallMinimized, setIsCallMinimized] = useState(false);
 
+  // History note editing state
+  const [editingHistoryNoteId, setEditingHistoryNoteId] = useState<string | null>(null);
+  const [editingHistoryNoteText, setEditingHistoryNoteText] = useState('');
+
+  const handleSaveHistoryNote = async (callId: string) => {
+    try {
+      await updateDoc(doc(db, 'call_center_calls', callId), {
+        notes: editingHistoryNoteText,
+        updatedAt: new Date().toISOString()
+      });
+      setEditingHistoryNoteId(null);
+      setEditingHistoryNoteText('');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `call_center_calls/${callId}`);
+    }
+  };
+
+  const handleSaveLiveCallNotes = async (callId: string) => {
+    try {
+      await updateDoc(doc(db, 'call_center_calls', callId), {
+        notes: callNotes,
+        updatedAt: new Date().toISOString()
+      });
+      alert(isAr ? 'تم حفظ ملاحظات المكالمة بنجاح' : 'Call notes saved successfully!');
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `call_center_calls/${callId}`);
+    }
+  };
+
   // Active call timer interval
   useEffect(() => {
     let interval: any = null;
@@ -1114,13 +1143,22 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
 
               {/* Call Notes input */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-pink-400" />
-                  <span>{isAr ? 'ملاحظات المكالمة' : 'Call Admin Notes'}</span>
-                </label>
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-pink-400" />
+                    <span>{isAr ? 'ملاحظات وتفاصيل المكالمة للمالك/المشرفين' : 'Call Operator Notes for Head Owner'}</span>
+                  </label>
+                  <button
+                    onClick={() => handleSaveLiveCallNotes(activeHandledCall.id)}
+                    className="px-2.5 py-1 bg-pink-500/20 hover:bg-pink-500/30 text-pink-300 border border-pink-500/40 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1"
+                  >
+                    <Check className="w-3 h-3 text-pink-400" />
+                    <span>{isAr ? 'حفظ الملاحظة الآن' : 'Save Note Now'}</span>
+                  </button>
+                </div>
                 <textarea
                   rows={2}
-                  placeholder={isAr ? 'أدخل تفاصيل وملاحظات الاستجابة للمستخدم...' : 'Enter details or outcome notes regarding this caller...'}
+                  placeholder={isAr ? 'أدخل تفاصيل وملاحظات الاستجابة والموضوع للمالك والمشرفين...' : 'Enter details or outcome notes regarding this call for Head Owner & Admins...'}
                   value={callNotes}
                   onChange={(e) => setCallNotes(e.target.value)}
                   className="w-full bg-white/5 border border-white/15 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-pink-400 font-sans"
@@ -1599,28 +1637,87 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
               {isAr ? 'لا توجد مكالمات منتهية في السجل بعد.' : 'No completed call records in history yet.'}
             </div>
           ) : (
-            <div className="grid gap-2">
+            <div className="grid gap-3">
               {historyCalls.map((h) => (
-                <div key={h.id} className="p-4 rounded-xl bg-white/5 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-white text-sm">{h.callerName}</span>
-                      <span className="px-2 py-0.5 rounded bg-white/10 text-slate-300 text-[10px] font-mono">
-                        {h.selectedOption === 1 
-                          ? (isAr ? 'إساءة مستخدمين' : 'Abuse Report') 
-                          : (isAr ? 'مشكلة بالتطبيق' : 'App Problem')}
-                      </span>
+                <div key={h.id} className="p-4 rounded-2xl bg-white/5 border border-white/10 space-y-3 text-xs">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-pink-500 to-purple-500 flex items-center justify-center font-bold text-white text-xs shrink-0">
+                        {h.callerName ? h.callerName[0].toUpperCase() : 'U'}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-white text-sm">{h.callerName || 'Caller'}</span>
+                          <span className="px-2 py-0.5 rounded-md bg-pink-500/20 text-pink-300 border border-pink-500/30 text-[10px] font-mono font-bold">
+                            {h.selectedOption === 1 
+                              ? (isAr ? 'إساءة مستخدمين' : 'Abuse Report') 
+                              : (isAr ? 'مشكلة بالتطبيق' : 'App Problem')}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 font-mono mt-0.5">
+                          ID: {h.callerUid?.slice(0, 8)}... • {h.createdAt ? new Date(h.createdAt).toLocaleString(isAr ? 'ar-EG' : 'en-US') : ''}
+                        </p>
+                      </div>
                     </div>
-                    {h.notes && (
-                      <p className="text-slate-400 mt-1 italic">
-                        "{h.notes}"
-                      </p>
-                    )}
+
+                    <div className="flex items-center gap-3 text-right text-slate-400 font-mono text-[11px] self-end sm:self-auto">
+                      <div>
+                        <div>{isAr ? 'المسؤول التجريبي:' : 'Operator:'} <strong className="text-cyan-300">{h.answeredByName || 'N/A'}</strong></div>
+                        <div>{isAr ? 'المدة:' : 'Duration:'} <strong className="text-emerald-400">{h.duration || 0}s</strong></div>
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="text-right text-slate-400 font-mono">
-                    <div>{isAr ? 'المسؤول:' : 'Admin:'} <strong className="text-indigo-300">{h.answeredByName || 'N/A'}</strong></div>
-                    <div>{isAr ? 'المدة:' : 'Duration:'} {h.duration || 0}s</div>
+                  {/* OPERATOR NOTES SECTION FOR HEAD OWNER */}
+                  <div className="p-3 rounded-xl bg-slate-900/80 border border-white/10 space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                        <FileText className="w-3.5 h-3.5 text-amber-400" />
+                        <span>{isAr ? 'ملاحظات وتفريغ المكالمة (للمالك المشرف)' : 'Operator Call Notes (for Head Owner)'}</span>
+                      </span>
+
+                      {editingHistoryNoteId !== h.id && (
+                        <button
+                          onClick={() => {
+                            setEditingHistoryNoteId(h.id);
+                            setEditingHistoryNoteText(h.notes || '');
+                          }}
+                          className="text-[10px] text-slate-400 hover:text-white underline cursor-pointer"
+                        >
+                          {h.notes ? (isAr ? 'تعديل الملاحظات' : 'Edit Notes') : (isAr ? '+ إضافة ملاحظة' : '+ Add Notes')}
+                        </button>
+                      )}
+                    </div>
+
+                    {editingHistoryNoteId === h.id ? (
+                      <div className="space-y-2 pt-1">
+                        <textarea
+                          rows={2}
+                          value={editingHistoryNoteText}
+                          onChange={(e) => setEditingHistoryNoteText(e.target.value)}
+                          placeholder={isAr ? 'أدخل تفاصيل وملاحظات عن المكالمة للمالك والادارة...' : 'Enter call outcome notes for Head Owner & Admins...'}
+                          className="w-full bg-white/5 border border-amber-500/40 rounded-xl p-2.5 text-xs text-white placeholder-slate-500 focus:outline-none font-sans"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            onClick={() => setEditingHistoryNoteId(null)}
+                            className="px-2.5 py-1 bg-white/10 hover:bg-white/20 text-slate-300 rounded-lg text-[10px] font-bold cursor-pointer"
+                          >
+                            {isAr ? 'إلغاء' : 'Cancel'}
+                          </button>
+                          <button
+                            onClick={() => handleSaveHistoryNote(h.id)}
+                            className="px-3 py-1 bg-amber-500 hover:bg-amber-400 text-black rounded-lg text-[10px] font-bold cursor-pointer shadow-md"
+                          >
+                            {isAr ? 'حفظ الملاحظة' : 'Save Notes'}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-slate-300 text-xs leading-relaxed italic bg-white/5 p-2.5 rounded-lg border border-white/5">
+                        {h.notes ? `"${h.notes}"` : (isAr ? 'لا توجد ملاحظات مدوّنة لهذه المكالمة بعد.' : 'No notes recorded for this call yet.')}
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}
