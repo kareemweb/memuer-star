@@ -135,6 +135,7 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
   // Active call picked up by this admin
   const [activeHandledCall, setActiveHandledCall] = useState<CallCenterCallRecord | null>(null);
   const [callNotes, setCallNotes] = useState('');
+  const [liveNoteSavedMsg, setLiveNoteSavedMsg] = useState<string | null>(null);
   const [handledCallTimer, setHandledCallTimer] = useState(0);
   const [isAdminMuted, setIsAdminMuted] = useState(false);
   const [isAdminHold, setIsAdminHold] = useState(false);
@@ -148,6 +149,9 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
     try {
       await updateDoc(doc(db, 'call_center_calls', callId), {
         notes: editingHistoryNoteText,
+        notesAuthor: currentUser.displayName || currentUser.email || 'Operator',
+        notesAuthorUid: currentUser.uid,
+        notesUpdatedAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       });
       setEditingHistoryNoteId(null);
@@ -161,9 +165,13 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
     try {
       await updateDoc(doc(db, 'call_center_calls', callId), {
         notes: callNotes,
+        notesAuthor: currentUser.displayName || currentUser.email || 'Operator',
+        notesAuthorUid: currentUser.uid,
+        notesUpdatedAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
       });
-      alert(isAr ? 'تم حفظ ملاحظات المكالمة بنجاح' : 'Call notes saved successfully!');
+      setLiveNoteSavedMsg(isAr ? 'تم حفظ ملاحظات المكالمة للمالك بنجاح ✓' : 'Call notes saved for Head Owner & Admins ✓');
+      setTimeout(() => setLiveNoteSavedMsg(null), 3500);
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, `call_center_calls/${callId}`);
     }
@@ -821,7 +829,10 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
         status: 'ended',
         endedAt: new Date().toISOString(),
         duration: handledCallTimer,
-        notes: callNotes
+        notes: callNotes,
+        notesAuthor: currentUser.displayName || currentUser.email || 'Operator',
+        notesAuthorUid: currentUser.uid,
+        notesUpdatedAt: new Date().toISOString()
       });
       setCallNotes('');
     } catch (err) {
@@ -843,6 +854,15 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
     if (!activeHandledCall) return;
     const newHoldState = !isAdminHold;
     setIsAdminHold(newHoldState);
+
+    // Mutual Hold: Mute staff microphone when hold is activated, unmute when released
+    if (localAudioStreamRef.current) {
+      localAudioStreamRef.current.getAudioTracks().forEach(track => {
+        track.enabled = !newHoldState;
+      });
+      setIsAdminMuted(newHoldState);
+    }
+
     try {
       await updateDoc(doc(db, 'call_center_calls', activeHandledCall.id), {
         isHold: newHoldState,
@@ -1141,28 +1161,56 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
                 </div>
               </div>
 
-              {/* Call Notes input */}
-              <div className="space-y-2">
+              {/* Call Notes input for Head Owner */}
+              <div className="space-y-2 bg-black/20 p-3 rounded-2xl border border-white/5">
                 <div className="flex items-center justify-between">
                   <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                     <FileText className="w-3.5 h-3.5 text-pink-400" />
-                    <span>{isAr ? 'ملاحظات وتفاصيل المكالمة للمالك/المشرفين' : 'Call Operator Notes for Head Owner'}</span>
+                    <span>{isAr ? 'ملاحظات المشغل لمالك التطبيق الرئيسي والمشرفين' : 'Operator Call Notes for Head Owner & Admins'}</span>
                   </label>
                   <button
                     onClick={() => handleSaveLiveCallNotes(activeHandledCall.id)}
                     className="px-2.5 py-1 bg-pink-500/20 hover:bg-pink-500/30 text-pink-300 border border-pink-500/40 rounded-lg text-[10px] font-bold transition-all cursor-pointer flex items-center gap-1"
                   >
                     <Check className="w-3 h-3 text-pink-400" />
-                    <span>{isAr ? 'حفظ الملاحظة الآن' : 'Save Note Now'}</span>
+                    <span>{isAr ? 'حفظ الملاحظة الآن' : 'Save Note to Owner'}</span>
                   </button>
                 </div>
+
                 <textarea
                   rows={2}
-                  placeholder={isAr ? 'أدخل تفاصيل وملاحظات الاستجابة والموضوع للمالك والمشرفين...' : 'Enter details or outcome notes regarding this call for Head Owner & Admins...'}
+                  placeholder={isAr ? 'أدخل تفاصيل وملاحظات الاستجابة والموضوع للمالك الرئيسي والمشرفين...' : 'Enter details or outcome notes regarding this call for Head Owner & Admins...'}
                   value={callNotes}
                   onChange={(e) => setCallNotes(e.target.value)}
                   className="w-full bg-white/5 border border-white/15 rounded-xl p-3 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-pink-400 font-sans"
                 />
+
+                {/* Quick Note Presets for the Operator */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[10px] text-slate-400 font-mono">{isAr ? 'تصنيفات سريعة:' : 'Quick Tags:'}</span>
+                  {[
+                    { label: isAr ? 'إساءة مؤكدة' : 'Abuse Confirmed', text: '[Abuse Confirmed]' },
+                    { label: isAr ? 'مشكلة برمجية' : 'App Bug / Glitch', text: '[App Bug]' },
+                    { label: isAr ? 'تم الحل' : 'Resolved Satisfactorily', text: '[Resolved]' },
+                    { label: isAr ? 'عاجل للمالك' : 'Urgent for Owner', text: '[Urgent: Escalate to Head Owner]' },
+                    { label: isAr ? 'مكالمة مزعجة' : 'Spam / False Alarm', text: '[Spam Caller]' }
+                  ].map((preset, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setCallNotes(prev => prev ? `${prev} ${preset.text}` : preset.text)}
+                      className="px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/15 text-[10px] text-slate-300 border border-white/10 hover:border-pink-400/40 transition-colors"
+                    >
+                      + {preset.label}
+                    </button>
+                  ))}
+                </div>
+
+                {liveNoteSavedMsg && (
+                  <div className="text-[11px] font-bold text-emerald-400 bg-emerald-950/40 border border-emerald-500/30 rounded-lg p-2 text-center animate-fade-in">
+                    {liveNoteSavedMsg}
+                  </div>
+                )}
               </div>
             </motion.div>
           )}
@@ -1714,9 +1762,17 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
                         </div>
                       </div>
                     ) : (
-                      <p className="text-slate-300 text-xs leading-relaxed italic bg-white/5 p-2.5 rounded-lg border border-white/5">
-                        {h.notes ? `"${h.notes}"` : (isAr ? 'لا توجد ملاحظات مدوّنة لهذه المكالمة بعد.' : 'No notes recorded for this call yet.')}
-                      </p>
+                      <div className="space-y-1">
+                        <p className="text-slate-200 text-xs leading-relaxed italic bg-white/5 p-2.5 rounded-lg border border-white/5">
+                          {h.notes ? `"${h.notes}"` : (isAr ? 'لا توجد ملاحظات مدوّنة لهذه المكالمة بعد.' : 'No notes recorded for this call yet.')}
+                        </p>
+                        {h.notes && (h.notesAuthor || h.notesUpdatedAt) && (
+                          <div className="flex items-center gap-2 text-[9px] text-amber-300/80 font-mono px-1">
+                            {h.notesAuthor && <span>{isAr ? `المسجل: ${h.notesAuthor}` : `Author: ${h.notesAuthor}`}</span>}
+                            {h.notesUpdatedAt && <span>• {new Date(h.notesUpdatedAt).toLocaleString()}</span>}
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
                 </div>

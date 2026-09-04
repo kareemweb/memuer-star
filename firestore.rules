@@ -90,6 +90,10 @@ service cloud.firestore {
         allow read, delete: if isSignedIn() && (isOwner(userId) || isAdmin());
         allow create, update: if isSignedIn() && !isTemporarilyBanned();
       }
+      match /call_logs/{logId} {
+        allow read, delete: if isSignedIn() && (isOwner(userId) || isAdmin());
+        allow create, update: if isSignedIn() && !isTemporarilyBanned();
+      }
     }
 
     // --- Chats Collection ---

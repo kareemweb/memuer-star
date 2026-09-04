@@ -1,120 +1,153 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ShieldCheck, Activity, AlertTriangle, Copyright, X, Check } from 'lucide-react';
-import { cn } from '../lib/utils';
+import { ShieldCheck, X, Activity, ShieldAlert, Sparkles, Check } from 'lucide-react';
 
 interface TermsModalProps {
   isOpen: boolean;
   onClose: () => void;
-  isAr?: boolean;
+  isAr: boolean;
+  themeName?: string;
 }
 
-export function TermsModal({ isOpen, onClose, isAr = false }: TermsModalProps) {
+export const TermsModal: React.FC<TermsModalProps> = ({
+  isOpen,
+  onClose,
+  isAr,
+  themeName = 'midnight'
+}) => {
   if (!isOpen) return null;
+
+  const isLuxury = themeName === 'luxury';
+  const isLiquid = themeName === 'liquidglass';
 
   return (
     <AnimatePresence>
       <div 
-        id="terms-modal-backdrop"
-        className="fixed inset-0 z-[99999] flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-xl animate-fade-in"
-        onClick={onClose}
+        className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto custom-scrollbar"
+        dir={isAr ? 'rtl' : 'ltr'}
       >
+        {/* Backdrop */}
         <motion.div
-          id="terms-modal-card"
-          initial={{ opacity: 0, scale: 0.95, y: 15 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 15 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-2xl bg-zinc-950/95 border border-white/15 text-white rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
-          dir={isAr ? 'rtl' : 'ltr'}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={onClose}
+          className="fixed inset-0 bg-black/80 backdrop-blur-md"
+        />
+
+        {/* Modal Window */}
+        <motion.div
+          initial={{ scale: 0.92, opacity: 0, y: 15 }}
+          animate={{ scale: 1, opacity: 1, y: 0 }}
+          exit={{ scale: 0.92, opacity: 0, y: 15 }}
+          transition={{ type: "spring", duration: 0.4, bounce: 0.2 }}
+          className={`relative w-full max-w-lg my-auto rounded-3xl sm:rounded-[32px] overflow-hidden shadow-2xl border z-10 flex flex-col max-h-[90vh] ${
+            isLuxury 
+              ? 'bg-[#121212]/95 border-amber-500/30 shadow-[0_0_50px_rgba(212,175,55,0.15)] text-zinc-100'
+              : isLiquid
+              ? 'liquid-glass-panel border-white/20 shadow-[0_0_50px_rgba(255,255,255,0.15)] text-white'
+              : 'bg-slate-900/95 border-white/10 shadow-indigo-950/60 text-white'
+          }`}
         >
           {/* Header */}
-          <div className="p-5 sm:p-6 border-b border-white/10 flex items-center justify-between bg-white/[0.03]">
+          <div className="p-5 sm:p-6 border-b border-white/10 flex items-center justify-between shrink-0 bg-white/[0.02]">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-indigo-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+              <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shadow-lg ${
+                isLuxury 
+                  ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' 
+                  : 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/30'
+              }`}>
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div>
-                <h3 className="text-base sm:text-lg font-black tracking-tight">
-                  {isAr ? 'شروط الاستخدام والإشعارات القانونية' : 'Terms of Service & Legal Notices'}
+                <h3 className="text-base sm:text-lg font-black tracking-tight font-display">
+                  {isAr ? 'الشروط والأحكام وسياسة الاستخدام' : 'Terms of Service & Usage Policy'}
                 </h3>
-                <p className="text-xs text-zinc-400">
-                  {isAr ? 'اتفاقية الخصوصية والمسؤولية وحقوق النشر' : 'User agreement, telemetry, and copyright policy'}
+                <p className="text-[10px] sm:text-xs text-white/50 font-mono">
+                  {isAr ? 'إرشادات الشفافية والخصوصية الرسمية' : 'Official Platform Guidelines & Transparency'}
                 </p>
               </div>
             </div>
             <button
-              id="terms-modal-close-btn"
               onClick={onClose}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-zinc-400 hover:text-white transition-all border border-white/5"
+              className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/60 hover:text-white transition-all cursor-pointer"
+              title={isAr ? "إغلاق" : "Close"}
             >
-              <X className="w-5 h-5" />
+              <X className="w-4 h-4" />
             </button>
           </div>
 
-          {/* Scrollable Content */}
-          <div className="p-5 sm:p-7 overflow-y-auto space-y-6 text-xs sm:text-sm text-zinc-300 leading-relaxed custom-scrollbar">
-            {/* Section 1: Microsoft Clarity Diagnostics */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-cyan-950/20 border border-cyan-500/20 space-y-2">
-              <div className="flex items-center gap-2.5 text-cyan-400 font-bold text-sm">
+          {/* Body Content */}
+          <div className="p-5 sm:p-6 space-y-4 overflow-y-auto custom-scrollbar flex-1 text-xs sm:text-sm leading-relaxed">
+            
+            {/* Clause 1: Clarity & Telemetry */}
+            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 space-y-2">
+              <div className="flex items-center gap-2 text-cyan-400 font-bold">
                 <Activity className="w-4 h-4 shrink-0" />
-                <h4>{isAr ? '1. تحسين الأداء وتشخيص الأخطاء (Microsoft Clarity)' : '1. Error Diagnostics & Telemetry (Microsoft Clarity)'}</h4>
+                <span className="text-xs uppercase tracking-wider font-mono">
+                  {isAr ? '1. مراقبة الأخطاء والأداء (Microsoft Clarity)' : '1. Error & Diagnostic Monitoring (Microsoft Clarity)'}
+                </span>
               </div>
-              <p className="text-zinc-300/90 leading-relaxed text-xs sm:text-xs">
-                {isAr 
-                  ? 'يرجى التأكد من أننا نستخدم أدوات التحليل المتقدمة وتشخيص الأخطاء بما فيها Microsoft Clarity لمراقبة وتتبع الأعطال البرمجية وتجارب المستخدمين. يساعدنا هذا على ضمان استقرار التطبيق وحل المشكلات الفنية بسرعة فائقة.'
-                  : 'Please note that we use diagnostic and analytics tools, including Microsoft Clarity, to monitor application errors, crash reports, and user trial flows in order to ensure continuous platform stability, performance optimization, and quality assurance.'}
+              <p className="text-white/80 text-[11px] sm:text-xs leading-relaxed">
+                {isAr
+                  ? 'يرجى العلم بأننا نستخدم أداة Microsoft Clarity لتسجيل الأخطاء البرمجية وتشخيص المشكلات وتتبع تجارب الاستخدام في المنصة، وذلك لضمان سرعة معالجة الأعطال وتحسين استقرار الخدمة لجميع المستخدمين.'
+                  : 'Please ensure you are aware that we use Microsoft Clarity to monitor system errors, diagnostic telemetry, performance trials, and user sessions in order to proactively resolve bugs and ensure optimal platform stability.'}
               </p>
             </div>
 
-            {/* Section 2: User Conduct & Liability Disclaimer */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-amber-950/20 border border-amber-500/20 space-y-2">
-              <div className="flex items-center gap-2.5 text-amber-400 font-bold text-sm">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <h4>{isAr ? '2. إخلاء المسؤولية عن التواصل الفردي' : '2. User Communications & Conduct Disclaimer'}</h4>
+            {/* Clause 2: User-to-User Communications Disclaimer */}
+            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 space-y-2">
+              <div className="flex items-center gap-2 text-rose-400 font-bold">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span className="text-xs uppercase tracking-wider font-mono">
+                  {isAr ? '2. إخلاء مسؤولية التواصل بين الأطراف' : '2. Independent User Interactions Disclaimer'}
+                </span>
               </div>
-              <p className="text-zinc-300/90 leading-relaxed text-xs sm:text-xs">
-                {isAr 
-                  ? 'منصة ميمور هي وسيلة تواصل ومحادثات آمنة ومحايدة. في حال قمت بالتواصل مع أفراد أو أشخاص لا تعرفهم وتعرضت لأي إساءة، إهانة، أو مضايقة، فإن فريق عمل ميمور غير مسؤول نهائياً وغير معني بأي نزاعات أو خلافات شخصية بين المستخدمين. يُرجى استخدام ميزات الحظر وكتم الصوت لحماية خصوصيتك.'
-                  : 'Memuer is a secure, neutral communications platform. If you contact individuals whom you do not know and experience insults, harassment, or inappropriate conduct, the Memuer team is not involved and bears no liability for individual user behavior or personal disputes. Please utilize built-in blocking and reporting tools for your protection.'}
+              <p className="text-white/80 text-[11px] sm:text-xs leading-relaxed">
+                {isAr
+                  ? 'إذا قمت بالتواصل مع أو قبول محادثات ومكالمات من أشخاص غير معروفين لك وتعرّضت لأي إهانة أو إساءة، فإن فريق Memuer غير مشارك تماماً ولا يتحمل أي مسؤولية عن تصرفات وسلوكيات الأطراف الخارجية. ننصح المستخدمين دائماً بحظر أو الإبلاغ عن أي جهة اتصال مسيئة على الفور.'
+                  : 'If you initiate contact with or accept messages from anyone you do not know and experience insults, harassment, or improper conduct, our team at Memuer is not involved and holds no liability or responsibility for such third-party actions. Users possess full in-app capabilities to mute, block, or delete any abusive contacts instantly.'}
               </p>
             </div>
 
-            {/* Section 3: Copyright & Trademark Protection */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-indigo-950/20 border border-indigo-500/20 space-y-2">
-              <div className="flex items-center gap-2.5 text-indigo-400 font-bold text-sm">
-                <Copyright className="w-4 h-4 shrink-0" />
-                <h4>{isAr ? '3. حقوق الملكية الفكرية والعلامة التجارية' : '3. Copyright & Trademark Ownership'}</h4>
+            {/* Clause 3: Copyright & Trademark */}
+            <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 space-y-2">
+              <div className="flex items-center gap-2 text-amber-400 font-bold">
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span className="text-xs uppercase tracking-wider font-mono">
+                  {isAr ? '3. حقوق النشر والعلامة التجارية' : '3. Copyright & Trademark Ownership'}
+                </span>
               </div>
-              <p className="text-zinc-300/90 leading-relaxed text-xs sm:text-xs">
-                {isAr 
-                  ? 'اسم وعلامة (ميمور - Memuer) هو اسم وهوية تجارية محمية بموجب قوانين حقوق النشر والملكية الفكرية الدولية. يُمنع منعاً باتاً استخدام الاسم أو شعار المنصة أو إعادة إنتاج أي من أصولها دون الحصول على إذن خطي مسبق وصريح من المالك الرئيسي.'
-                  : 'The name "Memuer" and its brand identity, logos, and proprietary assets are protected under international copyright and trademark laws. Any unauthorized use, replication, or commercial exploitation requires express prior written permission from the Head Owner.'}
+              <p className="text-white/80 text-[11px] sm:text-xs leading-relaxed">
+                {isAr
+                  ? 'يُعد اسم وشعار Memuer علامة تجارية وبرمجية محمية بموجب حقوق النشر. استخدام هذا الاسم أو استغلاله تجارياً أو إعادة توزيعه يتطلب إذناً وتصريحاً رسمياً ومباشراً من المالك الأساسي للمشروع.'
+                  : 'Memuer is a copyrighted name, software product, and protected trademark. Any commercial reproduction, external branding, or unauthorized utilization strictly requires prior explicit written permission and authorization from the head owner.'}
               </p>
             </div>
 
-            {/* Bottom Copyright Notice */}
-            <div className="pt-4 border-t border-white/10 text-center">
-              <p className="text-xs sm:text-sm font-black tracking-widest text-zinc-400 uppercase font-mono">
-                {isAr ? 'جميع الحقوق محفوظة © ميمور 2026' : 'All rights reserved © Memuer 2026'}
-              </p>
-            </div>
           </div>
 
-          {/* Footer Action */}
-          <div className="p-4 sm:p-5 border-t border-white/10 bg-white/[0.02] flex items-center justify-end">
+          {/* Footer with Copyright */}
+          <div className="p-4 sm:p-5 border-t border-white/10 bg-white/[0.02] flex flex-col sm:flex-row items-center justify-between gap-3 shrink-0">
+            <div className="text-center sm:text-left">
+              <p className="text-[10px] sm:text-xs font-mono font-bold text-white/50" dir="ltr">
+                © 2026 Memuer. All rights reserved.
+              </p>
+            </div>
             <button
-              id="terms-modal-confirm-btn"
               onClick={onClose}
-              className="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-black text-xs uppercase tracking-wider transition-all shadow-lg flex items-center justify-center gap-2"
+              className={`w-full sm:w-auto px-6 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer shadow-lg ${
+                isLuxury
+                  ? 'bg-amber-500 hover:bg-amber-400 text-black shadow-amber-500/20'
+                  : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow-indigo-600/30'
+              }`}
             >
-              <Check className="w-4 h-4" />
-              <span>{isAr ? 'موافق وإغلاق' : 'I Understand & Agree'}</span>
+              <Check className="w-3.5 h-3.5" />
+              <span>{isAr ? 'فهمت وموافق' : 'I Understand & Agree'}</span>
             </button>
           </div>
         </motion.div>
       </div>
     </AnimatePresence>
   );
-}
+};

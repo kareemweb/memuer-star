@@ -64,6 +64,37 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   const [isSavingName, setIsSavingName] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
+  // Egypt / Pharaonic secret theme Easter Egg state
+  const [isEgyptUnlocked, setIsEgyptUnlocked] = useState<boolean>(() => {
+    return themeName === 'egypt' || !!user?.preferences?.unlockedEgyptTheme || localStorage.getItem('memuer_unlocked_egypt') === 'true';
+  });
+  const [easterEggInput, setEasterEggInput] = useState('');
+  const [easterEggFeedback, setEasterEggFeedback] = useState<string | null>(null);
+
+  const handleUnlockEasterEgg = (customCode?: string) => {
+    const raw = (customCode || easterEggInput).trim().toLowerCase();
+    const validCodes = ['pharaoh', 'pharaohs', 'egypt', 'pharaonic', 'tutankhamun', 'kingtut', 'cleopatra', 'ra', 'ramses', 'horus', 'مصر', 'فرعون', 'توت عنخ امون', 'توت_عنخ_امون'];
+    if (validCodes.includes(raw) || raw === 'easteregg') {
+      setIsEgyptUnlocked(true);
+      localStorage.setItem('memuer_unlocked_egypt', 'true');
+      setThemeName('egypt');
+      updateProfile({
+        preferences: {
+          ...prefs,
+          theme: 'egypt',
+          unlockedEgyptTheme: true
+        }
+      });
+      playNotificationPreset('pharaonic_gold');
+      setEasterEggFeedback(isAr ? '✨ تم فتح وتفعيل ثيم مصر الفرعونية الأسطوري بنجاح! 🏺' : '✨ Easter Egg Solved: Pharaonic Egypt Theme Unlocked! 🏺');
+      setEasterEggInput('');
+      setTimeout(() => setEasterEggFeedback(null), 6000);
+    } else {
+      setEasterEggFeedback(isAr ? '❌ الرمز غير صحيح. جرب شفرة أخرى (مثل pharaoh)!' : '❌ Incorrect code. Try typing "pharaoh" or "egypt"!');
+      setTimeout(() => setEasterEggFeedback(null), 3500);
+    }
+  };
+
   // Close on Escape key
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -1003,13 +1034,27 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
 
               {/* Theme Selector */}
               <div className={cn("p-6 rounded-3xl border space-y-4 shadow-xl", t.card)}>
-                <h4 className="text-sm font-black uppercase tracking-wider text-zinc-300">{isAr ? 'أنماط الثيمات المتاحة' : 'Available Color Schemes'}</h4>
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-black uppercase tracking-wider text-zinc-300">{isAr ? 'أنماط الثيمات المتاحة' : 'Available Color Schemes'}</h4>
+                  {themeName === 'liquidglass' && (
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                      {isAr ? 'زجاج سائل • حركة حية دائمة' : 'Liquid Glass • Permanent Fluid Motion'}
+                    </span>
+                  )}
+                </div>
                 
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                   {[
                     { id: 'liquidglass', name: 'Liquid Glass', arName: 'الزجاج السائل', color: 'from-cyan-500 to-indigo-600', border: 'border-cyan-400' },
                     { id: 'luxury', name: 'Luxury Gold', arName: 'الذهب الملكي', color: 'from-amber-400 to-yellow-600', border: 'border-amber-400' },
-                    { id: 'egypt', name: 'Pharaonic Egypt', arName: 'مصر الفرعونية', color: 'from-amber-500 via-yellow-600 to-stone-900', border: 'border-yellow-500' },
+                    ...(isEgyptUnlocked || themeName === 'egypt' ? [{
+                      id: 'egypt',
+                      name: 'Pharaonic Egypt 🏺',
+                      arName: 'مصر الفرعونية 🏺',
+                      color: 'from-amber-500 via-yellow-600 to-stone-900',
+                      border: 'border-yellow-500',
+                      isSecret: true
+                    }] : []),
                     { id: 'midnight', name: 'Midnight Cyber', arName: 'أزرق منتصف الليل', color: 'from-blue-600 to-sky-400', border: 'border-blue-400' },
                     { id: 'forest', name: 'Emerald Forest', arName: 'زمرد الغابة', color: 'from-emerald-500 to-teal-700', border: 'border-emerald-400' },
                     { id: 'crimson', name: 'Crimson Rose', arName: 'قرمزي ملكي', color: 'from-rose-500 to-pink-600', border: 'border-rose-400' },
@@ -1025,7 +1070,8 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                         }}
                         className={cn(
                           "p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group space-y-3",
-                          isCurrent ? cn(t.accentBg, "scale-105 shadow-lg") : "bg-white/5 border-white/5 hover:border-white/20 hover:bg-white/10"
+                          isCurrent ? cn(t.accentBg, "scale-105 shadow-lg") : "bg-white/5 border-white/5 hover:border-white/20 hover:bg-white/10",
+                          theme.isSecret && "border-amber-500/40 bg-amber-500/5 shadow-[0_0_20px_rgba(212,175,55,0.15)]"
                         )}
                       >
                         <div className={cn("w-full h-8 rounded-xl bg-gradient-to-r shadow-inner", theme.color)} />
@@ -1036,6 +1082,64 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                       </div>
                     );
                   })}
+                </div>
+
+                {/* Secret Easter Egg Code Unlock Section */}
+                <div className="pt-2">
+                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-inner">
+                    <div className="space-y-0.5 text-center sm:text-left">
+                      <div className="flex items-center gap-2 justify-center sm:justify-start">
+                        <span className="text-xs font-black text-amber-300">
+                          {isAr ? '🏺 شفرة الثيمات السرية (Easter Egg)' : '🏺 Secret Theme Easter Egg'}
+                        </span>
+                        {isEgyptUnlocked && (
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-400 text-stone-950">
+                            {isAr ? 'مصر الفرعونية مفتوح' : 'Egypt Unlocked'}
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-zinc-400">
+                        {isAr 
+                          ? 'اكتب الشفرة السرية لفتح ثيم مصر الفرعونية الأسطوري' 
+                          : 'Type the easter egg keyword to reveal & unlock the secret Pharaonic Egypt theme'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <input
+                        type="text"
+                        value={easterEggInput}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setEasterEggInput(val);
+                          const lower = val.trim().toLowerCase();
+                          if (['pharaoh', 'pharaohs', 'egypt', 'pharaonic', 'tutankhamun', 'kingtut', 'cleopatra', 'ra', 'مصر', 'فرعون', 'توت عنخ امون', 'توت_عنخ_امون'].includes(lower)) {
+                            handleUnlockEasterEgg(val);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') handleUnlockEasterEgg();
+                        }}
+                        placeholder={isAr ? "اكتب الشفرة (مثال: pharaoh)..." : "Type code (e.g. pharaoh)..."}
+                        className="px-3 py-1.5 rounded-xl bg-black/60 border border-amber-500/40 text-amber-100 placeholder-amber-400/40 text-xs w-full sm:w-56 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+                      />
+                      <button
+                        onClick={() => handleUnlockEasterEgg()}
+                        className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-black text-xs transition-all shrink-0 cursor-pointer shadow-md"
+                      >
+                        {isAr ? 'تفعيل' : 'Unlock'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {easterEggFeedback && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="mt-2 text-xs font-bold text-amber-300 text-center py-1.5 px-3 rounded-xl bg-amber-500/20 border border-amber-500/40"
+                    >
+                      {easterEggFeedback}
+                    </motion.div>
+                  )}
                 </div>
               </div>
 

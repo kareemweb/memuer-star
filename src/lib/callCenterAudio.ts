@@ -181,18 +181,44 @@ export function speakIVRGreeting(text: string, lang: 'ar' | 'en' = 'ar', onEnd?:
     return;
   }
 
-  window.speechSynthesis.cancel(); // Stop any previous speech
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.rate = 0.92;
-  utterance.pitch = 1.0;
-  utterance.lang = lang === 'ar' ? 'ar-SA' : 'en-US';
-  
-  if (onEnd) {
-    utterance.onend = () => onEnd();
-    utterance.onerror = () => onEnd();
-  }
+  try {
+    window.speechSynthesis.cancel(); // Stop any previous speech
+  } catch (_) {}
 
-  window.speechSynthesis.speak(utterance);
+  setTimeout(() => {
+    try {
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 0.92;
+      utterance.pitch = 1.0;
+      utterance.lang = lang === 'ar' ? 'ar-SA' : 'en-US';
+
+      // Pick matching voice for selected language if available in browser
+      const voices = window.speechSynthesis.getVoices();
+      if (voices && voices.length > 0) {
+        const prefix = lang === 'ar' ? 'ar' : 'en';
+        const matchedVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith(prefix));
+        if (matchedVoice) {
+          utterance.voice = matchedVoice;
+        }
+      }
+      
+      let hasEnded = false;
+      const handleFinish = () => {
+        if (!hasEnded) {
+          hasEnded = true;
+          if (onEnd) onEnd();
+        }
+      };
+
+      utterance.onend = handleFinish;
+      utterance.onerror = handleFinish;
+
+      window.speechSynthesis.speak(utterance);
+    } catch (err) {
+      console.warn("Speech synthesis error:", err);
+      if (onEnd) onEnd();
+    }
+  }, 40);
 }
 
 // Speaks Arabic message first, then seamlessly speaks English message

@@ -53,11 +53,6 @@ export function CyberStarsBackground({
 }: CyberStarsBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // If luxury or egypt (static theme), do not render cyber stars
-  if (theme === 'luxury' || theme === 'egypt') {
-    return null;
-  }
-
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -114,6 +109,26 @@ export function CyberStarsBackground({
             starColors: ['#ffffff', '#fae8ff', '#e879f9', '#c084fc', '#818cf8', '#38bdf8', '#f472b6'],
             bokehColors: ['rgba(192, 132, 252, 0.35)', 'rgba(236, 72, 153, 0.30)', 'rgba(129, 140, 248, 0.28)', 'rgba(255, 255, 255, 0.30)'],
             sparkleColors: ['#ffffff', '#f0abfc', '#d8b4fe', '#c084fc', '#e879f9'],
+          };
+        case 'luxury':
+          return {
+            nebula1: 'rgba(245, 158, 11, 0.48)',
+            nebula2: 'rgba(234, 179, 8, 0.45)',
+            nebula3: 'rgba(217, 119, 6, 0.40)',
+            bgGlow: 'radial-gradient(ellipse at 15% 35%, rgba(245, 158, 11, 0.35) 0%, transparent 60%), radial-gradient(ellipse at 85% 75%, rgba(234, 179, 8, 0.35) 0%, transparent 60%)',
+            starColors: ['#ffffff', '#fef3c7', '#fde68a', '#fbbf24', '#f59e0b', '#d97706', '#fffbeb'],
+            bokehColors: ['rgba(245, 158, 11, 0.35)', 'rgba(234, 179, 8, 0.30)', 'rgba(251, 191, 36, 0.28)', 'rgba(255, 255, 255, 0.30)'],
+            sparkleColors: ['#ffffff', '#fde68a', '#fbbf24', '#fef3c7', '#f59e0b'],
+          };
+        case 'egypt':
+          return {
+            nebula1: 'rgba(217, 119, 6, 0.50)',
+            nebula2: 'rgba(245, 158, 11, 0.45)',
+            nebula3: 'rgba(180, 83, 9, 0.40)',
+            bgGlow: 'radial-gradient(ellipse at 15% 35%, rgba(217, 119, 6, 0.35) 0%, transparent 60%), radial-gradient(ellipse at 85% 75%, rgba(245, 158, 11, 0.35) 0%, transparent 60%)',
+            starColors: ['#ffffff', '#fef3c7', '#fde047', '#eab308', '#d97706', '#b45309', '#fef08a'],
+            bokehColors: ['rgba(217, 119, 6, 0.35)', 'rgba(234, 179, 8, 0.30)', 'rgba(180, 83, 9, 0.28)', 'rgba(255, 255, 255, 0.30)'],
+            sparkleColors: ['#ffffff', '#fde047', '#eab308', '#fef3c7', '#d97706'],
           };
         case 'liquidglass':
         default:

@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { doc, setDoc, onSnapshot, updateDoc, getDoc, arrayUnion } from 'firebase/firestore';
 import { UserProfile } from '../types';
-import { playDTMFTone, HoldMusicSynthesizer, speakIVRGreeting, speakBilingualMessage, stopSpeechSynthesis } from '../lib/callCenterAudio';
+import { playDTMFTone, HoldMusicSynthesizer, speakIVRGreeting, stopSpeechSynthesis } from '../lib/callCenterAudio';
 import { getAudioFromFirestoreOrIDB } from '../lib/callCenterAudioStorage';
 import { CallCenterConfigData, CallCenterCallRecord } from './CallCenterAdminPanel';
 
@@ -26,7 +26,11 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
   // 'connecting' -> 'lang_select' -> 'greeting' -> 'dialpad' -> 'recording_notice' -> 'please_wait' -> 'queued' -> 'connected' -> 'shift_over' -> 'ended'
   const [phase, setPhase] = useState<'connecting' | 'lang_select' | 'greeting' | 'dialpad' | 'recording_notice' | 'please_wait' | 'queued' | 'connected' | 'shift_over' | 'ended'>('connecting');
   
-  const [selectedLanguage, setSelectedLanguage] = useState<'ar' | 'en'>('ar');
+  const [selectedLanguage, setSelectedLanguage] = useState<'ar' | 'en'>(isAr ? 'ar' : 'en');
+  const selectedLanguageRef = useRef<'ar' | 'en'>(isAr ? 'ar' : 'en');
+  useEffect(() => {
+    selectedLanguageRef.current = selectedLanguage;
+  }, [selectedLanguage]);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [callTimer, setCallTimer] = useState(0);
   const [queueTimer, setQueueTimer] = useState(0);
@@ -168,14 +172,24 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
           }
         };
 
-        // Collect Caller ICE Candidates using arrayUnion
+        const initialRecord: CallCenterCallRecord = {
+          id: newCallId,
+          callerUid: currentUser.uid,
+          callerName: currentUser.displayName,
+          callerPhoto: currentUser.photoURL || '',
+          status: 'ringing',
+          createdAt: new Date().toISOString()
+        };
+        await setDoc(doc(db, 'call_center_calls', newCallId), initialRecord, { merge: true });
+
+        // Collect Caller ICE Candidates using arrayUnion with setDoc merge
         pc.onicecandidate = async (event) => {
           if (event.candidate) {
             try {
               const candJSON = event.candidate.toJSON();
-              await updateDoc(doc(db, 'call_center_calls', newCallId), {
+              await setDoc(doc(db, 'call_center_calls', newCallId), {
                 callerCandidates: arrayUnion(candJSON)
-              });
+              }, { merge: true });
             } catch (e) {
               console.warn("Error unioning caller candidate:", e);
             }
@@ -186,17 +200,11 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
 
-        const initialRecord: CallCenterCallRecord = {
-          id: newCallId,
-          callerUid: currentUser.uid,
-          callerName: currentUser.displayName,
-          callerPhoto: currentUser.photoURL || '',
-          status: 'ringing',
-          createdAt: new Date().toISOString(),
-          offer: { type: offer.type, sdp: offer.sdp }
-        };
+        await setDoc(doc(db, 'call_center_calls', newCallId), {
+          offer: { type: offer.type, sdp: offer.sdp },
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
 
-        await setDoc(doc(db, 'call_center_calls', newCallId), initialRecord);
         setCallRecord(initialRecord);
         setPhase('lang_select');
       } catch (err) {
@@ -210,7 +218,7 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
           status: 'ringing',
           createdAt: new Date().toISOString()
         };
-        await setDoc(doc(db, 'call_center_calls', newCallId), initialRecord);
+        await setDoc(doc(db, 'call_center_calls', newCallId), initialRecord, { merge: true });
         setCallRecord(initialRecord);
         setPhase('lang_select');
       }
@@ -255,12 +263,26 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
 
           if (data.isHold) {
             setIsOnHold(true);
+            // Mutual Hold: Mute user microphone when admin puts on hold
+            if (localStreamRef.current) {
+              localStreamRef.current.getAudioTracks().forEach(track => {
+                track.enabled = false;
+              });
+              setIsMuted(true);
+            }
             startHoldMusic();
             if (remoteAudioRef.current) {
               remoteAudioRef.current.pause();
             }
           } else {
             setIsOnHold(false);
+            // Re-enable user microphone when hold is released
+            if (localStreamRef.current) {
+              localStreamRef.current.getAudioTracks().forEach(track => {
+                track.enabled = true;
+              });
+              setIsMuted(false);
+            }
             stopHoldMusic();
             if (remoteAudioRef.current) {
               remoteAudioRef.current.play().catch(e => console.warn("Caller remote audio play error:", e));
@@ -393,8 +415,9 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
     const noticeAr = config.recordingNoticeAr || 'يرجى العلم بأن هذه المكالمة قد تكون مسجلة لأغراض الجودة والتدريب.';
     const noticeEn = config.recordingNoticeEn || 'Please ensure that the call may be recorded for quality and training purposes.';
 
-    const textToSpeak = selectedLanguage === 'en' ? noticeEn : noticeAr;
-    const langCode = selectedLanguage === 'en' ? 'en' : 'ar';
+    const activeLang = selectedLanguage || selectedLanguageRef.current;
+    const textToSpeak = activeLang === 'en' ? noticeEn : noticeAr;
+    const langCode = activeLang === 'en' ? 'en' : 'ar';
 
     // Speak notice in chosen language only before ringing operators
     speakIVRGreeting(textToSpeak, langCode, () => {
@@ -505,8 +528,9 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
             const busyAr = config.busyWaitTextAr || 'موظفونا مشغولون حالياً، يرجى الانتظار.';
             const busyEn = config.busyWaitTextEn || 'Our workers are busy, please wait.';
 
-            const textToSpeak = selectedLanguage === 'en' ? busyEn : busyAr;
-            const langCode = selectedLanguage === 'en' ? 'en' : 'ar';
+            const activeLang = selectedLanguageRef.current;
+            const textToSpeak = activeLang === 'en' ? busyEn : busyAr;
+            const langCode = activeLang === 'en' ? 'en' : 'ar';
 
             speakIVRGreeting(textToSpeak, langCode, () => {
               if (phaseRef.current === 'queued') {
@@ -724,10 +748,22 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
         <div className="absolute -top-24 -left-24 w-48 h-48 rounded-full bg-white/5 blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -right-24 w-48 h-48 rounded-full bg-white/5 blur-3xl pointer-events-none" />
 
-        {/* Header Badge */}
-        <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full ${cT.badge} border text-xs font-bold font-mono`}>
-          <Headphones className={`w-3.5 h-3.5 ${cT.badgeIcon} animate-pulse`} />
-          <span>memuer-call center</span>
+        {/* Header Badge & Recording Notice */}
+        <div className="flex flex-col items-center gap-2">
+          <div className={`inline-flex items-center gap-2 px-3 py-1 rounded-full ${cT.badge} border text-xs font-bold font-mono`}>
+            <Headphones className={`w-3.5 h-3.5 ${cT.badgeIcon} animate-pulse`} />
+            <span>memuer-call center</span>
+          </div>
+
+          {/* Recording Notice Badge */}
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-[11px] text-rose-300 font-medium shadow-sm">
+            <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+            <span>
+              {selectedLanguage === 'ar' 
+                ? 'تنبيه: هذه المكالمة قد تكون مسجلة لأغراض الجودة والتدريب' 
+                : 'Notice: This call may be recorded for quality purposes'}
+            </span>
+          </div>
         </div>
 
         {/* Profile Avatar / Call Visualizer */}
@@ -824,11 +860,12 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
             </div>
           )}
 
-          {/* STEP 2 DIAL PAD (1: Abuse, 2: App Problem) */}
-          {(phase === 'dialpad' || phase === 'greeting') && (
+          {/* STEP 2 DIAL PAD (1: Abuse, 2: App Problem) - Only shown if no option selected yet */}
+          {(phase === 'dialpad' || phase === 'greeting') && selectedOption === null && (
             <motion.div 
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9 }}
               className="space-y-3 w-full"
             >
               <p className="text-xs font-bold text-rose-300">
@@ -865,34 +902,86 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
             </motion.div>
           )}
 
-          {/* STEP 3: PRE-RINGING CHATBOT RECORDING NOTICE (BILINGUAL) */}
+          {/* STEP 3: PRE-RINGING CHATBOT RECORDING NOTICE (SLEEK NOTIFICATION LOOK - OPTIONS NEVER RE-DISPLAYED) */}
           {phase === 'recording_notice' && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="space-y-3 w-full p-4 rounded-2xl bg-rose-500/15 border border-rose-500/30 shadow-lg shadow-rose-500/10"
+              initial={{ opacity: 0, y: 15, scale: 0.95 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              className="w-full max-w-sm mx-auto overflow-hidden rounded-3xl bg-gradient-to-b from-slate-900/95 via-indigo-950/90 to-slate-900/95 border-2 border-rose-500/40 shadow-2xl shadow-rose-500/25 backdrop-blur-2xl text-left"
             >
-              <div className="flex items-center justify-center gap-2 text-rose-300 font-bold text-xs">
-                <ShieldCheck className="w-4 h-4 text-rose-400 animate-pulse" />
-                <Disc className="w-4 h-4 text-rose-400 animate-spin" />
-                <span>{isAr ? 'تنبيه تسجيل المكالمة' : 'Call Recording Notice'}</span>
+              {/* Notification Banner Header */}
+              <div className="px-4 py-3 bg-white/5 border-b border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-rose-500 to-pink-600 flex items-center justify-center shadow-md shadow-rose-500/30">
+                    <Headphones className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-black text-white tracking-wide flex items-center gap-1.5">
+                      <span>{selectedLanguage === 'ar' ? 'مركز اتصال ميمور' : 'Memuer Call Center'}</span>
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 text-[9px] font-mono font-bold uppercase border border-rose-500/30">
+                        {selectedLanguage === 'ar' ? 'إشعار آلي' : 'System Notice'}
+                      </span>
+                    </div>
+                    <div className="text-[9px] text-slate-400 font-medium">
+                      {selectedOption === 1 
+                        ? (selectedLanguage === 'ar' ? 'القسم: إبلاغ عن إساءة أشخاص' : 'Dept: User Abuse Report')
+                        : (selectedLanguage === 'ar' ? 'القسم: مشكلة في التطبيق' : 'Dept: App Issue Support')}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/30 text-[10px] text-rose-300 font-mono font-bold">
+                  <span className="w-2 h-2 rounded-full bg-rose-500 animate-ping" />
+                  <span>REC</span>
+                </div>
               </div>
 
-              <div className="space-y-1.5 text-xs text-slate-200 leading-relaxed font-medium">
-                <p className="text-rose-200 font-sans">
-                  {selectedLanguage === 'en'
-                    ? (config.recordingNoticeEn || 'Please ensure that the call may be recorded for quality and training purposes.')
-                    : (config.recordingNoticeAr || 'يرجى العلم بأن هذه المكالمة قد تكون مسجلة لأغراض الجودة والتدريب.')}
-                </p>
-              </div>
+              {/* Notification Body Card */}
+              <div className="p-4 space-y-3.5">
+                <div className="flex items-start gap-3">
+                  <div className="p-2.5 rounded-2xl bg-rose-500/20 border border-rose-500/40 text-rose-300 shrink-0">
+                    <ShieldCheck className="w-5 h-5 text-rose-400 animate-pulse" />
+                  </div>
+                  <div className="space-y-1">
+                    <h4 className="text-xs font-black text-white flex items-center gap-1.5">
+                      <span>{selectedLanguage === 'ar' ? 'تنبيه تسجيل المكالمة' : 'Call Recording Disclosure'}</span>
+                    </h4>
+                    <p className="text-xs text-rose-100/90 leading-relaxed font-medium">
+                      {selectedLanguage === 'en'
+                        ? (config.recordingNoticeEn || 'Please ensure that the call may be recorded for quality and training purposes.')
+                        : (config.recordingNoticeAr || 'يرجى العلم بأن هذه المكالمة قد تكون مسجلة لأغراض الجودة والتدريب.')}
+                    </p>
+                  </div>
+                </div>
 
-              <div className="pt-1">
-                <button
-                  onClick={proceedToQueue}
-                  className="px-4 py-1.5 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-rose-600/30 cursor-pointer"
-                >
-                  {isAr ? 'متابعة للانتظار' : 'Continue to Operator'}
-                </button>
+                {/* Animated Audio Speech Waveform Indicator */}
+                <div className="p-3 rounded-2xl bg-black/40 border border-white/5 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Radio className="w-4 h-4 text-rose-400 animate-pulse" />
+                    <span className="text-[11px] text-slate-200 font-semibold">
+                      {selectedLanguage === 'ar' ? 'جاري بث التنبيه الصوتي التلقائي...' : 'Announcing automated voice notice...'}
+                    </span>
+                  </div>
+                  <div className="flex items-end gap-1 h-5">
+                    <span className="w-1 bg-rose-400 rounded-full animate-bounce [animation-delay:0ms] h-4" />
+                    <span className="w-1 bg-pink-400 rounded-full animate-bounce [animation-delay:150ms] h-5" />
+                    <span className="w-1 bg-rose-400 rounded-full animate-bounce [animation-delay:300ms] h-3" />
+                    <span className="w-1 bg-pink-300 rounded-full animate-bounce [animation-delay:450ms] h-5" />
+                    <span className="w-1 bg-rose-500 rounded-full animate-bounce [animation-delay:200ms] h-2" />
+                  </div>
+                </div>
+
+                {/* Action button */}
+                <div className="pt-1">
+                  <button
+                    onClick={proceedToQueue}
+                    className="w-full py-2.5 bg-gradient-to-r from-rose-600 via-pink-600 to-indigo-600 hover:brightness-110 active:scale-95 text-white rounded-xl text-xs font-black transition-all shadow-lg shadow-rose-600/30 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <span>{selectedLanguage === 'ar' ? 'متابعة للانتظار في الطابور' : 'Continue to Queue'}</span>
+                    <Check className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
             </motion.div>
           )}
@@ -928,6 +1017,25 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
                   </motion.div>
                 )}
               </AnimatePresence>
+
+              {/* Sorry for Taking So Long / Long Wait Apology Notification */}
+              {queueTimer >= 20 && (
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="p-3 rounded-2xl bg-gradient-to-r from-indigo-900/60 to-purple-900/60 border border-indigo-400/40 text-center shadow-lg space-y-1"
+                >
+                  <div className="flex items-center justify-center gap-1.5 text-indigo-300 font-bold text-xs">
+                    <Clock className="w-3.5 h-3.5 text-indigo-400 animate-spin" />
+                    <span>{selectedLanguage === 'ar' ? 'اعتذار عن فترة الانتظار' : 'Apology for Delay'}</span>
+                  </div>
+                  <p className="text-[11px] font-medium text-slate-200">
+                    {selectedLanguage === 'ar' 
+                      ? 'نعتذر بشدة عن التأخير في الرد! ممثلو الخدمة يحاولون الرد بأسرع وقت ممكن.' 
+                      : 'Sorry for taking so long! Our team is working to connect you as quickly as possible.'}
+                  </p>
+                </motion.div>
+              )}
 
               <p className="text-xs text-slate-300 max-w-xs mx-auto">
                 {selectedLanguage === 'ar' 

@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   CheckCircle2,
   XCircle,
-  AlertCircle
+  AlertCircle,
+  X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CallLog, UserProfile } from '../types';
@@ -32,6 +33,7 @@ interface CallHistoryMenuProps {
   onOpenChat: (chatId: string) => void;
   onClearHistory?: () => void;
   onDeleteLog?: (logId: string) => void;
+  onClose?: () => void;
 }
 
 export function CallHistoryMenu({
@@ -42,7 +44,8 @@ export function CallHistoryMenu({
   onStartCall,
   onOpenChat,
   onClearHistory,
-  onDeleteLog
+  onDeleteLog,
+  onClose
 }: CallHistoryMenuProps) {
   const [filter, setFilter] = useState<'all' | 'incoming_answered' | 'incoming_declined' | 'outgoing_answered' | 'outgoing_declined' | 'group'>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -246,16 +249,28 @@ export function CallHistoryMenu({
             </div>
           </div>
 
-          {callLogs.length > 0 && onClearHistory && (
-            <button
-              onClick={onClearHistory}
-              className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-[10px] font-bold flex items-center gap-1 transition-all"
-              title={isAr ? 'مسح سجل المكالمات' : 'Clear call history'}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">{isAr ? 'مسح السجل' : 'Clear All'}</span>
-            </button>
-          )}
+          <div className="flex items-center gap-1.5">
+            {callLogs.length > 0 && onClearHistory && (
+              <button
+                onClick={onClearHistory}
+                className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+                title={isAr ? 'مسح سجل المكالمات' : 'Clear call history'}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">{isAr ? 'مسح السجل' : 'Clear All'}</span>
+              </button>
+            )}
+
+            {onClose && (
+              <button
+                onClick={onClose}
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white transition-all cursor-pointer"
+                title={isAr ? 'إغلاق' : 'Close'}
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Search Bar */}

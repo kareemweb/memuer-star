@@ -14,9 +14,9 @@ export interface SoundPreset {
 export const RINGTONE_PRESETS: SoundPreset[] = [
   {
     id: 'memuer',
-    name: 'Memuer Classic',
-    arName: 'نغمة ميمور الكلاسيكية',
-    description: 'Signature crystal chime call progression',
+    name: 'memuer',
+    arName: 'ميمور (افتراضي)',
+    description: 'Signature Memuer crystal chime progression',
     arDescription: 'نغمة ميمور الأصلية الكلاسيكية للمكالمات الواردة',
     category: 'classic',
     tag: 'Default'
@@ -90,9 +90,9 @@ export const RINGTONE_PRESETS: SoundPreset[] = [
 export const NOTIFICATION_PRESETS: SoundPreset[] = [
   {
     id: 'memuer',
-    name: 'Memuer Signature',
-    arName: 'إشعار ميمور المميز',
-    description: 'Original signature dual harmonic chime',
+    name: 'memuer',
+    arName: 'ميمور (افتراضي)',
+    description: 'Signature Memuer dual harmonic chime tone',
     arDescription: 'صوت إشعار ورسائل ميمور الأصلي الكلاسيكي',
     category: 'chime',
     tag: 'Default'
@@ -461,6 +461,10 @@ export function stopRingtoneLoop() {
     activeAudioElement = null;
   }
 }
+
+// Aliases for compatibility
+export const startIncomingRingtone = startRingtoneLoop;
+export const stopIncomingRingtone = stopRingtoneLoop;
 
 // -------------------------------------------------------------
 // Notification Audio Player
