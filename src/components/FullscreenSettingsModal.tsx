@@ -66,7 +66,7 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
 
   // Egypt / Pharaonic secret theme Easter Egg state
   const [isEgyptUnlocked, setIsEgyptUnlocked] = useState<boolean>(() => {
-    return themeName === 'egypt' || !!user?.preferences?.unlockedEgyptTheme || localStorage.getItem('memuer_unlocked_egypt') === 'true';
+    return !!user?.preferences?.unlockedEgyptTheme || localStorage.getItem('memuer_unlocked_egypt') === 'true';
   });
   const [easterEggInput, setEasterEggInput] = useState('');
   const [easterEggFeedback, setEasterEggFeedback] = useState<string | null>(null);
@@ -1010,7 +1010,9 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                   </p>
                 </div>
                 <button
+                  disabled={themeName === 'liquidglass'}
                   onClick={() => {
+                    if (themeName === 'liquidglass') return;
                     const nextVal = !stopAllAnimations;
                     updateProfile({
                       preferences: {
@@ -1022,13 +1024,20 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                     });
                   }}
                   className={cn(
-                    "px-4 py-2.5 rounded-xl text-xs font-mono font-black border transition-all shrink-0 cursor-pointer shadow-md",
-                    stopAllAnimations 
-                      ? "bg-amber-500 text-black border-amber-400 hover:bg-amber-400" 
-                      : "bg-white/10 border-white/20 text-zinc-300 hover:bg-white/20 hover:text-white"
+                    "px-4 py-2.5 rounded-xl text-xs font-mono font-black border transition-all shrink-0 shadow-md",
+                    themeName === 'liquidglass'
+                      ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40 cursor-not-allowed opacity-90"
+                      : stopAllAnimations 
+                        ? "bg-amber-500 text-black border-amber-400 hover:bg-amber-400 cursor-pointer" 
+                        : "bg-white/10 border-white/20 text-zinc-300 hover:bg-white/20 hover:text-white cursor-pointer"
                   )}
+                  title={themeName === 'liquidglass' ? (isAr ? 'لا يمكن تعطيل حركات ثيم الزجاج السائل' : 'Animations cannot be disabled for Liquid Glass') : undefined}
                 >
-                  {stopAllAnimations ? (isAr ? '✓ تم إيقاف الحركات' : '✓ ANIMATIONS STOPPED') : (isAr ? 'إيقاف جميع الحركات' : 'STOP ALL ANIMATIONS')}
+                  {themeName === 'liquidglass'
+                    ? (isAr ? 'الحركات دائمة (زجاج سائل)' : 'PERMANENT (LIQUID GLASS)')
+                    : stopAllAnimations 
+                      ? (isAr ? '✓ تم إيقاف الحركات' : '✓ ANIMATIONS STOPPED') 
+                      : (isAr ? 'إيقاف جميع الحركات' : 'STOP ALL ANIMATIONS')}
                 </button>
               </div>
 
@@ -1047,7 +1056,7 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                   {[
                     { id: 'liquidglass', name: 'Liquid Glass', arName: 'الزجاج السائل', color: 'from-cyan-500 to-indigo-600', border: 'border-cyan-400' },
                     { id: 'luxury', name: 'Luxury Gold', arName: 'الذهب الملكي', color: 'from-amber-400 to-yellow-600', border: 'border-amber-400' },
-                    ...(isEgyptUnlocked || themeName === 'egypt' ? [{
+                    ...(isEgyptUnlocked ? [{
                       id: 'egypt',
                       name: 'Pharaonic Egypt 🏺',
                       arName: 'مصر الفرعونية 🏺',

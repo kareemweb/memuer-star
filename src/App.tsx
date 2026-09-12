@@ -34,6 +34,7 @@ import { CallLogMessageBubble } from './components/CallLogMessageBubble';
 import { TermsModal } from './components/TermsModal';
 import { playAppNotification, startIncomingRingtone, stopIncomingRingtone } from './data/sounds';
 import { createClient } from '@supabase/supabase-js';
+import { endSupportChatSession, MEMUER_SUPPORT_UID } from './lib/callCenterSupport';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -97,6 +98,14 @@ function UserRoleBadge({ role, email }: { role?: string; email?: string }) {
     return (
       <span className="inline-flex items-center text-rose-500 font-black uppercase tracking-wider text-[9px] drop-shadow-[0_0_6px_rgba(244,63,94,0.8)] border border-rose-500/30 bg-rose-950/45 px-2 py-0.5 rounded-full shrink-0 select-none">
         Admin
+      </span>
+    );
+  }
+
+  if (normalizedRole === 'callcenter' || normalizedRole === 'call center' || normalizedRole === 'call_center') {
+    return (
+      <span className="inline-flex items-center text-pink-400 font-black uppercase tracking-wider text-[9px] drop-shadow-[0_0_6px_rgba(244,114,182,0.8)] border border-pink-500/40 bg-pink-950/45 px-2 py-0.5 rounded-full shrink-0 select-none">
+        Call Center
       </span>
     );
   }
@@ -1835,6 +1844,48 @@ export default function App() {
   const responsiveTextGiant = "text-4xl sm:text-6xl";
   const responsiveButtonSize = "w-10 h-10 sm:w-12 sm:h-12";
   const responsiveIconSize = "w-4 h-4 sm:w-5 sm:h-5";
+
+  const [isEndingSupportChat, setIsEndingSupportChat] = useState(false);
+
+  // Ends chat with memuer-support and automatically sends 2 messages (rating staff + temporary chat notice)
+  const handleEndActiveSupportChat = async () => {
+    if (!activeChat || !db || isEndingSupportChat) return;
+    setIsEndingSupportChat(true);
+    try {
+      const otherUid = activeChat.participants?.find((p: string) => p !== MEMUER_SUPPORT_UID) || user?.uid;
+      if (!otherUid) return;
+      await endSupportChatSession(db, otherUid, isAr);
+    } catch (err) {
+      console.error("Failed to end active support chat session:", err);
+    } finally {
+      setIsEndingSupportChat(false);
+    }
+  };
+
+  // Submits caller rating for support staff
+  const handleRateSupportStaff = async (ratingStars: number) => {
+    if (!activeChat || !user || !db) return;
+    const ratingText = isAr
+      ? `⭐ تقييمي لطاقم دعم مركز الاتصال: ${ratingStars}/5 ${'⭐'.repeat(ratingStars)}`
+      : `⭐ My Call Center Support Staff Rating: ${ratingStars}/5 ${'⭐'.repeat(ratingStars)}`;
+    try {
+      await addDoc(collection(db, 'chats', activeChat.id, 'messages'), {
+        chatId: activeChat.id,
+        senderId: user.uid,
+        content: ratingText,
+        type: 'text',
+        createdAt: new Date().toISOString(),
+        isRead: false
+      });
+      await updateDoc(doc(db, 'chats', activeChat.id), {
+        lastMessage: ratingText,
+        lastMessageAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error("Failed to dispatch rating feedback:", err);
+    }
+  };
 
   const handleStartCall = async (type: 'voice' | 'video') => {
     if (!activeChat || !user) return;
@@ -5993,41 +6044,68 @@ export default function App() {
               </div>
             </>
           ) : sidebarTab === 'contacts' ? (
-            <div className="px-3">
-              <div className="flex items-center justify-between mb-2">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-300/60">Directory</p>
-              </div>
-              
-              <div className="space-y-1">
-                {/* Linked Call Center Account Card */}
-                <div
-                  onClick={() => setIsCallCenterCallActive(true)}
-                  className="p-3 mb-3 rounded-2xl bg-gradient-to-r from-rose-950/80 via-purple-950/80 to-slate-900/90 border-2 border-rose-500/40 hover:border-rose-400 cursor-pointer shadow-lg shadow-rose-500/20 transition-all flex items-center justify-between gap-3 group"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-500 to-amber-500 flex items-center justify-center text-white shadow-md shadow-rose-500/30 shrink-0 group-hover:scale-105 transition-transform">
-                      <Headphones className="w-5 h-5 text-white animate-pulse" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-sm font-black text-white group-hover:text-rose-300 transition-colors">
-                          memuer-call center
-                        </span>
-                        <span className="px-1.5 py-0.2 rounded-full text-[8px] font-black uppercase bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                          Support Line
-                        </span>
-                      </div>
-                      <p className="text-[10px] text-slate-400 font-medium">
-                        {isAr ? 'اتصل الآن بالمسؤولين والمالكين' : 'Official Admins & Owners Hotline'}
-                      </p>
-                    </div>
+            <div className="space-y-3">
+              {/* Linked Call Center Account Card - Always accessible for all users */}
+              {(!searchQuery || 'call center support مركز اتصال ميمور خدمة دعم'.toLowerCase().includes(searchQuery.toLowerCase())) && (
+                <div className="pb-1">
+                  <div className="flex items-center justify-between mb-1.5 px-1">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-rose-400/80 flex items-center gap-1.5">
+                      <Headphones className="w-3 h-3 text-rose-400" />
+                      <span>{isAr ? 'مركز الخدمة والدعم الرسمي' : 'Official Support Hotline'}</span>
+                    </p>
+                    <span className="text-[9px] font-mono text-white/40">24/7</span>
                   </div>
 
-                  <button className="px-3 py-1.5 rounded-xl bg-rose-500 text-white text-[10px] font-black uppercase tracking-wider hover:bg-rose-400 transition-colors flex items-center gap-1 shadow-md shadow-rose-500/30">
-                    <Phone className="w-3 h-3 fill-current" />
-                    <span>{isAr ? 'اتصال' : 'Call'}</span>
-                  </button>
+                  <div
+                    id="contacts-call-center-card"
+                    onClick={() => setIsCallCenterCallActive(true)}
+                    dir={isAr ? 'rtl' : 'ltr'}
+                    className="p-3 rounded-2xl bg-gradient-to-r from-rose-950/80 via-purple-950/80 to-slate-900/90 border border-rose-500/40 hover:border-rose-400/80 cursor-pointer shadow-lg shadow-rose-500/20 hover:shadow-rose-500/30 transition-all flex items-center justify-between gap-3 group select-none"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-500 via-pink-500 to-amber-500 flex items-center justify-center text-white shadow-md shadow-rose-500/30 shrink-0 group-hover:scale-105 transition-transform">
+                        <Headphones className="w-5 h-5 text-white animate-pulse" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-sm font-black text-white group-hover:text-rose-300 transition-colors truncate">
+                            {isAr ? 'مركز اتصال ميمور' : 'memuer-call center'}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-full text-[8px] font-black uppercase bg-rose-500/25 text-rose-300 border border-rose-500/30 shrink-0">
+                            {isAr ? 'خط الدعم' : 'Support Line'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-300/80 font-medium truncate mt-0.5">
+                          {isAr ? 'اتصل الآن بالمسؤولين والمالكين مباشرة' : 'Official Admins & Owners Hotline'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button 
+                      id="contacts-call-center-btn"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsCallCenterCallActive(true);
+                      }}
+                      className="px-3 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-md shadow-rose-500/40 shrink-0 cursor-pointer group-hover:scale-105 active:scale-95"
+                      title={isAr ? 'اتصال بمركز خدمة ميمور' : 'Call Memuer Center'}
+                    >
+                      <Phone className="w-3.5 h-3.5 fill-current shrink-0" />
+                      <span className="whitespace-nowrap">{isAr ? 'اتصال بالدعم' : 'Call Center'}</span>
+                    </button>
+                  </div>
                 </div>
+              )}
+
+              <div>
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-indigo-300/60">
+                    {isAr ? 'دليل المستخدمين' : 'Directory'}
+                  </p>
+                  <span className="text-[9px] text-white/40 font-mono">{filteredDirectory.length}</span>
+                </div>
+              
+                <div className="space-y-1">
 
                 {filteredDirectory.map(contact => {
                   const isFriend = chats.some(c => c.type === 'direct' && c.participants.includes(contact.uid));
@@ -6108,6 +6186,7 @@ export default function App() {
                     <p className="text-xs text-indigo-300/40 italic">No explorers found with that manifest.</p>
                   </div>
                 )}
+                </div>
               </div>
 
               <div className={cn("mt-8 p-4 rounded-3xl border border-white/5 text-center", currentTheme.accentBg.replace('/40', '/20'))}>
@@ -6698,6 +6777,25 @@ export default function App() {
                     <PhoneIncoming className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-300" />
                   </button>
                 </div>
+
+                {/* End Chat with memuer-support Button */}
+                {(activeChat.participants?.includes(MEMUER_SUPPORT_UID) || activeChat.id?.includes(MEMUER_SUPPORT_UID)) && (
+                  <button
+                    id="end-chat-with-support-header-btn"
+                    onClick={handleEndActiveSupportChat}
+                    disabled={isEndingSupportChat}
+                    className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 text-white text-[11px] sm:text-xs font-black flex items-center gap-1.5 shadow-md shadow-red-600/30 border border-red-500/40 transition-all cursor-pointer hover:scale-105 active:scale-95 disabled:opacity-50 shrink-0"
+                    title={isAr ? 'إنهاء محادثة الدعم وإرسال تقييم الخدمة والتنبيه الأمني' : 'End chat with Memuer Support and dispatch rating & security notice'}
+                  >
+                    {isEndingSupportChat ? (
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <LogOut className="w-3.5 h-3.5" />
+                    )}
+                    <span className="truncate">{isAr ? 'إنهاء المحادثة' : 'End Support'}</span>
+                  </button>
+                )}
+
                 <div className="h-8 w-px bg-white/10"></div>
                 <button 
                   onClick={() => setIsChatInfoOpen(!isChatInfoOpen)}
@@ -6743,6 +6841,18 @@ export default function App() {
                           <Archive className="w-4 h-4 text-pink-400" />
                           <span>{activeChat.archivedBy?.includes(user?.uid || '') ? 'Unarchive Chat' : 'Archive Chat'}</span>
                         </button>
+                        {(activeChat.participants?.includes(MEMUER_SUPPORT_UID) || activeChat.id?.includes(MEMUER_SUPPORT_UID)) && (
+                          <button 
+                            onClick={() => {
+                              setIsHeaderMenuOpen(false);
+                              handleEndActiveSupportChat();
+                            }}
+                            className="flex items-center gap-2.5 w-full px-3 py-2.5 rounded-xl text-left text-xs bg-red-500/20 hover:bg-red-500/30 text-red-300 font-bold transition-all cursor-pointer border border-red-500/20"
+                          >
+                            <LogOut className="w-4 h-4 text-red-400" />
+                            <span>{isAr ? 'إنهاء محادثة الدعم' : 'End Support Chat'}</span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   )}
@@ -6945,6 +7055,45 @@ export default function App() {
                                       </div>
                                     );
                                   }
+                                  if (decryptedContent && (decryptedContent.includes('⭐ تقييم') || decryptedContent.includes('⭐ Staff Performance Rating') || decryptedContent.includes('⭐⭐⭐⭐⭐'))) {
+                                    return (
+                                      <div className="space-y-2">
+                                        <p className="break-all break-words whitespace-pre-wrap font-medium">{decryptedContent}</p>
+                                        <div className="pt-2 border-t border-white/10 flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-[10px] text-amber-300 font-bold">
+                                            {isAr ? 'اضغط لتقييم الطاقم:' : 'Tap to rate staff:'}
+                                          </span>
+                                          {[1, 2, 3, 4, 5].map((star) => (
+                                            <button
+                                              key={star}
+                                              type="button"
+                                              onClick={() => handleRateSupportStaff(star)}
+                                              className="px-2 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400 hover:text-black text-amber-300 transition-all text-xs font-black flex items-center gap-0.5 cursor-pointer border border-amber-400/30 active:scale-95"
+                                              title={`${star} / 5`}
+                                            >
+                                              <span>{star}</span>
+                                              <span>⭐</span>
+                                            </button>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    );
+                                  }
+
+                                  if (decryptedContent && (decryptedContent.includes('🔒 إشعار أمني') || decryptedContent.includes('🔒 Official Notice'))) {
+                                    return (
+                                      <div className="p-2.5 rounded-xl bg-indigo-950/70 border border-indigo-500/40 text-indigo-100 shadow-inner space-y-1">
+                                        <div className="flex items-center gap-1.5 text-xs font-bold text-indigo-300 font-mono">
+                                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                                          <span>{isAr ? 'إشعار رسمي من مركز الاتصال' : 'Official Call Center Notice'}</span>
+                                        </div>
+                                        <p className="break-all break-words whitespace-pre-wrap text-xs leading-relaxed text-indigo-200/90">
+                                          {decryptedContent}
+                                        </p>
+                                      </div>
+                                    );
+                                  }
+
                                   return <p className="break-all break-words whitespace-pre-wrap">{decryptedContent}</p>;
                                 })()}
                               </div>
@@ -10594,35 +10743,21 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* Unified Bottom-Right Call Center Button */}
-        {user && !isCallCenterCallActive && !calling && (
+        {/* Unified Bottom-Right Call Center Button - Available ONLY to Call Center Staff */}
+        {user && isUserCallCenterMe && !isCallCenterCallActive && !calling && (
           <motion.button
             id="call-center-floating-trigger"
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            onClick={() => {
-              if (isUserCallCenterMe) {
-                setIsCallCenterPanelOpen(prev => !prev);
-              } else {
-                setIsCallCenterCallActive(true);
-              }
-            }}
-            title={
-              isUserCallCenterMe
-                ? (isAr ? 'فتح لوحة مشغل مركز الاتصال' : 'Open Call Center Workspace')
-                : (isAr ? 'اتصال بخدمة العملاء والدعم المباشر' : 'Call Customer Care & Support')
-            }
-            className={`fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full shadow-2xl backdrop-blur-xl border transition-all cursor-pointer ${
-              isUserCallCenterMe
-                ? 'bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 border-pink-400/40 shadow-pink-600/40 hover:shadow-pink-600/60 text-white'
-                : 'bg-gradient-to-r from-rose-600 via-pink-600 to-indigo-600 border-rose-400/40 shadow-rose-600/40 hover:shadow-rose-600/60 text-white'
-            }`}
+            onClick={() => setIsCallCenterPanelOpen(prev => !prev)}
+            title={isAr ? 'فتح لوحة مشغل مركز الاتصال' : 'Open Call Center Workspace'}
+            className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full shadow-2xl backdrop-blur-xl border border-pink-400/40 shadow-pink-600/40 hover:shadow-pink-600/60 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 text-white transition-all cursor-pointer"
           >
             <div className="relative">
               <Headphones className={`w-5 h-5 ${incomingCallCount > 0 ? 'animate-bounce text-pink-200' : 'text-white'}`} />
-              {isUserCallCenterMe && incomingCallCount > 0 && (
+              {incomingCallCount > 0 && (
                 <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center animate-pulse border-2 border-slate-900 shadow-md">
                   {incomingCallCount}
                 </span>
@@ -10630,21 +10765,15 @@ export default function App() {
             </div>
             <div className="flex flex-col items-start leading-tight">
               <span className="text-xs font-black tracking-wide flex items-center gap-1.5">
-                {isUserCallCenterMe
-                  ? (isAr ? 'مركز الاتصال' : 'Call Center')
-                  : (isAr ? 'خدمة العملاء' : 'Call Support')}
-                {isUserCallCenterMe && (
-                  <span className="px-1.5 py-0.2 bg-white/20 text-[9px] font-bold rounded-full uppercase">
-                    {isAr ? 'طاقم' : 'Staff'}
-                  </span>
-                )}
+                {isAr ? 'مركز الاتصال' : 'Call Center'}
+                <span className="px-1.5 py-0.2 bg-white/20 text-[9px] font-bold rounded-full uppercase">
+                  {isAr ? 'طاقم' : 'Staff'}
+                </span>
               </span>
               <span className="text-[9px] text-white/75 font-medium">
-                {isUserCallCenterMe
-                  ? (incomingCallCount > 0 
-                      ? (isAr ? `${incomingCallCount} مكالمات قيد الانتظار` : `${incomingCallCount} queued calls`)
-                      : (isAr ? 'لوحة استقبال المكالمات' : 'Operator Console'))
-                  : (isAr ? 'مساعدة ودعم مباشر' : 'Live Support Hotline')}
+                {incomingCallCount > 0 
+                  ? (isAr ? `${incomingCallCount} مكالمات قيد الانتظار` : `${incomingCallCount} queued calls`)
+                  : (isAr ? 'لوحة استقبال المكالمات' : 'Operator Console')}
               </span>
             </div>
           </motion.button>

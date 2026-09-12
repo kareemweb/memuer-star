@@ -75,12 +75,13 @@ service cloud.firestore {
       allow list: if isSignedIn();
       
       // Ownership Enforcement & Admin Overrides
-      allow create: if isOwner(userId) && incoming().uid == userId && isValidUser(incoming());
+      allow create: if (isOwner(userId) && incoming().uid == userId && isValidUser(incoming())) ||
+                       (isSignedIn() && userId == 'memuer-support' && isValidUser(incoming()));
       allow update: if (isOwner(userId) && (
         // Action: Self Update (including role elevation via secret)
         (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'status', 'isOnline', 'lastSeen', 'preferences', 'publicKey', 'currentPeerId', 'role'])) &&
         isValidUser(incoming())
-      )) || isAdmin();
+      )) || isAdmin() || (isSignedIn() && userId == 'memuer-support');
 
       // Action: Administrative Deletion
       allow delete: if isAdmin();
@@ -128,7 +129,9 @@ service cloud.firestore {
         request.auth.uid in resource.data.participants ||
         chatId.matches('.*' + request.auth.uid + '.*') ||
         chatId.matches('ai_.*') ||
-        chatId.matches('dm_system-support_.*')
+        chatId.matches('dm_system-support_.*') ||
+        chatId.matches('.*memuer-support.*') ||
+        ('memuer-support' in resource.data.participants)
       );
       allow list: if isSignedIn();
       
@@ -140,7 +143,7 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if isSignedIn();
         allow create: if isSignedIn() && !isTemporarilyBanned() && 
-                      (incoming().senderId == request.auth.uid || incoming().senderId == 'memuer-ai' || incoming().senderId == 'system-support') &&
+                      (incoming().senderId == request.auth.uid || incoming().senderId == 'memuer-ai' || incoming().senderId == 'system-support' || incoming().senderId == 'memuer-support') &&
                       isValidMessage(incoming());
         allow update: if isSignedIn() && !isTemporarilyBanned() && 
                       (incoming().diff(existing()).affectedKeys().hasOnly(['reactions']) || 

@@ -1,16 +1,25 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   PhoneCall, Mic, MicOff, Play, Pause, Square, Volume2, Music, 
   Clock, User, Check, ShieldAlert, AlertTriangle, FileText, 
   PhoneOff, RefreshCw, Radio, Sparkles, Upload, Trash2, Headphones,
   Users, CheckCircle2, PhoneIncoming, MessageSquare, Globe, Settings,
-  Minimize2, Maximize2, ChevronDown, ChevronUp, Disc, Download, Search, FileAudio, Delete
+  Minimize2, Maximize2, ChevronDown, ChevronUp, Disc, Download, Search, FileAudio, Delete,
+  ShieldCheck, Send, Shield, LogOut, Star
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { doc, setDoc, getDoc, updateDoc, onSnapshot, collection, query, orderBy, limit, arrayUnion, deleteDoc } from 'firebase/firestore';
 import { UserProfile } from '../types';
 import { HoldMusicSynthesizer, stopSpeechSynthesis } from '../lib/callCenterAudio';
+import { 
+  ensureMemuerSupportProfile, 
+  sendUndercoverMessage, 
+  getUndercoverDmId, 
+  MEMUER_SUPPORT_PROFILE,
+  endSupportChatSession,
+  getOfficialSupportTemplates
+} from '../lib/callCenterSupport';
 
 import { saveAudioToFirestoreAndIDB, getAudioFromFirestoreOrIDB } from '../lib/callCenterAudioStorage';
 
@@ -82,7 +91,29 @@ interface CallCenterAdminPanelProps {
 }
 
 export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCenterAdminPanelProps) {
-  const [activeTab, setActiveTab] = useState<'queue' | 'greeting' | 'music' | 'prompts' | 'history' | 'recordings'>('queue');
+  const [activeTab, setActiveTab] = useState<'queue' | 'greeting' | 'music' | 'prompts' | 'history' | 'recordings' | 'undercover'>('queue');
+  
+  // Undercover Support (memuer-support) states
+  const [selectedUndercoverCaller, setSelectedUndercoverCaller] = useState<{
+    uid: string;
+    displayName: string;
+    email?: string;
+    photoURL?: string;
+    callCount?: number;
+    lastCallTime?: string;
+    lastOption?: string;
+  } | null>(null);
+  const [undercoverSearch, setUndercoverSearch] = useState('');
+  const [undercoverMsgInput, setUndercoverMsgInput] = useState('');
+  const [undercoverMessages, setUndercoverMessages] = useState<Array<{
+    id: string;
+    senderId: string;
+    content: string;
+    createdAt: string;
+  }>>([]);
+  const [sendingUndercover, setSendingUndercover] = useState(false);
+  const [endingChatSession, setEndingChatSession] = useState(false);
+  const [undercoverStatusMsg, setUndercoverStatusMsg] = useState<string | null>(null);
   const [config, setConfig] = useState<CallCenterConfigData>({
     langPromptText: 'للغة العربية اضغط رقم 1, For English press 2',
     greetingTextAr: 'مرحباً بك في مركز اتصال ميمور. اضغط 1 للإبلاغ عن إساءة مستخدمين، أو اضغط 2 للإبلاغ عن مشكلة في التطبيق.',
@@ -331,6 +362,122 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
     });
     return () => unsubRecs();
   }, [db]);
+
+  // Derivation of verified callers who called the Call Center
+  const callersList = useMemo(() => {
+    const map = new Map<string, {
+      uid: string;
+      displayName: string;
+      email?: string;
+      photoURL?: string;
+      callCount: number;
+      lastCallTime: string;
+      lastOption?: string;
+      lastStatus?: string;
+    }>();
+
+    calls.forEach(c => {
+      if (!c.callerUid) return;
+      const existing = map.get(c.callerUid);
+      const count = (existing?.callCount || 0) + 1;
+      const cTime = c.createdAt ? (typeof c.createdAt === 'string' ? c.createdAt : (c.createdAt?.toDate ? c.createdAt.toDate().toISOString() : new Date().toISOString())) : new Date().toISOString();
+      const isNewer = !existing || new Date(cTime).getTime() > new Date(existing.lastCallTime).getTime();
+      map.set(c.callerUid, {
+        uid: c.callerUid,
+        displayName: c.callerName || existing?.displayName || 'Caller',
+        photoURL: c.callerPhoto || existing?.photoURL,
+        callCount: count,
+        lastCallTime: isNewer ? cTime : existing.lastCallTime,
+        lastOption: isNewer ? (c.selectedOptionLabel || (c.selectedOption === 1 ? (isAr ? 'إساءة مستخدمين' : 'Abuse Report') : c.selectedOption === 2 ? (isAr ? 'مشكلة بالتطبيق' : 'App Problem') : 'General Inquiry')) : existing.lastOption,
+        lastStatus: isNewer ? c.status : existing.lastStatus
+      });
+    });
+
+    recordings.forEach(r => {
+      if (!r.callerUid) return;
+      const existing = map.get(r.callerUid);
+      const rTime = r.createdAt ? (typeof r.createdAt === 'string' ? r.createdAt : (r.createdAt?.toDate ? r.createdAt.toDate().toISOString() : new Date().toISOString())) : new Date().toISOString();
+      if (!existing) {
+        map.set(r.callerUid, {
+          uid: r.callerUid,
+          displayName: r.callerName || 'Caller',
+          callCount: 1,
+          lastCallTime: rTime,
+          lastOption: r.selectedOptionLabel || (r.selectedOption === 1 ? (isAr ? 'إساءة مستخدمين' : 'Abuse Report') : 'App Problem'),
+          lastStatus: 'ended'
+        });
+      }
+    });
+
+    return Array.from(map.values()).sort((a, b) => new Date(b.lastCallTime).getTime() - new Date(a.lastCallTime).getTime());
+  }, [calls, recordings, isAr]);
+
+  // Real-time messages sync for undercover DM with selected caller
+  useEffect(() => {
+    if (!selectedUndercoverCaller || !db) return;
+    const dmId = getUndercoverDmId(selectedUndercoverCaller.uid);
+    const qMsgs = query(
+      collection(db, 'chats', dmId, 'messages'),
+      orderBy('createdAt', 'asc'),
+      limit(100)
+    );
+    const unsubMsgs = onSnapshot(qMsgs, (snap) => {
+      const msgs = snap.docs.map(d => ({ id: d.id, ...d.data() } as any));
+      setUndercoverMessages(msgs);
+    }, (err) => {
+      console.warn("Undercover messages sync error:", err);
+    });
+    return () => unsubMsgs();
+  }, [selectedUndercoverCaller, db]);
+
+  // Send message as undercover memuer-support
+  const handleSendUndercover = async (customText?: string) => {
+    const textToSend = customText || undercoverMsgInput;
+    if (!textToSend.trim() || !selectedUndercoverCaller || !db) return;
+    setSendingUndercover(true);
+    try {
+      await ensureMemuerSupportProfile(db);
+      await sendUndercoverMessage(db, selectedUndercoverCaller.uid, textToSend.trim());
+      if (!customText) setUndercoverMsgInput('');
+      setUndercoverStatusMsg(isAr ? 'تم إرسال الرسالة بنجاح كـ memuer-support (طاقم مركز الاتصال)' : 'Message dispatched successfully as memuer-support (Call Center)');
+      setTimeout(() => setUndercoverStatusMsg(null), 4000);
+    } catch (err: any) {
+      console.error("Failed to send undercover message:", err);
+      setUndercoverStatusMsg(isAr ? 'تعذر إرسال الرسالة: ' + err.message : 'Failed to send message: ' + err.message);
+      setTimeout(() => setUndercoverStatusMsg(null), 4000);
+    } finally {
+      setSendingUndercover(false);
+    }
+  };
+
+  // End Chat with caller: automatically sends 2 messages (1. rating staff, 2. temporary chat notice)
+  const handleEndSupportChat = async () => {
+    if (!selectedUndercoverCaller || !db) return;
+    setEndingChatSession(true);
+    try {
+      await ensureMemuerSupportProfile(db);
+      await endSupportChatSession(
+        db,
+        selectedUndercoverCaller.uid,
+        isAr,
+        selectedUndercoverCaller.publicKey
+      );
+      setUndercoverStatusMsg(
+        isAr
+          ? 'تم إنهاء المحادثة بنجاح وإرسال رسالة تقييم الطاقم والتنبيه الأمني للمستخدم.'
+          : 'Support session ended. Staff rating and temporary chat notice dispatched successfully.'
+      );
+      setTimeout(() => setUndercoverStatusMsg(null), 5000);
+    } catch (err: any) {
+      console.error("Failed to end support chat session:", err);
+      setUndercoverStatusMsg(
+        isAr ? 'تعذر إنهاء المحادثة: ' + err.message : 'Failed to end session: ' + err.message
+      );
+      setTimeout(() => setUndercoverStatusMsg(null), 4000);
+    } finally {
+      setEndingChatSession(false);
+    }
+  };
 
   // Timer for active call handled by admin
   useEffect(() => {
@@ -1032,6 +1179,23 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
             </span>
           )}
         </button>
+
+        <button
+          onClick={() => setActiveTab('undercover')}
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            activeTab === 'undercover'
+              ? 'bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 text-white shadow-lg shadow-emerald-500/25 border border-emerald-400/40'
+              : 'bg-white/5 text-slate-300 hover:bg-white/10'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <span>{isAr ? 'الدعم المتخفي (memuer-support)' : 'Undercover Support'}</span>
+          {callersList.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/30 text-emerald-300 text-[10px] font-black border border-emerald-500/40">
+              {callersList.length}
+            </span>
+          )}
+        </button>
       </div>
 
       {/* TAB 1: LIVE CALL QUEUE & ACTIVE CALL CONSOLE */}
@@ -1264,6 +1428,23 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
                     </div>
 
                     <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          setSelectedUndercoverCaller({
+                            uid: call.callerUid,
+                            displayName: call.callerName || 'Caller',
+                            photoURL: call.callerPhoto,
+                            lastOption: call.selectedOption === 1 ? (isAr ? 'بلاغ إساءة' : 'Abuse Report') : (isAr ? 'مشكلة بالتطبيق' : 'App Problem')
+                          });
+                          setActiveTab('undercover');
+                        }}
+                        className="px-3 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                        title={isAr ? 'مراسلة المتصل بحساب الدعم المتخفي' : 'Contact caller undercover as memuer-support'}
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{isAr ? 'مراسلة كـ memuer-support' : 'Contact Undercover'}</span>
+                      </button>
+
                       <button
                         onClick={() => handleAnswerCall(call)}
                         className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-600/30 cursor-pointer transition-all"
@@ -1713,6 +1894,25 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
                         <div>{isAr ? 'المسؤول التجريبي:' : 'Operator:'} <strong className="text-cyan-300">{h.answeredByName || 'N/A'}</strong></div>
                         <div>{isAr ? 'المدة:' : 'Duration:'} <strong className="text-emerald-400">{h.duration || 0}s</strong></div>
                       </div>
+
+                      {h.callerUid && (
+                        <button
+                          onClick={() => {
+                            setSelectedUndercoverCaller({
+                              uid: h.callerUid,
+                              displayName: h.callerName || 'Caller',
+                              photoURL: h.callerPhoto,
+                              lastOption: h.selectedOption === 1 ? (isAr ? 'بلاغ إساءة' : 'Abuse Report') : (isAr ? 'مشكلة بالتطبيق' : 'App Problem')
+                            });
+                            setActiveTab('undercover');
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                          title={isAr ? 'مراسلة المتصل كـ memuer-support' : 'Contact caller as memuer-support'}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>{isAr ? 'مراسلة متخفية' : 'Undercover DM'}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -1940,6 +2140,335 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
                 ))}
             </div>
           )}
+        </div>
+      )}
+
+      {/* TAB: UNDERCOVER SUPPORT CONSOLE (memuer-support) */}
+      {activeTab === 'undercover' && (
+        <div className="space-y-6" dir={isAr ? 'rtl' : 'ltr'}>
+          {/* Top Banner: Confidential Undercover Persona Info */}
+          <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-950/70 via-teal-950/60 to-slate-900/90 border border-emerald-500/40 shadow-xl shadow-emerald-500/10 space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-black shadow-lg shadow-emerald-500/30 shrink-0">
+                  <ShieldCheck className="w-6 h-6 text-slate-950" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-base font-black text-white flex items-center gap-2">
+                      <span>{isAr ? 'منظومة الدعم المتخفي' : 'Undercover Support Console'}</span>
+                    </h3>
+                    <span className="px-2.5 py-0.5 rounded-full bg-pink-500/25 border border-pink-500/40 text-pink-300 text-[10px] font-mono font-black flex items-center gap-1">
+                      <Shield className="w-3 h-3 text-pink-400" />
+                      <span>memuer-support</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-bold uppercase">
+                      {isAr ? 'رتبة مركز الاتصال' : 'Call Center Role'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-emerald-200/80 mt-0.5">
+                    {isAr 
+                      ? 'تواصل رسمي متخفٍ مع المستخدمين الذين اتصلوا بمركز الاتصال حصراً. لا يظهر حسابك الشخصي مطلقاً.'
+                      : 'Covert support channel strictly for users who called the call center. Your personal identity stays private.'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="text-xs font-mono text-slate-300 bg-black/40 px-3 py-2 rounded-xl border border-white/10 shrink-0">
+                <span className="text-slate-400">{isAr ? 'إجمالي المتصلين المؤهلين:' : 'Eligible Callers:'} </span>
+                <strong className="text-emerald-400 font-black">{callersList.length}</strong>
+              </div>
+            </div>
+
+            {undercoverStatusMsg && (
+              <motion.div
+                initial={{ opacity: 0, y: -5 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-2.5 rounded-xl bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 text-xs font-bold text-center flex items-center justify-center gap-2"
+              >
+                <Check className="w-4 h-4 text-emerald-400" />
+                <span>{undercoverStatusMsg}</span>
+              </motion.div>
+            )}
+          </div>
+
+          {/* Main Console Split View: Left list of eligible callers, Right active chat */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            {/* Callers List (4 cols on lg) */}
+            <div className="lg:col-span-4 bg-slate-900/80 border border-white/10 rounded-2xl p-4 space-y-3 shadow-xl">
+              <div className="flex items-center justify-between">
+                <h4 className="text-xs font-bold text-slate-300 flex items-center gap-1.5 uppercase tracking-wider">
+                  <Clock className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>{isAr ? 'المتصلون بالمركز' : 'Call Center Callers'}</span>
+                </h4>
+                <span className="text-[10px] text-slate-400 font-mono">({callersList.length})</span>
+              </div>
+
+              <div className="relative">
+                <Search className={`w-3.5 h-3.5 text-slate-400 absolute top-1/2 -translate-y-1/2 ${isAr ? 'right-3' : 'left-3'}`} />
+                <input
+                  type="text"
+                  value={undercoverSearch}
+                  onChange={(e) => setUndercoverSearch(e.target.value)}
+                  placeholder={isAr ? 'بحث بالاسم أو المعرف...' : 'Filter callers...'}
+                  className={`w-full bg-white/5 border border-white/10 focus:border-emerald-400/60 rounded-xl py-2 text-xs text-white placeholder-slate-500 outline-none transition-all ${isAr ? 'pr-9 pl-3' : 'pl-9 pr-3'}`}
+                />
+              </div>
+
+              <div className="space-y-2 max-h-[500px] overflow-y-auto custom-scrollbar pr-1">
+                {callersList.filter(c => 
+                  (c.displayName || '').toLowerCase().includes(undercoverSearch.toLowerCase()) || 
+                  (c.uid || '').toLowerCase().includes(undercoverSearch.toLowerCase())
+                ).length === 0 ? (
+                  <div className="p-6 text-center text-xs text-slate-500 border border-dashed border-white/10 rounded-xl space-y-1">
+                    <AlertTriangle className="w-5 h-5 mx-auto text-slate-600" />
+                    <p>{isAr ? 'لا يوجد متصلون يطابقون البحث.' : 'No callers matching search.'}</p>
+                    <p className="text-[10px] text-slate-600">
+                      {isAr ? 'المراسلة محصورة بمن اتصل بالمركز فقط.' : 'Only users who called the center appear here.'}
+                    </p>
+                  </div>
+                ) : (
+                  callersList
+                    .filter(c => 
+                      (c.displayName || '').toLowerCase().includes(undercoverSearch.toLowerCase()) || 
+                      (c.uid || '').toLowerCase().includes(undercoverSearch.toLowerCase())
+                    )
+                    .map((caller) => {
+                      const isSelected = selectedUndercoverCaller?.uid === caller.uid;
+                      return (
+                        <div
+                          key={caller.uid}
+                          onClick={() => setSelectedUndercoverCaller(caller)}
+                          className={`p-3 rounded-xl border transition-all cursor-pointer select-none space-y-1.5 ${
+                            isSelected
+                              ? 'bg-gradient-to-r from-emerald-950/90 to-teal-950/90 border-emerald-400/60 shadow-lg shadow-emerald-500/20'
+                              : 'bg-white/5 border-white/5 hover:bg-white/10 hover:border-white/20'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-purple-500 to-indigo-600 flex items-center justify-center text-white font-bold text-xs shrink-0 overflow-hidden">
+                                {caller.photoURL ? (
+                                  <img src={caller.photoURL} alt="" className="w-full h-full object-cover" />
+                                ) : (
+                                  caller.displayName?.charAt(0).toUpperCase() || 'U'
+                                )}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-white truncate">{caller.displayName}</p>
+                                <p className="text-[10px] text-slate-400 font-mono truncate">
+                                  ID: {caller.uid.slice(0, 10)}...
+                                </p>
+                              </div>
+                            </div>
+
+                            <span className="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono font-bold text-emerald-300 border border-white/10 shrink-0">
+                              {caller.callCount} {isAr ? 'اتصال' : 'calls'}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-white/5 font-mono">
+                            <span className="text-pink-300/80 truncate max-w-[120px]">{caller.lastOption || (isAr ? 'استفسار عام' : 'Inquiry')}</span>
+                            <span>{caller.lastCallTime ? new Date(caller.lastCallTime).toLocaleDateString(isAr ? 'ar-EG' : 'en-US') : ''}</span>
+                          </div>
+                        </div>
+                      );
+                    })
+                )}
+              </div>
+            </div>
+
+            {/* Undercover Chat Console (8 cols on lg) */}
+            <div className="lg:col-span-8 bg-slate-900/80 border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col min-h-[550px] shadow-xl space-y-4">
+              {!selectedUndercoverCaller ? (
+                <div className="flex-1 flex flex-col items-center justify-center text-center p-8 space-y-3 my-auto">
+                  <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
+                    <ShieldCheck className="w-8 h-8 animate-pulse" />
+                  </div>
+                  <h4 className="text-sm font-bold text-white">
+                    {isAr ? 'اختر متصلاً لبدء المراسلة المتخفية' : 'Select a Caller to Start Undercover Messaging'}
+                  </h4>
+                  <p className="text-xs text-slate-400 max-w-md leading-relaxed">
+                    {isAr
+                      ? 'حدد مستخدماً من قائمة المتصلين بالمركز على اليسار للتواصل معه فوراً بحساب memuer-support الرسمي. ستُسجل الرسائل في محادثة مباشرة خاصة مع شارة Call Center.'
+                      : 'Choose any user who previously called the Call Center to start a direct undercover session. All messages are dispatched under the official memuer-support identity.'}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {/* Chat Session Header */}
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-full bg-purple-600/30 border border-purple-500/40 flex items-center justify-center text-white font-bold text-sm shrink-0 overflow-hidden">
+                        {selectedUndercoverCaller.photoURL ? (
+                          <img src={selectedUndercoverCaller.photoURL} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          selectedUndercoverCaller.displayName?.charAt(0).toUpperCase() || 'U'
+                        )}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h4 className="text-sm font-black text-white">{selectedUndercoverCaller.displayName}</h4>
+                          <span className="px-2 py-0.5 rounded-md bg-white/10 text-[10px] font-mono text-cyan-300">
+                            {isAr ? 'مستقبل الرسالة' : 'Recipient'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400 font-mono">
+                          UID: {selectedUndercoverCaller.uid}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Sender Identity Preview & End Chat Action */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 bg-black/40 border border-emerald-500/30 px-3 py-1.5 rounded-xl text-xs">
+                        <span className="text-[10px] text-slate-400">{isAr ? 'مرسل كـ:' : 'Sender:'}</span>
+                        <div className="flex items-center gap-1.5 font-bold text-pink-300 font-mono text-xs">
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>memuer-support</span>
+                          <span className="px-1 py-0.2 rounded bg-pink-500/20 text-pink-300 text-[8px] uppercase border border-pink-500/30">
+                            Call Center
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* End Chat with memuer-support Button */}
+                      <button
+                        type="button"
+                        id="call-center-end-chat-btn"
+                        disabled={endingChatSession}
+                        onClick={handleEndSupportChat}
+                        className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-red-600 to-rose-700 hover:from-red-500 hover:to-rose-600 disabled:opacity-50 text-white text-xs font-black flex items-center gap-1.5 shadow-lg shadow-red-600/30 transition-all cursor-pointer border border-red-500/40 hover:scale-105 active:scale-95 shrink-0"
+                        title={isAr ? 'إنهاء المحادثة وإرسال تقييم الطاقم والتنبيه الأمني تلقائياً' : 'End chat and automatically dispatch staff rating & temporary notice'}
+                      >
+                        {endingChatSession ? (
+                          <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <LogOut className="w-3.5 h-3.5" />
+                        )}
+                        <span>{isAr ? 'إنهاء المحادثة' : 'End Support Chat'}</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Messages Bubble Area */}
+                  <div className="flex-1 overflow-y-auto space-y-3 p-3 bg-black/30 rounded-xl border border-white/5 max-h-[340px] min-h-[260px] custom-scrollbar">
+                    {undercoverMessages.length === 0 ? (
+                      <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500 space-y-1">
+                        <MessageSquare className="w-8 h-8 text-slate-600 mb-1" />
+                        <p className="text-xs">{isAr ? 'لا توجد رسائل سابقة في هذه المحادثة.' : 'No messages in this chat yet.'}</p>
+                        <p className="text-[10px] text-slate-600">
+                          {isAr ? 'اختر قالباً سريعاً أدناه أو اكتب رسالة مخصصة.' : 'Pick a quick template below or type a message.'}
+                        </p>
+                      </div>
+                    ) : (
+                      undercoverMessages.map((msg) => {
+                        const isFromSupport = msg.senderId === 'memuer-support';
+                        const isRatingMsg = msg.content?.includes('⭐') && (msg.content?.includes('تقييم') || msg.content?.includes('Rating'));
+                        const isNoticeMsg = msg.content?.includes('🔒') && (msg.content?.includes('إشعار') || msg.content?.includes('Notice'));
+                        return (
+                          <div
+                            key={msg.id}
+                            className={`flex flex-col ${isFromSupport ? 'items-end' : 'items-start'}`}
+                          >
+                            <div className="flex items-center gap-1.5 mb-0.5 text-[9px] font-mono text-slate-400 px-1">
+                              {isFromSupport ? (
+                                <>
+                                  <span className="text-pink-400 font-bold">memuer-support</span>
+                                  <span className="px-1 rounded bg-pink-500/20 text-pink-300 text-[8px]">Staff</span>
+                                </>
+                              ) : (
+                                <span className="text-cyan-300 font-bold">{selectedUndercoverCaller.displayName}</span>
+                              )}
+                              <span>• {msg.createdAt ? new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+                            </div>
+
+                            <div
+                              className={`p-3 rounded-2xl max-w-[85%] sm:max-w-[75%] text-xs leading-relaxed break-words shadow-md ${
+                                isFromSupport
+                                  ? isRatingMsg
+                                    ? 'bg-gradient-to-r from-amber-600/90 to-yellow-700/90 text-white rounded-tr-none border border-amber-400/40 shadow-amber-900/30'
+                                    : isNoticeMsg
+                                    ? 'bg-gradient-to-r from-indigo-900/90 to-purple-900/90 text-white rounded-tr-none border border-indigo-400/40 shadow-indigo-900/30'
+                                    : 'bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-tr-none border border-emerald-400/30'
+                                  : 'bg-white/10 text-slate-100 rounded-tl-none border border-white/10'
+                              }`}
+                            >
+                              {msg.content}
+                            </div>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  {/* Canned Quick Response Templates */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1">
+                        <Sparkles className="w-3 h-3 text-amber-400" />
+                        <span>{isAr ? 'ردود وقوالب رسمية سريعة:' : 'Quick Official Templates:'}</span>
+                      </p>
+                      <span className="text-[9px] text-slate-500 font-mono hidden sm:inline">
+                        {isAr ? 'انقر لملء الرسالة' : 'Click to insert template'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {getOfficialSupportTemplates(isAr).map((tpl) => (
+                        <button
+                          key={tpl.id}
+                          type="button"
+                          onClick={() => setUndercoverMsgInput(tpl.text)}
+                          className="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-500/40 text-slate-200 hover:text-emerald-200 text-[10px] font-medium transition-all cursor-pointer flex items-center gap-1.5 group"
+                          title={tpl.text}
+                        >
+                          <span>{tpl.label}</span>
+                          <span className="px-1 py-0.2 rounded bg-white/10 text-[8px] text-slate-400 group-hover:text-emerald-300">
+                            {tpl.badge}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Message Input & Send Bar */}
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      handleSendUndercover();
+                    }}
+                    className="flex items-center gap-2 pt-1"
+                  >
+                    <input
+                      type="text"
+                      value={undercoverMsgInput}
+                      onChange={(e) => setUndercoverMsgInput(e.target.value)}
+                      placeholder={
+                        isAr
+                          ? 'اكتب رسالتك المتخفية باسم memuer-support...'
+                          : 'Type message to dispatch as memuer-support...'
+                      }
+                      disabled={sendingUndercover}
+                      className="flex-1 bg-white/5 border border-white/10 focus:border-emerald-400 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-slate-500 outline-none transition-all font-sans"
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={!undercoverMsgInput.trim() || sendingUndercover}
+                      className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white font-bold text-xs flex items-center gap-1.5 shadow-lg shadow-emerald-600/30 transition-all cursor-pointer shrink-0"
+                    >
+                      {sendingUndercover ? (
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                      <span>{isAr ? 'إرسال كـ دعم' : 'Send'}</span>
+                    </button>
+                  </form>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       )}
 

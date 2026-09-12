@@ -65,6 +65,7 @@ export interface ChatSession {
   createdAt?: any;
   updatedAt?: any;
   lastMessage?: string;
+  lastMessageAt?: any;
   typing?: Record<string, boolean>;
   archivedBy?: string[];
   activeCall?: ActiveCallData | null | any;

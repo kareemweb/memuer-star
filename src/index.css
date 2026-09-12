@@ -349,7 +349,7 @@
   background-color: #0b0704 !important;
   background-image: 
     linear-gradient(180deg, rgba(11, 7, 4, 0.76) 0%, rgba(20, 13, 7, 0.86) 100%),
-    url('/egypt_bg.jpg') !important;
+    url('./assets/media/egypt_photo.jpg') !important;
   background-size: cover !important;
   background-position: center !important;
   background-attachment: fixed !important;
