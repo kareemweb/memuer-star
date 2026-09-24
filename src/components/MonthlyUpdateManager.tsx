@@ -58,7 +58,9 @@ export function MonthlyUpdateManager({
   const [reminderState, setReminderState] = useState<'idle' | 'making_announcement' | 'snoozed_10_days' | 'dismissed'>('idle');
   const [showDevControls, setShowDevControls] = useState<boolean>(false);
   const [isOfficialModalOpen, setIsOfficialModalOpen] = useState<boolean>(false);
-  const [isAnnouncementMinimized, setIsAnnouncementMinimized] = useState<boolean>(false);
+  const [isAnnouncementMinimized, setIsAnnouncementMinimized] = useState<boolean>(() => {
+    return localStorage.getItem('memuer_announcement_minimized') === 'true';
+  });
 
   // Transition state for public announcement: morphing between title and "loading"
   const [announcementPhase, setAnnouncementPhase] = useState<'title' | 'loading'>('title');
@@ -66,7 +68,7 @@ export function MonthlyUpdateManager({
   // Determine if reminder prompt should show to dev / head owner:
   const [isDevReminderVisible, setIsDevReminderVisible] = useState<boolean>(false);
 
-  // Listen for custom trigger event (e.g. from Admin Panel Head Owner testing tool)
+  // Listen for custom trigger events
   useEffect(() => {
     const handleTrigger = () => {
       localStorage.removeItem('memuer_reminder_snoozed_until');
@@ -75,8 +77,24 @@ export function MonthlyUpdateManager({
       setIsDevReminderVisible(true);
     };
 
+    const handleRestoreAnnouncement = () => {
+      setIsAnnouncementMinimized(false);
+      localStorage.removeItem('memuer_announcement_minimized');
+    };
+
+    const handleOpenModal = () => {
+      setIsOfficialModalOpen(true);
+    };
+
     window.addEventListener('memuer:trigger-monthly-reminder', handleTrigger);
-    return () => window.removeEventListener('memuer:trigger-monthly-reminder', handleTrigger);
+    window.addEventListener('memuer:restore-announcement', handleRestoreAnnouncement);
+    window.addEventListener('memuer:open-official-announcement-modal', handleOpenModal);
+
+    return () => {
+      window.removeEventListener('memuer:trigger-monthly-reminder', handleTrigger);
+      window.removeEventListener('memuer:restore-announcement', handleRestoreAnnouncement);
+      window.removeEventListener('memuer:open-official-announcement-modal', handleOpenModal);
+    };
   }, [currentMonthKey]);
 
   useEffect(() => {
@@ -431,11 +449,14 @@ export function MonthlyUpdateManager({
                       </button>
                     )}
 
-                    {/* Minimize banner */}
+                    {/* Minimize / Close banner */}
                     <button
-                      onClick={() => setIsAnnouncementMinimized(true)}
+                      onClick={() => {
+                        setIsAnnouncementMinimized(true);
+                        localStorage.setItem('memuer_announcement_minimized', 'true');
+                      }}
                       className="p-1.5 hover:bg-white/20 text-white/80 hover:text-white rounded-lg transition-colors cursor-pointer"
-                      title="Minimize Announcement Banner"
+                      title="Close Announcement Banner"
                     >
                       <X className="w-4 h-4" />
                     </button>
@@ -487,39 +508,8 @@ export function MonthlyUpdateManager({
                   </motion.div>
                 )}
               </motion.div>
-            ) : (
-              /* Minimized floating pill so users can restore the banner */
-              <motion.div
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="py-1 px-4 flex justify-center"
-              >
-                <button
-                  onClick={() => setIsAnnouncementMinimized(false)}
-                  className="px-4 py-2 rounded-full bg-gradient-to-r from-emerald-600 to-green-600 border border-emerald-300/50 text-white text-[11px] font-mono font-bold shadow-[0_8px_30px_rgba(16,185,129,0.55)] hover:from-emerald-500 hover:to-green-500 transition-all flex items-center gap-3 cursor-pointer"
-                >
-                  <span className="text-white font-bold">New updates are coming to Memuer</span>
-                  <span className="text-emerald-100 font-mono text-[10px]">loading...</span>
-                  <LoadingTube className="h-3.5 w-16" />
-                  <ChevronRight className="w-3.5 h-3.5 text-white" />
-                </button>
-              </motion.div>
-            )}
+            ) : null}
           </AnimatePresence>
-        </div>
-      )}
-
-      {/* Dev helper button if reminder was dismissed or not trigger day, so dev can test at will */}
-      {isHeadOwner && !isDevReminderVisible && !monthlyAnnouncement?.active && (
-        <div className="fixed bottom-4 right-4 z-40">
-          <button
-            onClick={handleForceTriggerReminder}
-            className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white border border-emerald-300/40 shadow-2xl text-xs font-mono font-bold flex items-center gap-2 cursor-pointer transition-all hover:scale-105 active:scale-95 shadow-[0_8px_25px_rgba(16,185,129,0.4)]"
-            title="Head Owner Testing: Trigger Monthly Reminder"
-          >
-            <Sparkles className="w-3.5 h-3.5 text-white" />
-            <span>Test Update Reminder (Head Owner)</span>
-          </button>
         </div>
       )}
 

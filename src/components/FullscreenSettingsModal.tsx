@@ -17,6 +17,7 @@ import {
   playRingtoneIteration, 
   getRingtonePeriod 
 } from '../data/sounds';
+import { LoadingTube } from './MonthlyUpdateManager';
 
 interface FullscreenSettingsModalProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ interface FullscreenSettingsModalProps {
   handleLogout?: () => void;
   onOpenThemeStudio?: () => void;
   initialTab?: string;
+  monthlyAnnouncement?: any;
 }
 
 type TabType = 'identity' | 'sounds' | 'appearance' | 'wallpaper' | 'security' | 'chat' | 'about';
@@ -57,7 +59,8 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   onOpenTerms,
   handleLogout,
   onOpenThemeStudio,
-  initialTab = 'identity'
+  initialTab = 'identity',
+  monthlyAnnouncement
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>(initialTab as TabType);
   const [searchQuery, setSearchQuery] = useState('');
@@ -503,6 +506,62 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
         {/* Content Viewport */}
         <main className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-8 lg:p-10 space-y-8 max-w-5xl mx-auto w-full">
           
+          {/* Active Monthly Update Announcement inside Settings (Preserved on top of options so main screen stays clear) */}
+          {monthlyAnnouncement?.active && (
+            <div className="relative overflow-hidden rounded-2xl sm:rounded-3xl border bg-gradient-to-r from-emerald-600 via-green-600 to-emerald-700 p-4 sm:p-5 text-white shadow-[0_12px_40px_rgba(16,185,129,0.45)] border-emerald-300/50 backdrop-blur-xl animate-fade-in">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 flex-1 min-w-0">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center shrink-0 shadow-lg text-white backdrop-blur-md">
+                    <Sparkles className="w-5 h-5 text-white" />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-mono font-black uppercase tracking-widest text-emerald-100 px-2 py-0.5 rounded-full bg-emerald-950/60 border border-emerald-400/30">
+                        {isAr ? 'إعلان التحديث الرسمي' : 'Official Update Notice'}
+                      </span>
+                      <span className="text-[10px] text-emerald-200/90 font-mono hidden sm:inline">
+                        • {isAr ? 'تم نقله هنا لعدم حجب الشاشة الرئيسية' : 'Preserved in Settings'}
+                      </span>
+                    </div>
+                    <h3 className="text-base sm:text-lg font-black tracking-tight text-white font-display drop-shadow-sm">
+                      {monthlyAnnouncement.title || "New updates are coming to Memuer"}
+                    </h3>
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <span className="text-xs font-mono font-bold lowercase tracking-wider text-emerald-100 shrink-0">
+                        loading...
+                      </span>
+                      <LoadingTube className="h-4 sm:h-5 max-w-xs flex-1" />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+                  <button
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent('memuer:open-official-announcement-modal'));
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-white/20 hover:bg-white/30 text-white text-xs font-bold transition-all border border-white/35 flex items-center gap-1.5 cursor-pointer shadow-md hover:border-white/60 active:scale-95"
+                  >
+                    <Info className="w-3.5 h-3.5 text-white" />
+                    <span>{isAr ? 'عرض التفاصيل' : 'Official Notice'}</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      window.dispatchEvent(new CustomEvent('memuer:restore-announcement'));
+                      onClose();
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-white text-emerald-950 hover:bg-emerald-50 text-xs font-black transition-all border border-white flex items-center gap-1.5 cursor-pointer shadow-lg active:scale-95"
+                    title={isAr ? 'إعادة الإعلان إلى الشاشة الرئيسية' : 'Show on Main Screen'}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-800" />
+                    <span>{isAr ? 'إظهار بالرئيسية' : 'Show on Screen'}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* TAB 1: IDENTITY & PROFILE */}
           {activeTab === 'identity' && (
             <div className="space-y-6 animate-fade-in">

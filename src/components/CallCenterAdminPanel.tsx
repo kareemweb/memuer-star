@@ -101,6 +101,26 @@ export interface CallCenterRecordingRecord {
   notes?: string;
 }
 
+export const getCallWaitMs = (createdAt: any, currentTime: number): number => {
+  if (!createdAt) return 0;
+  if (typeof createdAt === 'number') return Math.max(0, currentTime - createdAt);
+  if (typeof createdAt === 'string') {
+    const t = new Date(createdAt).getTime();
+    return isNaN(t) ? 0 : Math.max(0, currentTime - t);
+  }
+  if (createdAt?.toMillis) return Math.max(0, currentTime - createdAt.toMillis());
+  if (createdAt?.seconds) return Math.max(0, currentTime - createdAt.seconds * 1000);
+  if (createdAt instanceof Date) return Math.max(0, currentTime - createdAt.getTime());
+  return 0;
+};
+
+export const formatWaitDuration = (ms: number): string => {
+  const totalSeconds = Math.floor(ms / 1000);
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}m ${seconds.toString().padStart(2, '0')}s`;
+};
+
 interface CallCenterAdminPanelProps {
   currentUser: UserProfile;
   isAr: boolean;
@@ -109,6 +129,13 @@ interface CallCenterAdminPanelProps {
 
 export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCenterAdminPanelProps) {
   const [activeTab, setActiveTab] = useState<'queue' | 'greeting' | 'music' | 'prompts' | 'history' | 'recordings' | 'undercover' | 'analytics' | 'soundboard'>('queue');
+  
+  // Real-time ticker for live wait times and 2-minute threshold alerts
+  const [currentTime, setCurrentTime] = useState<number>(Date.now());
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentTime(Date.now()), 1000);
+    return () => clearInterval(interval);
+  }, []);
   
   // Undercover Support (memuer-support) states
   const [selectedUndercoverCaller, setSelectedUndercoverCaller] = useState<{
@@ -1152,10 +1179,55 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
   const answeredCalls = calls.filter(c => c.status === 'answered');
   const historyCalls = calls.filter(c => c.status === 'ended' || c.status === 'rejected');
 
+  // Identify calls waiting longer than 2 minutes (120,000 ms) to alert operators to prioritize them
+  const callsExceeding2Min = waitingCalls.filter(c => getCallWaitMs(c.createdAt, currentTime) >= 120000);
+  const maxWaitTimeMs = waitingCalls.reduce((max, c) => Math.max(max, getCallWaitMs(c.createdAt, currentTime)), 0);
+
   return (
     <div className="space-y-6 text-slate-100 font-sans">
       {/* Hidden Audio Element for WebRTC Live Remote Caller Sound */}
       <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+
+      {/* Pulsing Bell Visual Indicator for Call Wait Times Exceeding 2 Minutes */}
+      {callsExceeding2Min.length > 0 && (
+        <motion.div 
+          initial={{ scale: 0.95, opacity: 0 }}
+          animate={{ scale: [1, 1.015, 1], opacity: 1 }}
+          transition={{ repeat: Infinity, duration: 1.8, ease: "easeInOut" }}
+          className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-amber-500/25 via-rose-500/20 to-amber-500/25 border-2 border-amber-400 shadow-[0_0_35px_rgba(245,158,11,0.45)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-white"
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="relative shrink-0">
+              <div className="w-10 h-10 rounded-2xl bg-amber-500/30 border border-amber-300 flex items-center justify-center shadow-lg shadow-amber-500/30">
+                <Bell className="w-5 h-5 text-amber-300 animate-bounce" />
+              </div>
+              <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-red-500 border-2 border-slate-900 animate-ping" />
+            </div>
+            <div className="min-w-0 space-y-0.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-amber-300 font-black text-xs uppercase tracking-wide flex items-center gap-1.5">
+                  {isAr ? '🚨 تنبيه أولوية عاجل: مكالمات تجاوزت دقيقتين في الانتظار!' : '🚨 PRIORITY ALERT: Call Wait Time Exceeds 2 Minutes!'}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-red-500 text-white text-[10px] font-black uppercase animate-pulse">
+                  {isAr ? 'أولوية قصوى' : 'High Priority'}
+                </span>
+              </div>
+              <p className="text-[11px] text-amber-100 font-medium">
+                {isAr
+                  ? `هناك ${callsExceeding2Min.length} مكالمة تنتظر أكثر من دقيقتين (أطول مدة: ${formatWaitDuration(maxWaitTimeMs)}). يرجى من المشغلين إعطاء الأولوية للرد فوراً!`
+                  : `${callsExceeding2Min.length} incoming call(s) waiting over 2 minutes (Longest wait: ${formatWaitDuration(maxWaitTimeMs)}). Operators please prioritize immediately!`}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={() => setActiveTab('queue')}
+            className="px-4 py-2 bg-gradient-to-r from-amber-500 to-rose-600 hover:from-amber-400 hover:to-rose-500 text-white rounded-xl text-xs font-black uppercase shadow-lg shadow-amber-500/30 transition-all cursor-pointer shrink-0 active:scale-95 flex items-center gap-1.5"
+          >
+            <PhoneIncoming className="w-4 h-4" />
+            <span>{isAr ? 'إعطاء الأولوية والرد' : 'Prioritize & Answer'}</span>
+          </button>
+        </motion.div>
+      )}
 
       {/* Header Banner */}
       <div className="p-5 rounded-2xl bg-gradient-to-r from-rose-950/80 via-white/5/90 to-indigo-950/80 border border-rose-500/30 backdrop-blur-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xl">
@@ -1239,6 +1311,12 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
           {waitingCalls.length > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-white text-rose-600 text-[10px] font-black">
               {waitingCalls.length}
+            </span>
+          )}
+          {callsExceeding2Min.length > 0 && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black uppercase animate-pulse shadow-sm" title="Wait time exceeds 2 minutes!">
+              <Bell className="w-3 h-3 text-slate-950 animate-bounce" />
+              <span>&gt;2m</span>
             </span>
           )}
         </button>
@@ -1558,65 +1636,99 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
               </div>
             ) : (
               <div className="grid gap-3">
-                {waitingCalls.map((call) => (
-                  <motion.div
-                    key={call.id}
-                    initial={{ opacity: 0, y: 5 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="p-4 rounded-xl bg-white/5/90 border border-rose-500/30 flex items-center justify-between gap-4 shadow-lg"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-rose-500/20 border border-rose-500/40 flex items-center justify-center font-bold text-rose-300">
-                        {call.callerName.charAt(0).toUpperCase()}
-                      </div>
-                      <div>
-                        <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                          {call.callerName}
-                          <span className="w-2 h-2 rounded-full bg-amber-400 animate-ping" />
-                          <span className="px-1.5 py-0.2 rounded bg-white/10 text-[10px] font-bold text-slate-300 uppercase">
-                            {call.selectedLanguage || 'ar'}
-                          </span>
-                        </h4>
-                        <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
-                          <span className="text-rose-400 font-bold">
-                            {call.selectedOption === 1 
-                              ? (isAr ? 'خيار 1: بلاغ إساءة' : 'Option 1: Abuse Report') 
-                              : call.selectedOption === 2 
-                                ? (isAr ? 'خيار 2: مشكلة بالتطبيق' : 'Option 2: App Problem')
-                                : (isAr ? 'يختار اللغة والخدمة...' : 'Selecting language & IVR menu...')}
-                          </span>
+                {waitingCalls.map((call) => {
+                  const waitMs = getCallWaitMs(call.createdAt, currentTime);
+                  const isOver2Min = waitMs >= 120000;
+
+                  return (
+                    <motion.div
+                      key={call.id}
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className={`p-4 rounded-xl flex items-center justify-between gap-4 shadow-lg transition-all ${
+                        isOver2Min
+                          ? 'bg-gradient-to-r from-amber-500/20 via-rose-500/15 to-transparent border-2 border-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.3)]'
+                          : 'bg-white/5/90 border border-rose-500/30'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold relative ${
+                          isOver2Min 
+                            ? 'bg-amber-500/30 border-2 border-amber-400 text-amber-200'
+                            : 'bg-rose-500/20 border border-rose-500/40 text-rose-300'
+                        }`}>
+                          {call.callerName.charAt(0).toUpperCase()}
+                          {isOver2Min && (
+                            <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-400 text-slate-950 flex items-center justify-center shadow-md animate-bounce">
+                              <Bell className="w-2.5 h-2.5" />
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                              {call.callerName}
+                              <span className={`w-2 h-2 rounded-full ${isOver2Min ? 'bg-amber-400 animate-ping' : 'bg-amber-400 animate-ping'}`} />
+                              <span className="px-1.5 py-0.2 rounded bg-white/10 text-[10px] font-bold text-slate-300 uppercase">
+                                {call.selectedLanguage || 'ar'}
+                              </span>
+                            </h4>
+                            {isOver2Min && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/30 border border-amber-400 text-amber-200 text-[10px] font-black uppercase animate-pulse shadow-sm">
+                                <Bell className="w-3 h-3 text-amber-300 animate-bounce" />
+                                <span>{isAr ? 'انتظار > دقيقتين • أولوية قصوى!' : 'Wait > 2m • PRIORITIZE!'}</span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5 flex-wrap">
+                            <span className={isOver2Min ? "text-amber-300 font-bold" : "text-rose-400 font-bold"}>
+                              {call.selectedOption === 1 
+                                ? (isAr ? 'خيار 1: بلاغ إساءة' : 'Option 1: Abuse Report') 
+                                : call.selectedOption === 2 
+                                  ? (isAr ? 'خيار 2: مشكلة بالتطبيق' : 'Option 2: App Problem')
+                                  : (isAr ? 'يختار اللغة والخدمة...' : 'Selecting language & IVR menu...')}
+                            </span>
+                            <span className="text-slate-500">•</span>
+                            <span className={`font-mono text-[11px] font-bold flex items-center gap-1 ${isOver2Min ? 'text-amber-300 animate-pulse' : 'text-slate-300'}`}>
+                              ⏱️ {isAr ? 'وقت الانتظار: ' : 'Wait: '} {formatWaitDuration(waitMs)}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => {
-                          setSelectedUndercoverCaller({
-                            uid: call.callerUid,
-                            displayName: call.callerName || 'Caller',
-                            photoURL: call.callerPhoto,
-                            lastOption: call.selectedOption === 1 ? (isAr ? 'بلاغ إساءة' : 'Abuse Report') : (isAr ? 'مشكلة بالتطبيق' : 'App Problem')
-                          });
-                          setActiveTab('undercover');
-                        }}
-                        className="px-3 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
-                        title={isAr ? 'مراسلة المتصل بحساب الدعم المتخفي' : 'Contact caller undercover as memuer-support'}
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>{isAr ? 'مراسلة كـ memuer-support' : 'Contact Undercover'}</span>
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => {
+                            setSelectedUndercoverCaller({
+                              uid: call.callerUid,
+                              displayName: call.callerName || 'Caller',
+                              photoURL: call.callerPhoto,
+                              lastOption: call.selectedOption === 1 ? (isAr ? 'بلاغ إساءة' : 'Abuse Report') : (isAr ? 'مشكلة بالتطبيق' : 'App Problem')
+                            });
+                            setActiveTab('undercover');
+                          }}
+                          className="px-3 py-2 bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/40 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                          title={isAr ? 'مراسلة المتصل بحساب الدعم المتخفي' : 'Contact caller undercover as memuer-support'}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+                          <span>{isAr ? 'مراسلة كـ memuer-support' : 'Contact Undercover'}</span>
+                        </button>
 
-                      <button
-                        onClick={() => handleAnswerCall(call)}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-emerald-600/30 cursor-pointer transition-all"
-                      >
-                        <PhoneCall className="w-3.5 h-3.5" />
-                        <span>{isAr ? 'الرد والتحدث مباشرة' : 'Pick Up & Talk Live'}</span>
-                      </button>
-                    </div>
-                  </motion.div>
-                ))}
+                        <button
+                          onClick={() => handleAnswerCall(call)}
+                          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-lg cursor-pointer transition-all ${
+                            isOver2Min
+                              ? 'bg-gradient-to-r from-amber-500 via-emerald-600 to-green-600 text-white shadow-amber-500/40 animate-pulse hover:brightness-110 font-black'
+                              : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/30'
+                          }`}
+                        >
+                          <PhoneCall className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'الرد والتحدث مباشرة' : 'Pick Up & Talk Live'}</span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  );
+                })}
               </div>
             )}
           </div>

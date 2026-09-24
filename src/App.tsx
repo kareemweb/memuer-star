@@ -8049,6 +8049,7 @@ export default function App() {
                 setIsTermsOpen(true);
               }}
               handleLogout={handleLogout}
+              monthlyAnnouncement={systemConfig?.monthlyUpdateAnnouncement}
             />
           )}
         </AnimatePresence>
@@ -10864,38 +10865,25 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* Unified Bottom-Right Call Center Button - Available ONLY to Call Center Staff */}
+        {/* Unified Bottom-Right Call Center Button - Available ONLY to Call Center Staff - Strictly Icon */}
         {user && isUserCallCenterMe && !isCallCenterCallActive && !calling && (
           <motion.button
             id="call-center-floating-trigger"
             initial={{ scale: 0, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+            whileHover={{ scale: 1.1 }}
+            whileTap={{ scale: 0.9 }}
             onClick={() => setIsCallCenterPanelOpen(prev => !prev)}
-            title={isAr ? 'فتح لوحة مشغل مركز الاتصال' : 'Open Call Center Workspace'}
-            className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2.5 px-4 py-3 rounded-full shadow-2xl backdrop-blur-xl border border-pink-400/40 shadow-pink-600/40 hover:shadow-pink-600/60 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 text-white transition-all cursor-pointer"
+            title={isAr ? 'مركز الاتصال (طاقم العمل)' : 'Call Center Workspace (Staff Only)'}
+            className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-full shadow-2xl backdrop-blur-xl border border-pink-400/40 shadow-pink-600/40 hover:shadow-pink-600/60 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 text-white transition-all cursor-pointer flex items-center justify-center"
           >
-            <div className="relative">
-              <Headphones className={`w-5 h-5 ${incomingCallCount > 0 ? 'animate-bounce text-pink-200' : 'text-white'}`} />
+            <div className="relative flex items-center justify-center">
+              <Headphones className={`w-5 h-5 sm:w-6 sm:h-6 ${incomingCallCount > 0 ? 'animate-bounce text-pink-200' : 'text-white'}`} />
               {incomingCallCount > 0 && (
-                <span className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center animate-pulse border-2 border-slate-900 shadow-md">
+                <span className="absolute -top-2.5 -right-2.5 w-5 h-5 rounded-full bg-red-500 text-white text-[10px] font-black flex items-center justify-center animate-pulse border-2 border-slate-900 shadow-md">
                   {incomingCallCount}
                 </span>
               )}
-            </div>
-            <div className="flex flex-col items-start leading-tight">
-              <span className="text-xs font-black tracking-wide flex items-center gap-1.5">
-                {isAr ? 'مركز الاتصال' : 'Call Center'}
-                <span className="px-1.5 py-0.2 bg-white/20 text-[9px] font-bold rounded-full uppercase">
-                  {isAr ? 'طاقم' : 'Staff'}
-                </span>
-              </span>
-              <span className="text-[9px] text-white/75 font-medium">
-                {incomingCallCount > 0 
-                  ? (isAr ? `${incomingCallCount} مكالمات قيد الانتظار` : `${incomingCallCount} queued calls`)
-                  : (isAr ? 'لوحة استقبال المكالمات' : 'Operator Console')}
-              </span>
             </div>
           </motion.button>
         )}
