@@ -84,7 +84,7 @@ export const MonthlyUpdateReminder: React.FC<MonthlyUpdateReminderProps> = ({
         {
           monthlyUpdateAnnouncement: {
             active: true,
-            title: 'A new updates is coming to Memuer',
+            title: 'New updates are coming to Memuer',
             status: 'loading',
             createdAt: Date.now(),
             monthKey: currentMonthKey,
@@ -122,7 +122,7 @@ export const MonthlyUpdateReminder: React.FC<MonthlyUpdateReminderProps> = ({
         {
           monthlyUpdateAnnouncement: {
             active: false,
-            title: 'A new updates is coming to Memuer',
+            title: 'New updates are coming to Memuer',
             status: 'loading',
             createdAt: Date.now(),
             monthKey: currentMonthKey,
@@ -264,7 +264,7 @@ export const MonthlyUpdateReminder: React.FC<MonthlyUpdateReminderProps> = ({
 
       {/* ========================================================================= */}
       {/* 2. OFFICIAL PUBLIC ANNOUNCEMENT (FOR PUBLIC AND FOR DEV)                  */}
-      {/* "A new updates is coming to Memuer" with green glow to white loading anim */}
+      {/* "New updates are coming to Memuer" with green glow to white loading anim   */}
       {/* ========================================================================= */}
       <AnimatePresence>
         {isPublicAnnouncementActive && (
@@ -277,11 +277,11 @@ export const MonthlyUpdateReminder: React.FC<MonthlyUpdateReminderProps> = ({
           >
             {/* Minimized Pill View */}
             {isAnnouncementMinimized ? (
-              <div className="relative rounded-2xl bg-zinc-950/90 border border-emerald-400/60 shadow-[0_0_25px_rgba(34,197,94,0.45)] backdrop-blur-xl px-4 py-2 flex items-center justify-between gap-3 text-white animate-green-to-white-glow">
+              <div className="relative rounded-2xl bg-gradient-to-r from-emerald-600 to-green-600 border border-emerald-300/60 shadow-[0_0_25px_rgba(34,197,94,0.45)] backdrop-blur-xl px-4 py-2 flex items-center justify-between gap-3 text-white animate-green-to-white-glow">
                 <div className="flex items-center gap-2.5 overflow-hidden">
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping shrink-0" />
                   <span className="text-xs font-black tracking-wide truncate">
-                    A new updates is coming to Memuer
+                    New updates are coming to Memuer
                   </span>
                   <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded-md bg-white/15 text-white shrink-0 animate-pulse">
                     Loading...
@@ -306,7 +306,7 @@ export const MonthlyUpdateReminder: React.FC<MonthlyUpdateReminderProps> = ({
               </div>
             ) : (
               /* Full Official Announcement Card */
-              <div className="relative rounded-3xl bg-zinc-950/95 border border-emerald-400/90 shadow-[0_0_35px_rgba(34,197,94,0.55),0_0_70px_rgba(255,255,255,0.25)] backdrop-blur-2xl p-4 sm:p-5 overflow-hidden text-white animate-green-to-white-glow">
+              <div className="relative rounded-3xl bg-gradient-to-r from-emerald-600 via-green-600 to-emerald-700 border border-emerald-300/90 shadow-[0_0_35px_rgba(34,197,94,0.55),0_0_70px_rgba(255,255,255,0.25)] backdrop-blur-2xl p-4 sm:p-5 overflow-hidden text-white animate-green-to-white-glow">
                 {/* Green-Glow to White Animated Scanline Loading Bar */}
                 <div className="absolute top-0 inset-x-0 h-1.5 overflow-hidden bg-black/60">
                   <div className="w-full h-full animate-green-to-white-scanline" />
@@ -338,8 +338,8 @@ export const MonthlyUpdateReminder: React.FC<MonthlyUpdateReminderProps> = ({
                       </div>
 
                       {/* Primary Announcement Title */}
-                      <h2 className="text-base sm:text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-white to-emerald-200 drop-shadow-[0_0_18px_rgba(255,255,255,0.7)] flex items-center gap-2">
-                        <span>A new updates is coming to Memuer</span>
+                      <h2 className="text-base sm:text-lg font-black tracking-tight text-white drop-shadow-[0_0_18px_rgba(255,255,255,0.7)] flex items-center gap-2">
+                        <span>New updates are coming to Memuer</span>
                       </h2>
 
                       {/* Smooth Transition to "Loading" Status Bar */}
