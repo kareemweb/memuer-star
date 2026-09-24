@@ -10633,8 +10633,8 @@ export default function App() {
                               </div>
                               <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1">
                                 <span className="text-[10px] text-zinc-400 uppercase font-mono tracking-wider">Current Cycle Status</span>
-                                <p className="text-sm font-bold text-emerald-300 font-mono">
-                                  {systemConfig?.monthlyUpdateAnnouncement?.active ? 'Broadcast Status: [ LOADING... ]' : 'Ready for test / Scheduled on 1st'}
+                                <p className="text-sm font-bold text-white font-mono">
+                                  {systemConfig?.monthlyUpdateAnnouncement?.active ? 'Broadcast Status: loading' : 'Ready for test / Scheduled on 1st'}
                                 </p>
                               </div>
                             </div>

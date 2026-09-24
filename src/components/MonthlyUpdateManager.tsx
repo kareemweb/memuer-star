@@ -14,6 +14,18 @@ interface MonthlyUpdateManagerProps {
 
 const DEV_EMAIL = 'koke.kozkoz@gmail.com';
 
+export function LoadingTube({ className = "h-5 sm:h-6 w-full" }: { className?: string }) {
+  return (
+    <div className={`loading-capsule-track ${className}`}>
+      <div className="loading-green-inside">
+        <div className="loading-white-stripes" />
+        <div className="loading-white-travel" />
+        <div className="loading-glass-reflection" />
+      </div>
+    </div>
+  );
+}
+
 export function MonthlyUpdateManager({
   currentUserEmail,
   userRole,
@@ -130,7 +142,7 @@ export function MonthlyUpdateManager({
           "Ultra-low latency audio/video WebRTC mesh engine",
           "Liquid Glass & Cyber Star ambient UI enhancements",
           "Enhanced Social+ reels, stories, and feed interactions",
-          "Next-Gen AI Core & intelligent chat assistant upgrades"
+          "Intelligent chat assistant & core performance upgrades"
         ]
       };
 
@@ -238,7 +250,7 @@ export function MonthlyUpdateManager({
     <>
       {/* ============================================================== */}
       {/* 1. DEV AUTOMATIC MONTHLY UPDATE REMINDER (koke.kozkoz@gmail.com) */}
-      {/* Pinned strictly on top of the screen with vibrant green glow   */}
+      {/* Pinned strictly on top of the screen                            */}
       {/* ============================================================== */}
       <AnimatePresence>
         {isHeadOwner && isDevReminderVisible && (
@@ -249,69 +261,61 @@ export function MonthlyUpdateManager({
             transition={{ type: "spring", stiffness: 350, damping: 28 }}
             className="fixed top-3 sm:top-5 left-1/2 -translate-x-1/2 w-[95%] max-w-lg z-[10000] pointer-events-auto"
           >
-            <div className="relative rounded-3xl p-[2px] bg-gradient-to-r from-emerald-500 via-green-400 to-emerald-600 animate-green-glow-loading shadow-[0_0_40px_rgba(34,197,94,0.7),0_0_80px_rgba(34,197,94,0.3)] overflow-hidden">
-              {/* Animated top/bottom loading scanline */}
-              <div className="absolute top-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-transparent via-white to-transparent animate-loading-scanline opacity-95" />
-              <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-200 to-transparent animate-loading-scanline opacity-75" />
-
-              <div className="relative bg-zinc-950/95 backdrop-blur-3xl rounded-[22px] p-5 sm:p-6 flex flex-col gap-3.5 text-white border border-emerald-500/40">
-                {/* Header bar */}
-                <div className="flex items-center justify-between gap-2 border-b border-emerald-500/20 pb-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="relative flex h-2.5 w-2.5">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-                    </span>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400 font-mono flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-                      Monthly Update Protocol • {currentDay === 1 ? '1st of Month Detected' : 'Dev 1st-of-Month Cycle'}
-                    </span>
-                  </div>
-
-                  <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-500/40">
-                    Head Owner: {DEV_EMAIL}
+            {/* Clean dark container: green is strictly inside the tube, not from the outside */}
+            <div className="relative rounded-3xl bg-zinc-950/95 backdrop-blur-3xl p-5 sm:p-6 flex flex-col gap-3.5 text-white border border-white/15 shadow-[0_12px_45px_rgba(0,0,0,0.85)] overflow-hidden">
+              {/* Header bar */}
+              <div className="flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-zinc-300 font-mono flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5 text-white" />
+                    Monthly Update Protocol • {currentDay === 1 ? '1st of Month Detected' : 'Dev Test Cycle'}
                   </span>
                 </div>
 
-                {/* Main message area */}
-                {reminderState === 'making_announcement' ? (
-                  <div className="py-3 flex items-center gap-4 animate-fade-in">
-                    <div className="relative w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center shrink-0 animate-green-to-white-glow">
-                      <RefreshCw className="w-6 h-6 text-emerald-300 animate-spin" />
-                    </div>
-                    <div className="space-y-1">
-                      <h4 className="text-base sm:text-lg font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-white to-emerald-200 animate-pulse flex items-center gap-2 font-display">
-                        ok making announcement...
-                      </h4>
-                      <p className="text-xs text-emerald-300/90 font-medium">
-                        Broadcasting official announcement to all Memuer users...
-                      </p>
-                    </div>
+                <span className="text-[9px] font-mono font-bold px-2 py-0.5 rounded-full bg-zinc-900 text-zinc-300 border border-white/10">
+                  Head Owner: {DEV_EMAIL}
+                </span>
+              </div>
+
+              {/* Main message area */}
+              {reminderState === 'making_announcement' ? (
+                <div className="py-2.5 space-y-3 animate-fade-in">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-base sm:text-lg font-black text-white font-display">
+                      ok making announcement...
+                    </h4>
+                    <span className="text-xs font-mono font-bold lowercase tracking-wider text-white">
+                      loading...
+                    </span>
                   </div>
-                ) : reminderState === 'snoozed_10_days' ? (
-                  <div className="py-3.5 px-1 flex items-center gap-4 animate-fade-in">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center shrink-0 text-2xl shadow-inner select-none animate-bounce">
-                      🫡
-                    </div>
-                    <div className="space-y-1">
-                      <h4 className="text-base sm:text-lg font-black text-white font-display">
-                        Understood boss! 🫡
-                      </h4>
-                      <p className="text-xs sm:text-sm text-emerald-300 font-semibold">
-                        I will remind you again in 10 days.
-                      </p>
-                      <p className="text-[10px] text-zinc-400 font-mono">
-                        Next check: {new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
-                      </p>
-                    </div>
+                  {/* Clean Loading Tube: Green strictly inside, white animated moving */}
+                  <LoadingTube className="h-7 sm:h-8 w-full" />
+                </div>
+              ) : reminderState === 'snoozed_10_days' ? (
+                <div className="py-3.5 px-1 flex items-center gap-4 animate-fade-in">
+                  <div className="w-12 h-12 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center shrink-0 text-2xl shadow-inner select-none animate-bounce">
+                    🫡
                   </div>
-                ) : (
-                  <div className="flex items-start sm:items-center gap-3.5 py-1">
-                    <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center shrink-0 text-2xl shadow-inner select-none animate-pulse">
+                  <div className="space-y-1">
+                    <h4 className="text-base sm:text-lg font-black text-white font-display">
+                      Understood boss! 🫡
+                    </h4>
+                    <p className="text-xs sm:text-sm text-zinc-300 font-semibold">
+                      I will remind you again in 10 days.
+                    </p>
+                    <p className="text-[10px] text-zinc-400 font-mono">
+                      Next check: {new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3 py-1">
+                  <div className="flex items-start sm:items-center gap-3.5">
+                    <div className="w-12 h-12 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center shrink-0 text-2xl shadow-inner select-none animate-pulse">
                       🥺
                     </div>
                     <div className="flex-1 min-w-0">
-                      <h3 className="text-base sm:text-lg font-black tracking-tight text-white font-display flex items-center gap-2 drop-shadow-[0_0_15px_rgba(74,222,128,0.6)]">
+                      <h3 className="text-base sm:text-lg font-black tracking-tight text-white font-display flex items-center gap-2">
                         <span>"Can I get an update boss?🥺"</span>
                       </h3>
                       <p className="text-xs text-zinc-300 font-medium leading-relaxed font-sans mt-0.5">
@@ -319,28 +323,31 @@ export function MonthlyUpdateManager({
                       </p>
                     </div>
                   </div>
-                )}
 
-                {/* Two Options: Yes and No */}
-                {reminderState === 'idle' && (
-                  <div className="grid grid-cols-2 gap-3 pt-2">
-                    <button
-                      onClick={handleDevNo}
-                      className="py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider text-zinc-300 hover:text-white bg-white/10 hover:bg-white/15 border border-white/10 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
-                    >
-                      <X className="w-4 h-4 text-zinc-400" />
-                      <span>No</span>
-                    </button>
-                    <button
-                      onClick={handleDevYes}
-                      className="py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider text-black bg-gradient-to-r from-emerald-400 to-green-400 hover:from-emerald-300 hover:to-green-300 shadow-[0_0_25px_rgba(34,197,94,0.7)] transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 hover:shadow-[0_0_35px_rgba(34,197,94,0.9)]"
-                    >
-                      <Check className="w-4 h-4 stroke-[3]" />
-                      <span>Yes</span>
-                    </button>
-                  </div>
-                )}
-              </div>
+                  {/* Clean Loading Tube: Green strictly inside, white animated moving */}
+                  <LoadingTube className="h-5 sm:h-6 w-full" />
+                </div>
+              )}
+
+              {/* Two Options: Yes and No */}
+              {reminderState === 'idle' && (
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <button
+                    onClick={handleDevNo}
+                    className="py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider text-zinc-300 hover:text-white bg-white/10 hover:bg-white/15 border border-white/10 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                  >
+                    <X className="w-4 h-4 text-zinc-400" />
+                    <span>No</span>
+                  </button>
+                  <button
+                    onClick={handleDevYes}
+                    className="py-2.5 px-4 rounded-xl text-xs font-black uppercase tracking-wider text-white bg-white/20 hover:bg-white/25 border border-white/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                  >
+                    <Check className="w-4 h-4 stroke-[3]" />
+                    <span>Yes</span>
+                  </button>
+                </div>
+              )}
             </div>
           </motion.div>
         )}
@@ -358,72 +365,47 @@ export function MonthlyUpdateManager({
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -40, scale: 0.97 }}
                 transition={{ duration: 0.35, ease: "easeInOut" }}
-                className="relative overflow-hidden rounded-2xl sm:rounded-3xl border bg-zinc-950/95 backdrop-blur-2xl text-white animate-green-to-white-glow shadow-[0_12px_45px_rgba(0,0,0,0.7),0_0_40px_rgba(34,197,94,0.4)] border-emerald-400/60"
+                className="relative overflow-hidden rounded-2xl sm:rounded-3xl border bg-zinc-950/95 backdrop-blur-2xl text-white shadow-[0_12px_45px_rgba(0,0,0,0.8)] border-white/15"
               >
-                {/* Continuous glowing sweep animation line */}
-                <div className="absolute top-0 left-0 right-0 h-[2px] animate-green-to-white-scanline opacity-95" />
-                <div className="absolute bottom-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-emerald-400 to-transparent opacity-40" />
-
-                {/* Cyber grid shimmer backdrop */}
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(34,197,94,0.12),transparent_60%)] pointer-events-none" />
-
                 <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-3.5 sm:py-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 sm:gap-4">
-                  {/* Left: Official Badge & Text with Smooth Transition */}
-                  <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0">
-                    <div className="relative w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-emerald-500/25 to-zinc-900 border border-emerald-400/40 flex items-center justify-center shrink-0 shadow-lg select-none">
-                      <Sparkles className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-300 animate-pulse" />
-                      <div className="absolute -top-1 -right-1 w-3 h-3 bg-white rounded-full animate-ping opacity-75" />
-                    </div>
-
-                    <div className="space-y-1 min-w-0 flex-1">
-                      {/* Sub-label with month cycle */}
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 text-[9px] font-black uppercase tracking-widest font-mono">
-                          <Radio className="w-2.5 h-2.5 text-emerald-400 animate-pulse" />
-                          Official Memuer Broadcast
-                        </span>
-                        <span className="text-[10px] text-zinc-400 font-mono">
-                          {monthlyAnnouncement.monthKey || `${currentMonthName} ${currentYear}`}
-                        </span>
-                      </div>
-
-                      {/* Smooth Transition Area between Title & "loading" */}
-                      <div className="relative h-6 sm:h-7 overflow-hidden flex items-center">
-                        <AnimatePresence mode="wait">
-                          {announcementPhase === 'title' ? (
-                            <motion.div
-                              key="announcement-title"
-                              initial={{ y: 16, opacity: 0 }}
-                              animate={{ y: 0, opacity: 1 }}
-                              exit={{ y: -16, opacity: 0 }}
-                              transition={{ duration: 0.4, ease: "easeOut" }}
-                              className="flex items-center gap-2"
-                            >
-                              <h2 className="text-sm sm:text-base md:text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-200 via-white to-emerald-300 drop-shadow-[0_0_12px_rgba(255,255,255,0.7)] font-display truncate">
-                                "{monthlyAnnouncement.title || 'A new updates is coming to Memuer'}"
-                              </h2>
-                            </motion.div>
-                          ) : (
-                            <motion.div
-                              key="announcement-loading"
-                              initial={{ y: 16, opacity: 0 }}
-                              animate={{ y: 0, opacity: 1 }}
-                              exit={{ y: -16, opacity: 0 }}
-                              transition={{ duration: 0.4, ease: "easeOut" }}
-                              className="flex items-center gap-2 sm:gap-3"
-                            >
-                              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/10 border border-white/20 text-white font-mono text-xs font-black tracking-wider uppercase shadow-[0_0_12px_rgba(255,255,255,0.4)]">
-                                <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                                loading...
-                              </div>
-                              <span className="text-xs sm:text-sm text-zinc-300 font-medium truncate font-sans">
-                                Deploying next-gen core packages & performance upgrades
-                              </span>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    </div>
+                  {/* Left: Clean announcement with Smooth Transition */}
+                  <div className="flex items-center gap-3.5 sm:gap-4 flex-1 min-w-0 w-full">
+                    <AnimatePresence mode="wait">
+                      {announcementPhase === 'title' ? (
+                        <motion.div
+                          key="banner-title-mode"
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.3 }}
+                          className="flex items-center gap-3.5 min-w-0 flex-1"
+                        >
+                          <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center shrink-0 shadow-lg select-none text-white">
+                            <Sparkles className="w-5 h-5 text-white" />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <h2 className="text-sm sm:text-base md:text-lg font-black tracking-tight text-white font-display truncate">
+                              A new updates is coming to Memuer
+                            </h2>
+                          </div>
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key="banner-loading-mode"
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.3 }}
+                          className="flex items-center gap-3.5 min-w-0 flex-1 w-full"
+                        >
+                          <span className="text-sm sm:text-base font-mono font-bold lowercase tracking-wider text-white shrink-0">
+                            loading...
+                          </span>
+                          {/* Loading tube: green inside, white animated moving like it's loading */}
+                          <LoadingTube className="h-6 sm:h-7 flex-1 max-w-sm sm:max-w-md" />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
 
                   {/* Right: Actions & Official Modal Trigger */}
@@ -431,9 +413,9 @@ export function MonthlyUpdateManager({
                     {/* View Official Announcement Details */}
                     <button
                       onClick={() => setIsOfficialModalOpen(true)}
-                      className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all border border-white/20 flex items-center gap-1.5 cursor-pointer shadow-sm hover:border-emerald-400/50"
+                      className="px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all border border-white/20 flex items-center gap-1.5 cursor-pointer shadow-sm hover:border-white/40"
                     >
-                      <Info className="w-3.5 h-3.5 text-emerald-300" />
+                      <Info className="w-3.5 h-3.5 text-zinc-300" />
                       <span>Official Notice</span>
                     </button>
 
@@ -441,10 +423,10 @@ export function MonthlyUpdateManager({
                     {isHeadOwner && (
                       <button
                         onClick={() => setShowDevControls(!showDevControls)}
-                        className="px-2.5 py-1.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900/90 text-emerald-300 text-xs font-mono font-bold border border-emerald-500/40 transition-all flex items-center gap-1 cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-300 text-xs font-mono font-bold border border-white/10 transition-all flex items-center gap-1 cursor-pointer"
                         title="Dev Controls (koke.kozkoz@gmail.com only)"
                       >
-                        <Wrench className="w-3.5 h-3.5 text-emerald-400" />
+                        <Wrench className="w-3.5 h-3.5 text-white" />
                         <span className="hidden sm:inline">Dev Tools</span>
                       </button>
                     )}
@@ -466,17 +448,17 @@ export function MonthlyUpdateManager({
                     initial={{ opacity: 0, height: 0 }}
                     animate={{ opacity: 1, height: 'auto' }}
                     exit={{ opacity: 0, height: 0 }}
-                    className="border-t border-emerald-500/30 bg-emerald-950/40 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs flex-wrap"
+                    className="border-t border-white/10 bg-zinc-900/60 px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3 text-xs flex-wrap"
                   >
-                    <div className="flex items-center gap-2 text-emerald-300 font-mono text-[11px]">
-                      <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <div className="flex items-center gap-2 text-zinc-300 font-mono text-[11px]">
+                      <ShieldCheck className="w-4 h-4 text-white shrink-0" />
                       <span>Developer Console • Authenticated as {DEV_EMAIL}</span>
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap">
                       <button
                         onClick={handleForceTriggerReminder}
-                        className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-500/40 text-[11px] font-bold transition-all flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-zinc-200 border border-white/10 text-[11px] font-bold transition-all flex items-center gap-1"
                       >
                         <RefreshCw className="w-3 h-3" />
                         Re-trigger "Can I get an update?"
@@ -486,8 +468,8 @@ export function MonthlyUpdateManager({
                         onClick={handleToggleSimulateFirst}
                         className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition-all flex items-center gap-1 ${
                           simulateFirstOfMonth
-                            ? 'bg-amber-500/30 border-amber-400 text-amber-200'
-                            : 'bg-white/5 border-white/20 text-zinc-300'
+                            ? 'bg-amber-500/20 border-amber-400 text-amber-200'
+                            : 'bg-white/5 border-white/10 text-zinc-300'
                         }`}
                       >
                         <Sparkles className="w-3 h-3" />
@@ -496,7 +478,7 @@ export function MonthlyUpdateManager({
 
                       <button
                         onClick={handleDeactivateAnnouncement}
-                        className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/40 text-[11px] font-bold transition-all flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-[11px] font-bold transition-all flex items-center gap-1"
                       >
                         <X className="w-3 h-3" />
                         Archive Announcement
@@ -514,10 +496,11 @@ export function MonthlyUpdateManager({
               >
                 <button
                   onClick={() => setIsAnnouncementMinimized(false)}
-                  className="px-3.5 py-1 rounded-full bg-zinc-900/90 border border-emerald-400/40 text-emerald-300 text-[11px] font-mono font-bold shadow-lg hover:bg-zinc-800 transition-all flex items-center gap-2 cursor-pointer animate-green-to-white-glow"
+                  className="px-4 py-2 rounded-full bg-zinc-950/95 border border-white/20 text-white text-[11px] font-mono font-bold shadow-2xl hover:bg-zinc-900 transition-all flex items-center gap-3 cursor-pointer"
                 >
-                  <Sparkles className="w-3 h-3 text-emerald-400 animate-pulse" />
-                  <span>A new updates is coming to Memuer [loading...]</span>
+                  <span className="text-white font-bold">A new updates is coming to Memuer</span>
+                  <span className="text-zinc-400 font-mono text-[10px]">loading...</span>
+                  <LoadingTube className="h-3.5 w-16" />
                   <ChevronRight className="w-3 h-3 text-zinc-400" />
                 </button>
               </motion.div>
@@ -531,10 +514,10 @@ export function MonthlyUpdateManager({
         <div className="fixed bottom-4 right-4 z-40">
           <button
             onClick={handleForceTriggerReminder}
-            className="px-3.5 py-2 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800 text-emerald-300 border border-emerald-500/40 shadow-[0_0_20px_rgba(34,197,94,0.3)] text-xs font-mono font-bold flex items-center gap-2 cursor-pointer transition-all hover:scale-105 active:scale-95"
+            className="px-3.5 py-2 rounded-2xl bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 border border-white/15 shadow-2xl text-xs font-mono font-bold flex items-center gap-2 cursor-pointer transition-all hover:scale-105 active:scale-95"
             title="Head Owner Testing: Trigger Monthly Reminder"
           >
-            <Sparkles className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
+            <Sparkles className="w-3.5 h-3.5 text-white" />
             <span>Test Update Reminder (Head Owner)</span>
           </button>
         </div>
@@ -550,22 +533,19 @@ export function MonthlyUpdateManager({
               initial={{ opacity: 0, scale: 0.92, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.92, y: 20 }}
-              className="relative w-full max-w-2xl rounded-3xl bg-zinc-950 p-[2px] animate-green-to-white-glow shadow-[0_0_60px_rgba(34,197,94,0.4)] overflow-hidden"
+              className="relative w-full max-w-2xl rounded-3xl bg-zinc-950 p-[1px] shadow-2xl overflow-hidden border border-white/15"
             >
-              <div className="relative bg-zinc-950/95 rounded-[22px] p-6 sm:p-8 flex flex-col gap-6 text-white border border-emerald-500/30 max-h-[85vh] overflow-y-auto">
+              <div className="relative bg-zinc-950/95 rounded-[23px] p-6 sm:p-8 flex flex-col gap-6 text-white max-h-[85vh] overflow-y-auto">
                 {/* Header */}
                 <div className="flex items-start justify-between gap-4 border-b border-white/10 pb-5">
                   <div className="flex items-center gap-4">
-                    <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-500/30 to-zinc-900 border border-emerald-400/50 flex items-center justify-center text-3xl shadow-inner select-none animate-green-glow-loading">
+                    <div className="w-14 h-14 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-3xl shadow-inner select-none">
                       🚀
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-mono font-black uppercase tracking-widest text-emerald-400 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30">
+                        <span className="text-[10px] font-mono font-black uppercase tracking-widest text-zinc-300 px-2 py-0.5 rounded-full bg-zinc-900 border border-white/10">
                           Official Announcement
-                        </span>
-                        <span className="text-xs text-zinc-400 font-mono">
-                          {monthlyAnnouncement?.version || "Memuer v4.5"}
                         </span>
                       </div>
                       <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight font-display mt-1">
@@ -583,36 +563,27 @@ export function MonthlyUpdateManager({
                 </div>
 
                 {/* Animated Status Bar */}
-                <div className="p-4 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 flex flex-col gap-3">
+                <div className="p-4 rounded-2xl bg-zinc-900/70 border border-white/10 flex flex-col gap-3">
                   <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2 text-emerald-300 font-mono font-bold">
-                      <span className="inline-block w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
-                      Deployment Status: [ LOADING... ]
+                    <div className="flex items-center gap-2 text-white font-mono font-bold">
+                      <span className="inline-block w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
+                      loading...
                     </div>
-                    <span className="text-zinc-400 font-mono text-[11px]">
-                      Cycle: {monthlyAnnouncement?.monthKey || `${currentMonthName} ${currentYear}`}
-                    </span>
                   </div>
 
-                  {/* Progress bar with green to white shimmer */}
-                  <div className="w-full h-2 rounded-full bg-zinc-900 overflow-hidden relative border border-white/10">
-                    <div className="h-full rounded-full w-[88%] bg-gradient-to-r from-emerald-500 via-green-300 to-white animate-green-to-white-scanline" />
-                  </div>
-                  <div className="flex justify-between text-[10px] font-mono text-zinc-400">
-                    <span>Compiling modules</span>
-                    <span className="text-emerald-300 font-bold">88% Final Validation</span>
-                  </div>
+                  {/* Clean Loading Tube: Green strictly inside, white animated moving */}
+                  <LoadingTube className="h-8 sm:h-9 w-full" />
                 </div>
 
                 {/* Announcement Message Body */}
                 <div className="space-y-4 text-zinc-300 text-sm leading-relaxed font-sans">
                   <p>
-                    Attention Memuer community: The development team has confirmed the scheduled monthly update release. Our engineering pipeline is compiling and deploying performance upgrades, security patches, and interface improvements.
+                    Attention Memuer community: The development team has confirmed the scheduled monthly update release. The update deployment is currently in progress.
                   </p>
 
                   <div className="space-y-2.5 pt-2">
-                    <h4 className="text-xs font-black uppercase tracking-wider text-emerald-400 font-mono flex items-center gap-2">
-                      <Flame className="w-3.5 h-3.5 text-emerald-400" />
+                    <h4 className="text-xs font-black uppercase tracking-wider text-zinc-300 font-mono flex items-center gap-2">
+                      <Flame className="w-3.5 h-3.5 text-white" />
                       Key Highlights in this Update:
                     </h4>
                     <ul className="space-y-2 text-xs text-zinc-300 font-mono">
@@ -621,10 +592,10 @@ export function MonthlyUpdateManager({
                         "Ultra-low latency audio/video WebRTC mesh engine",
                         "Liquid Glass & Cyber Star ambient UI enhancements",
                         "Enhanced Social+ reels, stories, and feed interactions",
-                        "Next-Gen AI Core & intelligent chat assistant upgrades"
+                        "Intelligent chat assistant & core performance upgrades"
                       ]).map((feat, idx) => (
                         <li key={idx} className="flex items-start gap-2.5 p-2 rounded-xl bg-white/5 border border-white/5">
-                          <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                          <Check className="w-3.5 h-3.5 text-zinc-300 shrink-0 mt-0.5" />
                           <span>{feat}</span>
                         </li>
                       ))}
@@ -635,13 +606,13 @@ export function MonthlyUpdateManager({
                 {/* Footer */}
                 <div className="flex items-center justify-between border-t border-white/10 pt-4 flex-wrap gap-2 text-xs">
                   <div className="flex items-center gap-2 text-zinc-400 text-[11px] font-mono">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                    <ShieldCheck className="w-4 h-4 text-white" />
                     <span>Verified Lead Developer: {DEV_EMAIL}</span>
                   </div>
 
                   <button
                     onClick={() => setIsOfficialModalOpen(false)}
-                    className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase tracking-wider transition-all shadow-md cursor-pointer"
+                    className="px-5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs uppercase tracking-wider transition-all border border-white/20 cursor-pointer"
                   >
                     Got it, can't wait!
                   </button>
