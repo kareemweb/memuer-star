@@ -45,7 +45,7 @@ export const TermsModal: React.FC<TermsModalProps> = ({
             isLuxury 
               ? 'bg-[#121212]/95 border-amber-500/30 shadow-[0_0_50px_rgba(212,175,55,0.15)] text-zinc-100'
               : isLiquid
-              ? 'liquid-glass-panel border-white/20 shadow-[0_0_50px_rgba(255,255,255,0.15)] text-white'
+              ? 'liquid-glass-card border-white/20 shadow-[0_0_50px_rgba(255,255,255,0.15)] text-white'
               : 'bg-slate-900/95 border-white/10 shadow-indigo-950/60 text-white'
           }`}
         >

@@ -120,6 +120,28 @@
             "theme": { "type": "string" },
             "createdAt": { "type": "number" }
           }
+        },
+        "monthlyUpdateReminder": {
+          "type": "object",
+          "properties": {
+            "lastPromptedMonth": { "type": "string" },
+            "status": { "type": "string" },
+            "updatedAt": { "type": "string" }
+          }
+        },
+        "monthlyUpdateAnnouncement": {
+          "type": "object",
+          "properties": {
+            "active": { "type": "boolean" },
+            "title": { "type": "string" },
+            "status": { "type": "string" },
+            "subtitle": { "type": "string" },
+            "monthKey": { "type": "string" },
+            "version": { "type": "string" },
+            "createdAt": { "type": "number" },
+            "createdBy": { "type": "string" },
+            "features": { "type": "array", "items": { "type": "string" } }
+          }
         }
       }
     },

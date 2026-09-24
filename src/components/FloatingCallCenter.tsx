@@ -75,12 +75,12 @@ export function FloatingCallCenter({ currentUser, isAr, onClose }: Props) {
       case 'liquidglass':
       default:
         return {
-          container: 'border-cyan-500/30 bg-[#020712] shadow-[0_10px_40px_rgba(6,182,212,0.25)]',
-          headerBg: 'bg-cyan-950/60 border-cyan-500/20',
+          container: 'liquid-glass-card border-cyan-500/30 text-cyan-50 shadow-[0_10px_40px_rgba(6,182,212,0.25)]',
+          headerBg: 'bg-cyan-950/40 border-cyan-500/20',
           dot: 'bg-cyan-400',
           title: 'text-cyan-300',
           buttonText: 'text-cyan-300 hover:bg-cyan-500/20',
-          contentBg: 'from-[#020712] to-cyan-950/30'
+          contentBg: 'from-[#020712]/60 to-cyan-950/30'
         };
     }
   };

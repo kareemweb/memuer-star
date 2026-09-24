@@ -764,6 +764,35 @@ export function CallCenterCallScreen({ currentUser, isAr, onClose }: CallCenterC
                 : 'Notice: This call may be recorded for quality purposes'}
             </span>
           </div>
+
+          {/* Live Dispatcher Broadcast Notice Banner */}
+          {config.broadcastNoticeActive && (
+            <motion.div
+              initial={{ opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              className={`w-full p-2.5 rounded-2xl border text-xs font-semibold shadow-lg flex items-start gap-2.5 text-left ${
+                config.broadcastNoticeType === 'emergency'
+                  ? 'bg-red-500/20 border-red-500/50 text-red-200 shadow-red-500/20'
+                  : config.broadcastNoticeType === 'warning'
+                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-200 shadow-amber-500/20'
+                  : 'bg-cyan-500/20 border-cyan-500/50 text-cyan-200 shadow-cyan-500/20'
+              }`}
+            >
+              <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${
+                config.broadcastNoticeType === 'emergency' ? 'text-red-400 animate-bounce' : 'text-amber-400 animate-pulse'
+              }`} />
+              <div className="flex-1 min-w-0">
+                <span className="text-[10px] font-black uppercase tracking-wider block opacity-80">
+                  {selectedLanguage === 'ar' ? 'إعلان رسمي من مركز الاتصال:' : 'Official Call Center Announcement:'}
+                </span>
+                <p className="text-xs leading-relaxed break-words font-medium mt-0.5">
+                  {selectedLanguage === 'ar' 
+                    ? (config.broadcastNoticeTextAr || config.broadcastNoticeTextEn || 'تنبيه: نعتذر عن أي تأخير نظراً لارتفاع حجم الاتصالات.')
+                    : (config.broadcastNoticeTextEn || config.broadcastNoticeTextAr || 'Notice: Higher than normal call volume. Thank you for your patience.')}
+                </p>
+              </div>
+            </motion.div>
+          )}
         </div>
 
         {/* Profile Avatar / Call Visualizer */}

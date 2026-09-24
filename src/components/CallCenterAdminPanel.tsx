@@ -5,13 +5,14 @@ import {
   PhoneOff, RefreshCw, Radio, Sparkles, Upload, Trash2, Headphones,
   Users, CheckCircle2, PhoneIncoming, MessageSquare, Globe, Settings,
   Minimize2, Maximize2, ChevronDown, ChevronUp, Disc, Download, Search, FileAudio, Delete,
-  ShieldCheck, Send, Shield, LogOut, Star
+  ShieldCheck, Send, Shield, LogOut, Star, BarChart3, ThumbsUp, Activity,
+  Sliders, Bell, Volume1, FileSpreadsheet
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { doc, setDoc, getDoc, updateDoc, onSnapshot, collection, query, orderBy, limit, arrayUnion, deleteDoc } from 'firebase/firestore';
 import { UserProfile } from '../types';
-import { HoldMusicSynthesizer, stopSpeechSynthesis } from '../lib/callCenterAudio';
+import { HoldMusicSynthesizer, stopSpeechSynthesis, playAgentCueTone, playDTMFTone } from '../lib/callCenterAudio';
 import { 
   ensureMemuerSupportProfile, 
   sendUndercoverMessage, 
@@ -40,8 +41,24 @@ export interface CallCenterConfigData {
   holdMusicKey?: string;
   customHoldMusicUrl?: string;
   customHoldMusicName?: string;
+  // Live Broadcast & Emergency Alerts
+  broadcastNoticeActive?: boolean;
+  broadcastNoticeTextAr?: string;
+  broadcastNoticeTextEn?: string;
+  broadcastNoticeType?: 'info' | 'warning' | 'emergency';
   updatedAt?: string;
   updatedBy?: string;
+}
+
+export interface CallCenterRatingRecord {
+  id: string;
+  callerUid: string;
+  callerName: string;
+  callerPhoto?: string;
+  rating: number;
+  feedbackText?: string;
+  chatId?: string;
+  createdAt: string;
 }
 
 export interface CallCenterCallRecord {
@@ -91,7 +108,7 @@ interface CallCenterAdminPanelProps {
 }
 
 export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCenterAdminPanelProps) {
-  const [activeTab, setActiveTab] = useState<'queue' | 'greeting' | 'music' | 'prompts' | 'history' | 'recordings' | 'undercover'>('queue');
+  const [activeTab, setActiveTab] = useState<'queue' | 'greeting' | 'music' | 'prompts' | 'history' | 'recordings' | 'undercover' | 'analytics' | 'soundboard'>('queue');
   
   // Undercover Support (memuer-support) states
   const [selectedUndercoverCaller, setSelectedUndercoverCaller] = useState<{
@@ -114,6 +131,19 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
   const [sendingUndercover, setSendingUndercover] = useState(false);
   const [endingChatSession, setEndingChatSession] = useState(false);
   const [undercoverStatusMsg, setUndercoverStatusMsg] = useState<string | null>(null);
+
+  // Quality Assurance & Ratings Analytics states
+  const [ratings, setRatings] = useState<CallCenterRatingRecord[]>([]);
+  const [selectedRatingFilter, setSelectedRatingFilter] = useState<number | 'all'>('all');
+
+  // Live Broadcast & Emergency Alerts states
+  const [broadcastInputAr, setBroadcastInputAr] = useState('');
+  const [broadcastInputEn, setBroadcastInputEn] = useState('');
+  const [broadcastType, setBroadcastType] = useState<'info' | 'warning' | 'emergency'>('warning');
+  const [broadcastActive, setBroadcastActive] = useState(false);
+  const [savingBroadcast, setSavingBroadcast] = useState(false);
+  const [broadcastSaveStatus, setBroadcastSaveStatus] = useState<string | null>(null);
+
   const [config, setConfig] = useState<CallCenterConfigData>({
     langPromptText: 'للغة العربية اضغط رقم 1, For English press 2',
     greetingTextAr: 'مرحباً بك في مركز اتصال ميمور. اضغط 1 للإبلاغ عن إساءة مستخدمين، أو اضغط 2 للإبلاغ عن مشكلة في التطبيق.',
@@ -286,12 +316,110 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
           setCustomMusicUrlPreview(customMusicUrl);
           setCustomMusicNamePreview(data.customHoldMusicName || 'Custom_Hold_Music.mp3');
         }
+
+        // Sync Broadcast Notice
+        setBroadcastInputAr(data.broadcastNoticeTextAr || '');
+        setBroadcastInputEn(data.broadcastNoticeTextEn || '');
+        setBroadcastType(data.broadcastNoticeType || 'warning');
+        setBroadcastActive(!!data.broadcastNoticeActive);
       }
     }, (err) => {
       console.warn("Call center config sync error:", err);
     });
     return () => unsub();
   }, []);
+
+  // Sync Customer Ratings & QA Feedback
+  useEffect(() => {
+    if (!db) return;
+    const q = query(
+      collection(db, 'call_center_ratings'),
+      orderBy('createdAt', 'desc'),
+      limit(100)
+    );
+    const unsub = onSnapshot(q, (snap) => {
+      const list: CallCenterRatingRecord[] = [];
+      snap.forEach((d) => {
+        list.push({ id: d.id, ...d.data() } as CallCenterRatingRecord);
+      });
+      setRatings(list);
+    }, (err) => {
+      console.warn("Call center ratings sync notice:", err);
+    });
+    return () => unsub();
+  }, []);
+
+  // Save or toggle Call Center Urgent Announcement
+  const handleSaveBroadcast = async (overrideActive?: boolean) => {
+    if (!db) return;
+    setSavingBroadcast(true);
+    try {
+      const nextActive = overrideActive !== undefined ? overrideActive : broadcastActive;
+      await updateDoc(doc(db, 'call_center_config', 'default'), {
+        broadcastNoticeActive: nextActive,
+        broadcastNoticeTextAr: broadcastInputAr.trim(),
+        broadcastNoticeTextEn: broadcastInputEn.trim(),
+        broadcastNoticeType: broadcastType,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser.displayName || 'admin'
+      });
+      setBroadcastActive(nextActive);
+      setBroadcastSaveStatus(isAr ? 'تم تحديث ونشر الإعلان العام فورياً ✓' : 'Broadcast announcement updated live ✓');
+      setTimeout(() => setBroadcastSaveStatus(null), 3500);
+    } catch (err: any) {
+      console.error("Failed to save broadcast notice:", err);
+      setBroadcastSaveStatus(isAr ? 'تعذر حفظ الإعلان العام' : 'Failed to update broadcast');
+      setTimeout(() => setBroadcastSaveStatus(null), 3000);
+    } finally {
+      setSavingBroadcast(false);
+    }
+  };
+
+  // Export QA & Analytics Report as JSON
+  const handleExportAnalyticsReport = () => {
+    const totalCount = ratings.length;
+    const avgScore = totalCount > 0 
+      ? (ratings.reduce((acc, r) => acc + (r.rating || 5), 0) / totalCount).toFixed(2)
+      : '5.00';
+    const csatPercent = totalCount > 0
+      ? Math.round((ratings.filter(r => r.rating >= 4).length / totalCount) * 100)
+      : 100;
+
+    const report = {
+      reportTitle: "Memuer Call Center QA & Analytics Summary",
+      generatedAt: new Date().toISOString(),
+      generatedBy: currentUser.displayName || currentUser.email,
+      kpis: {
+        totalCallsLogged: calls.length,
+        answeredCalls: calls.filter(c => c.status === 'answered' || c.status === 'ended').length,
+        missedOrRejectedCalls: calls.filter(c => c.status === 'rejected').length,
+        totalCustomerRatings: totalCount,
+        averageCSATRating: avgScore,
+        satisfactionRatePercent: `${csatPercent}%`,
+        ratingsBreakdown: {
+          fiveStars: ratings.filter(r => r.rating === 5).length,
+          fourStars: ratings.filter(r => r.rating === 4).length,
+          threeStars: ratings.filter(r => r.rating === 3).length,
+          twoStars: ratings.filter(r => r.rating === 2).length,
+          oneStar: ratings.filter(r => r.rating === 1).length,
+        }
+      },
+      customerFeedbackStream: ratings.map(r => ({
+        callerName: r.callerName,
+        ratingStars: r.rating,
+        feedback: r.feedbackText,
+        createdAt: r.createdAt
+      }))
+    };
+
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `memuer_callcenter_qa_report_${Date.now()}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   // Sync Live Calls Queue
   const prevQueuedRef = useRef<number>(0);
@@ -1193,6 +1321,40 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
           {callersList.length > 0 && (
             <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/30 text-emerald-300 text-[10px] font-black border border-emerald-500/40">
               {callersList.length}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab('analytics')}
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            activeTab === 'analytics'
+              ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-yellow-500 text-black shadow-lg shadow-amber-500/25 font-black'
+              : 'bg-white/5 text-slate-300 hover:bg-white/10'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4 text-amber-300" />
+          <span>{isAr ? 'التحليلات ومراقبة الجودة (CSAT QA)' : 'Analytics & CSAT'}</span>
+          {ratings.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded-full bg-amber-400 text-black text-[10px] font-black">
+              ⭐ {(ratings.reduce((acc, r) => acc + (r.rating || 5), 0) / ratings.length).toFixed(1)}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => setActiveTab('soundboard')}
+          className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+            activeTab === 'soundboard'
+              ? 'bg-gradient-to-r from-cyan-600 via-sky-600 to-indigo-600 text-white shadow-lg shadow-cyan-500/25 border border-cyan-400/40'
+              : 'bg-white/5 text-slate-300 hover:bg-white/10'
+          }`}
+        >
+          <Volume2 className="w-4 h-4 text-cyan-400" />
+          <span>{isAr ? 'لوحة المؤثرات الصوتية والبث العام' : 'Soundboard & Broadcast'}</span>
+          {broadcastActive && (
+            <span className="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[9px] font-black uppercase animate-pulse">
+              LIVE
             </span>
           )}
         </button>
@@ -2467,6 +2629,613 @@ export function CallCenterAdminPanel({ currentUser, isAr, isFloating }: CallCent
                   </form>
                 </>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 8: QUALITY ASSURANCE & CSAT RATINGS ANALYTICS */}
+      {activeTab === 'analytics' && (
+        <div className="space-y-6">
+          {/* Header & KPI Summary */}
+          <div className="bg-gradient-to-r from-amber-500/10 via-orange-500/10 to-yellow-500/10 border border-amber-500/30 rounded-2xl p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-amber-400" />
+                <h3 className="text-base font-black text-white">
+                  {isAr ? 'مركز مؤشرات الجودة ورضا المتصلين (CSAT & QA Dashboard)' : 'Call Center Quality & CSAT Analytics'}
+                </h3>
+                <span className="px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-mono font-bold border border-amber-400/30">
+                  LIVE
+                </span>
+              </div>
+              <p className="text-xs text-slate-300 mt-1 max-w-xl">
+                {isAr
+                  ? 'مراقبة تقييمات المتصلين المباشرة، قياس جودة خدمة طاقم الدعم، وتحليل مؤشرات الأداء اللحظية.'
+                  : 'Monitor real-time caller satisfaction, track agent response quality, and export audit reports.'}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleExportAnalyticsReport}
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-black font-black text-xs flex items-center gap-1.5 shadow-lg shadow-amber-500/20 transition-all cursor-pointer"
+              >
+                <FileSpreadsheet className="w-4 h-4" />
+                <span>{isAr ? 'تصدير التقرير (JSON)' : 'Export QA Report'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Metric Cards Grid */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* CSAT Score Card */}
+            <div className="bg-white/5 border border-white/10 hover:border-amber-500/40 rounded-2xl p-4 transition-all flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-400">
+                  {isAr ? 'متوسط التقييم العام' : 'Average CSAT Score'}
+                </span>
+                <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+              </div>
+              <div className="mt-3 flex items-baseline gap-2">
+                <span className="text-3xl font-black font-mono text-amber-300">
+                  {ratings.length > 0 
+                    ? (ratings.reduce((acc, r) => acc + (r.rating || 5), 0) / ratings.length).toFixed(1)
+                    : '5.0'}
+                </span>
+                <span className="text-xs text-slate-400 font-mono">/ 5.0</span>
+              </div>
+              <div className="mt-2 flex items-center gap-1 text-[11px] text-amber-400/90 font-medium">
+                <ThumbsUp className="w-3 h-3" />
+                <span>
+                  {ratings.length > 0
+                    ? `${Math.round((ratings.filter(r => r.rating >= 4).length / ratings.length) * 100)}% ${isAr ? 'معدل الرضا العام' : 'Satisfaction Rate'}`
+                    : (isAr ? '100% تقييم إيجابي ممتاز' : '100% Positive Feedback')}
+                </span>
+              </div>
+            </div>
+
+            {/* Total Ratings Count */}
+            <div className="bg-white/5 border border-white/10 hover:border-emerald-500/40 rounded-2xl p-4 transition-all flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-400">
+                  {isAr ? 'إجمالي التقييمات المستلمة' : 'Total Feedbacks'}
+                </span>
+                <MessageSquare className="w-4 h-4 text-emerald-400" />
+              </div>
+              <div className="mt-3">
+                <span className="text-3xl font-black font-mono text-emerald-300">
+                  {ratings.length}
+                </span>
+              </div>
+              <div className="mt-2 text-[11px] text-slate-400 font-medium">
+                {isAr ? 'تقييمات مأخوذة بعد إنهاء المحادثة' : 'Collected via post-session rating prompt'}
+              </div>
+            </div>
+
+            {/* Total Calls Handled */}
+            <div className="bg-white/5 border border-white/10 hover:border-blue-500/40 rounded-2xl p-4 transition-all flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-400">
+                  {isAr ? 'المكالمات المنفذة' : 'Processed Calls'}
+                </span>
+                <PhoneIncoming className="w-4 h-4 text-blue-400" />
+              </div>
+              <div className="mt-3 flex items-baseline gap-2">
+                <span className="text-3xl font-black font-mono text-blue-300">
+                  {calls.filter(c => c.status === 'answered' || c.status === 'ended').length}
+                </span>
+                <span className="text-xs text-slate-400">
+                  {isAr ? `من أصل ${calls.length}` : `of ${calls.length} total`}
+                </span>
+              </div>
+              <div className="mt-2 text-[11px] text-blue-300 font-medium">
+                {calls.length > 0 
+                  ? `${Math.round((calls.filter(c => c.status === 'answered' || c.status === 'ended').length / calls.length) * 100)}% ${isAr ? 'نسبة الرد والاستجابة' : 'Answer Rate'}`
+                  : (isAr ? 'جاهز لاستقبال الاتصالات' : 'Ready for incoming traffic')}
+              </div>
+            </div>
+
+            {/* High Priority / Abuse Reports */}
+            <div className="bg-white/5 border border-white/10 hover:border-rose-500/40 rounded-2xl p-4 transition-all flex flex-col justify-between">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-400">
+                  {isAr ? 'بلاغات الإساءة (خيار 1)' : 'Abuse Reports (Opt 1)'}
+                </span>
+                <ShieldAlert className="w-4 h-4 text-rose-400" />
+              </div>
+              <div className="mt-3">
+                <span className="text-3xl font-black font-mono text-rose-300">
+                  {calls.filter(c => c.selectedOption === 1).length}
+                </span>
+              </div>
+              <div className="mt-2 text-[11px] text-slate-400 font-medium">
+                {isAr ? 'بلاغات أولوية عليا تم استقبالها' : 'High priority abuse flags'}
+              </div>
+            </div>
+          </div>
+
+          {/* Rating Distribution Progress Bars */}
+          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              {isAr ? 'توزيع النجوم ومستويات الرضا' : 'Rating Star Distribution'}
+            </h4>
+
+            <div className="space-y-2.5">
+              {[5, 4, 3, 2, 1].map((stars) => {
+                const count = ratings.filter(r => r.rating === stars).length;
+                const pct = ratings.length > 0 ? Math.round((count / ratings.length) * 100) : 0;
+                return (
+                  <div key={stars} className="flex items-center gap-3 text-xs">
+                    <span className="w-14 font-mono font-bold text-amber-300 flex items-center gap-1 shrink-0">
+                      <span>{stars}</span>
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    </span>
+
+                    <div className="flex-1 h-2.5 rounded-full bg-white/10 overflow-hidden relative">
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${pct}%` }}
+                        transition={{ duration: 0.8 }}
+                        className={`h-full rounded-full ${
+                          stars >= 4 ? 'bg-gradient-to-r from-amber-400 to-yellow-500' :
+                          stars === 3 ? 'bg-gradient-to-r from-blue-400 to-cyan-500' :
+                          'bg-gradient-to-r from-rose-500 to-red-600'
+                        }`}
+                      />
+                    </div>
+
+                    <span className="w-12 text-right font-mono text-slate-300 font-bold shrink-0">
+                      {count} ({pct}%)
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Customer Reviews & Feedback Stream */}
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                <Activity className="w-3.5 h-3.5 text-amber-400" />
+                <span>{isAr ? 'سجل تقييمات المتصلين المباشرة' : 'Live Customer Feedback Stream'}</span>
+              </h4>
+
+              {/* Star Filter Tabs */}
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {(['all', 5, 4, 3, 2, 1] as const).map((filterVal) => (
+                  <button
+                    key={String(filterVal)}
+                    onClick={() => setSelectedRatingFilter(filterVal)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      selectedRatingFilter === filterVal
+                        ? 'bg-amber-400 text-black shadow'
+                        : 'bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    {filterVal === 'all' 
+                      ? (isAr ? 'الكل' : 'All') 
+                      : `${filterVal}★`}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Ratings List */}
+            {ratings.length === 0 ? (
+              <div className="bg-white/5 border border-white/10 rounded-2xl p-8 text-center space-y-2">
+                <Star className="w-10 h-10 text-slate-600 mx-auto" />
+                <p className="text-xs text-slate-400 font-medium">
+                  {isAr 
+                    ? 'لم يتم تسجيل أي تقييمات بعد. ستظهر هنا فور إرسال المتصلين لتقييماتهم بعد إنهاء المكالمة أو المحادثة!'
+                    : 'No customer feedback received yet. New ratings will stream here live when callers end their chat!'}
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {ratings
+                  .filter(r => selectedRatingFilter === 'all' || r.rating === selectedRatingFilter)
+                  .map((ratingItem) => (
+                    <motion.div
+                      key={ratingItem.id}
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="bg-white/5 border border-white/10 hover:border-white/20 rounded-2xl p-4 transition-all flex flex-col justify-between gap-3 shadow-md"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center font-black text-xs text-white uppercase overflow-hidden border border-white/20 shrink-0">
+                            {ratingItem.callerPhoto ? (
+                              <img src={ratingItem.callerPhoto} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              ratingItem.callerName.charAt(0)
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <h5 className="text-xs font-bold text-white truncate">
+                              {ratingItem.callerName}
+                            </h5>
+                            <span className="text-[10px] text-slate-400 font-mono block">
+                              {new Date(ratingItem.createdAt).toLocaleString(isAr ? 'ar-SA' : 'en-US')}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Stars Pill */}
+                        <div className="flex items-center gap-0.5 px-2 py-1 rounded-full bg-amber-400/10 border border-amber-400/30 text-amber-300 shrink-0">
+                          {Array.from({ length: ratingItem.rating || 5 }).map((_, i) => (
+                            <Star key={i} className="w-3 h-3 fill-amber-400 text-amber-400" />
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Feedback Text */}
+                      <p className="text-xs text-slate-300 bg-black/20 p-2.5 rounded-xl border border-white/5 leading-relaxed font-sans">
+                        {ratingItem.feedbackText || (isAr ? 'تقييم خدمة الدعم الفني لمركز الاتصال' : 'Call center service feedback')}
+                      </p>
+
+                      {/* Quick Contact Via Undercover Support */}
+                      <div className="flex items-center justify-end pt-1">
+                        <button
+                          onClick={() => {
+                            setSelectedUndercoverCaller({
+                              uid: ratingItem.callerUid,
+                              displayName: ratingItem.callerName,
+                              photoURL: ratingItem.callerPhoto,
+                              callCount: 1,
+                              lastCallTime: ratingItem.createdAt
+                            });
+                            setActiveTab('undercover');
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-[11px] font-bold flex items-center gap-1.5 transition-all cursor-pointer"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          <span>{isAr ? 'رد باسم memuer-support' : 'Reply via memuer-support'}</span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 9: TELECOM OPERATOR SOUNDBOARD & EMERGENCY BROADCAST */}
+      {activeTab === 'soundboard' && (
+        <div className="space-y-6">
+          {/* Section 1: Dispatcher Soundboard Chimes */}
+          <div className="bg-gradient-to-r from-cyan-500/10 via-sky-500/10 to-indigo-500/10 border border-cyan-500/30 rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <Volume2 className="w-5 h-5 text-cyan-400" />
+                  <h3 className="text-base font-black text-white">
+                    {isAr ? 'لوحة مؤثرات ونغمات المأمور الفورية (Operator Soundboard)' : 'Operator Telecom Audio Soundboard'}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-300 mt-1">
+                  {isAr
+                    ? 'تشغيل إشارات ونغمات سنترال نقية وفورية عبر Web Audio API للتواصل الصوتي والتنبيه أثناء إدارة المكالمات.'
+                    : 'Instant zero-latency Web Audio API telecom chimes for agent signaling during active calls.'}
+                </p>
+              </div>
+            </div>
+
+            {/* Soundboard Buttons */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => playAgentCueTone('connect')}
+                className="p-3.5 rounded-xl bg-white/5 hover:bg-cyan-500/20 border border-cyan-500/30 hover:border-cyan-400 text-left transition-all cursor-pointer group shadow-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <Bell className="w-5 h-5 text-cyan-400 group-hover:scale-110 transition-transform" />
+                  <span className="text-[10px] font-mono font-bold text-cyan-300 px-1.5 py-0.5 rounded bg-cyan-400/10">
+                    C5-E5-G5
+                  </span>
+                </div>
+                <h5 className="text-xs font-bold text-white mt-2">
+                  {isAr ? 'نغمة التوصيل والرد' : 'Agent Connect Chime'}
+                </h5>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  {isAr ? 'نغمة ترحيب ثلاثية صاعدة' : 'Ascending 3-tone cheerful welcome'}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => playAgentCueTone('hold')}
+                className="p-3.5 rounded-xl bg-white/5 hover:bg-amber-500/20 border border-amber-500/30 hover:border-amber-400 text-left transition-all cursor-pointer group shadow-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <Pause className="w-5 h-5 text-amber-400 group-hover:scale-110 transition-transform" />
+                  <span className="text-[10px] font-mono font-bold text-amber-300 px-1.5 py-0.5 rounded bg-amber-400/10">
+                    A4-C#5
+                  </span>
+                </div>
+                <h5 className="text-xs font-bold text-white mt-2">
+                  {isAr ? 'نغمة تحويل الانتظار' : 'Hold Reminder Tone'}
+                </h5>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  {isAr ? 'نغمة دافئة عند تعليق المكالمة' : 'Soft warm double chime'}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => playAgentCueTone('priority')}
+                className="p-3.5 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-rose-500/30 hover:border-rose-400 text-left transition-all cursor-pointer group shadow-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <AlertTriangle className="w-5 h-5 text-rose-400 group-hover:scale-110 transition-transform animate-pulse" />
+                  <span className="text-[10px] font-mono font-bold text-rose-300 px-1.5 py-0.5 rounded bg-rose-400/10">
+                    PULSE
+                  </span>
+                </div>
+                <h5 className="text-xs font-bold text-white mt-2">
+                  {isAr ? 'إنذار الأولوية والطارئ' : 'Priority Pulse Alarm'}
+                </h5>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  {isAr ? 'نبضات تحذيرية عاجلة' : 'High urgency warning pulses'}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => playAgentCueTone('verified')}
+                className="p-3.5 rounded-xl bg-white/5 hover:bg-emerald-500/20 border border-emerald-500/30 hover:border-emerald-400 text-left transition-all cursor-pointer group shadow-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <ShieldCheck className="w-5 h-5 text-emerald-400 group-hover:scale-110 transition-transform" />
+                  <span className="text-[10px] font-mono font-bold text-emerald-300 px-1.5 py-0.5 rounded bg-emerald-400/10">
+                    SWEEP
+                  </span>
+                </div>
+                <h5 className="text-xs font-bold text-white mt-2">
+                  {isAr ? 'تأكيد الهوية الرقمية' : 'Digital Verified Ping'}
+                </h5>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  {isAr ? 'إشارة رقمية لتأكيد المصادقة' : 'Fast security verification sweep'}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => playAgentCueTone('resolved')}
+                className="p-3.5 rounded-xl bg-white/5 hover:bg-yellow-500/20 border border-yellow-500/30 hover:border-yellow-400 text-left transition-all cursor-pointer group shadow-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <CheckCircle2 className="w-5 h-5 text-yellow-400 group-hover:scale-110 transition-transform" />
+                  <span className="text-[10px] font-mono font-bold text-yellow-300 px-1.5 py-0.5 rounded bg-yellow-400/10">
+                    CHORD
+                  </span>
+                </div>
+                <h5 className="text-xs font-bold text-white mt-2">
+                  {isAr ? 'نغمة حل الطلب بنجاح' : 'Resolution Victory Chord'}
+                </h5>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  {isAr ? 'نغمة عزف كورد C Major' : 'Ascending C Major chord arpeggio'}
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => playAgentCueTone('alert')}
+                className="p-3.5 rounded-xl bg-white/5 hover:bg-purple-500/20 border border-purple-500/30 hover:border-purple-400 text-left transition-all cursor-pointer group shadow-sm"
+              >
+                <div className="flex items-center justify-between">
+                  <Radio className="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform" />
+                  <span className="text-[10px] font-mono font-bold text-purple-300 px-1.5 py-0.5 rounded bg-purple-400/10">
+                    800 Hz
+                  </span>
+                </div>
+                <h5 className="text-xs font-bold text-white mt-2">
+                  {isAr ? 'تنبيه لفت الانتباه' : 'General Attention Ping'}
+                </h5>
+                <p className="text-[10px] text-slate-400 mt-0.5">
+                  {isAr ? 'صافرة لطيفة للإشعار' : 'Clean sine wave notification ping'}
+                </p>
+              </button>
+            </div>
+          </div>
+
+          {/* Section 2: DTMF Matrix Tone Generator Pad */}
+          <div className="bg-white/5 border border-white/10 rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Sliders className="w-4 h-4 text-cyan-400" />
+                  <span>{isAr ? 'جهاز اختبار نغمات الهاتف المزدوجة (DTMF Tone Matrix)' : 'DTMF Dual-Tone Dialpad Matrix'}</span>
+                </h4>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {isAr ? 'توليد نغمات التردد المعياري للمكالمات الدولية (ITU-T Q.23)' : 'Test telecommunication frequency signaling tones'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5 max-w-xs mx-auto pt-1">
+              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].map((keyDigit) => (
+                <button
+                  key={keyDigit}
+                  type="button"
+                  onClick={() => playDTMFTone(keyDigit)}
+                  className="p-3 rounded-xl bg-white/5 hover:bg-cyan-500/20 border border-white/10 hover:border-cyan-400/50 text-white font-mono text-lg font-black flex items-center justify-center transition-all cursor-pointer active:scale-90 shadow-sm"
+                >
+                  {keyDigit}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Section 3: Live Broadcast & Emergency Alerts Studio */}
+          <div className="bg-gradient-to-r from-red-500/10 via-amber-500/10 to-orange-500/10 border border-red-500/30 rounded-2xl p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="w-5 h-5 text-red-400 animate-pulse" />
+                  <h3 className="text-base font-black text-white">
+                    {isAr ? 'نظام البث العاجل للمتصلين (Live Call Center Broadcast)' : 'Live Caller Broadcast Studio'}
+                  </h3>
+                </div>
+                <p className="text-xs text-slate-300 mt-1 max-w-xl">
+                  {isAr
+                    ? 'نشر شريط تنبيه مباشر يظهر في أعلى شاشة المكالمة لجميع المتصلين في الوقت الفعلي أثناء الانتظار أو الاتصال.'
+                    : 'Broadcast urgent announcements directly onto every incoming caller’s screen in real-time.'}
+                </p>
+              </div>
+
+              {/* Broadcast ON / OFF Toggle */}
+              <button
+                type="button"
+                onClick={() => handleSaveBroadcast(!broadcastActive)}
+                disabled={savingBroadcast}
+                className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition-all cursor-pointer shrink-0 shadow-lg ${
+                  broadcastActive
+                    ? 'bg-red-500 text-white shadow-red-500/30 animate-pulse'
+                    : 'bg-white/10 hover:bg-white/20 text-slate-300 border border-white/20'
+                }`}
+              >
+                <Radio className={`w-4 h-4 ${broadcastActive ? 'animate-spin' : ''}`} />
+                <span>
+                  {broadcastActive
+                    ? (isAr ? '● البث مفعل ومباشر للمتصلين' : '● BROADCAST ACTIVE LIVE')
+                    : (isAr ? '○ البث العام متوقف (تفعيل)' : '○ Broadcast Inactive (Turn ON)')}
+                </span>
+              </button>
+            </div>
+
+            {/* Banner Severity Type Select */}
+            <div className="space-y-1.5 pt-1">
+              <label className="text-xs font-bold text-slate-300">
+                {isAr ? 'نوع التنبيه وألوان الشارة:' : 'Alert Severity Style:'}
+              </label>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBroadcastType('warning')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    broadcastType === 'warning'
+                      ? 'bg-amber-500 text-black shadow-lg shadow-amber-500/20 font-black'
+                      : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10'
+                  }`}
+                >
+                  <span>⚠️</span>
+                  <span>{isAr ? 'تنبيه ذروة وضغط (Amber)' : 'Warning / High Volume (Amber)'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setBroadcastType('emergency')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    broadcastType === 'emergency'
+                      ? 'bg-red-500 text-white shadow-lg shadow-red-500/30 font-black'
+                      : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10'
+                  }`}
+                >
+                  <span>🚨</span>
+                  <span>{isAr ? 'طوارئ وصيانة عاجلة (Red)' : 'Emergency / System Alert (Red)'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setBroadcastType('info')}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                    broadcastType === 'info'
+                      ? 'bg-cyan-500 text-black shadow-lg shadow-cyan-500/20 font-black'
+                      : 'bg-white/5 hover:bg-white/10 text-slate-300 border border-white/10'
+                  }`}
+                >
+                  <span>ℹ️</span>
+                  <span>{isAr ? 'تنويه عام وإرشادات (Cyan)' : 'Info / Guidance (Cyan)'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Bilingual Inputs */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{isAr ? 'نص التنبيه بالعربية:' : 'Arabic Broadcast Text:'}</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={broadcastInputAr}
+                  onChange={(e) => setBroadcastInputAr(e.target.value)}
+                  placeholder="نواجه ضغط مكالمات غير معتاد - سيتم الرد خلال دقائق، شكراً لصبركم..."
+                  className="w-full bg-black/30 border border-white/15 focus:border-amber-400 rounded-xl p-3 text-xs text-white placeholder-slate-500 outline-none transition-all resize-none font-sans"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-blue-400" />
+                  <span>{isAr ? 'نص التنبيه بالإنجليزية:' : 'English Broadcast Text:'}</span>
+                </label>
+                <textarea
+                  rows={2}
+                  value={broadcastInputEn}
+                  onChange={(e) => setBroadcastInputEn(e.target.value)}
+                  placeholder="We are experiencing higher than normal call volume. Thank you for your patience..."
+                  className="w-full bg-black/30 border border-white/15 focus:border-blue-400 rounded-xl p-3 text-xs text-white placeholder-slate-500 outline-none transition-all resize-none font-sans"
+                />
+              </div>
+            </div>
+
+            {/* Real-time Preview Banner */}
+            <div className="space-y-1.5 pt-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                {isAr ? 'معاينة مباشرة كما يراها المتصل:' : 'Live Preview (How callers see it):'}
+              </span>
+              <div className={`p-3 rounded-2xl border text-xs font-semibold shadow-lg flex items-start gap-2.5 ${
+                broadcastType === 'emergency'
+                  ? 'bg-red-500/20 border-red-500/50 text-red-200'
+                  : broadcastType === 'warning'
+                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-200'
+                  : 'bg-cyan-500/20 border-cyan-500/50 text-cyan-200'
+              }`}>
+                <AlertTriangle className={`w-4 h-4 shrink-0 mt-0.5 ${
+                  broadcastType === 'emergency' ? 'text-red-400 animate-bounce' : 'text-amber-400 animate-pulse'
+                }`} />
+                <div className="flex-1 min-w-0">
+                  <span className="text-[10px] font-black uppercase tracking-wider block opacity-75">
+                    {isAr ? 'إعلان رسمي من مركز الاتصال:' : 'Official Call Center Announcement:'}
+                  </span>
+                  <p className="text-xs leading-relaxed font-medium mt-0.5">
+                    {isAr 
+                      ? (broadcastInputAr || 'نواجه ضغط مكالمات غير معتاد - سيتم الرد خلال دقائق...')
+                      : (broadcastInputEn || 'We are experiencing higher than normal call volume...')}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Save Button & Status */}
+            <div className="flex items-center justify-between pt-2">
+              <div>
+                {broadcastSaveStatus && (
+                  <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5 animate-pulse">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>{broadcastSaveStatus}</span>
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleSaveBroadcast()}
+                disabled={savingBroadcast}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-black text-xs flex items-center gap-2 shadow-lg shadow-cyan-600/30 transition-all cursor-pointer"
+              >
+                {savingBroadcast ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Check className="w-4 h-4" />
+                )}
+                <span>{isAr ? 'حفظ ونشر البث الآن' : 'Save & Broadcast Live'}</span>
+              </button>
             </div>
           </div>
         </div>

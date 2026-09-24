@@ -141,3 +141,22 @@ export interface FriendRequest {
   createdAt: any;
   senderProfile?: UserProfile;
 }
+
+export interface MonthlyUpdateAnnouncement {
+  active: boolean;
+  title: string;
+  status: 'loading' | 'ready';
+  subtitle?: string;
+  monthKey?: string;
+  version?: string;
+  createdAt: number;
+  createdBy?: string;
+  features?: string[];
+}
+
+export interface MonthlyUpdateReminder {
+  lastPromptedMonth?: string;
+  status?: 'dismissed' | 'announced' | 'pending';
+  updatedAt?: string;
+}
+

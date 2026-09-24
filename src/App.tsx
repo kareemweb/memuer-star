@@ -32,6 +32,7 @@ import { FloatingCallCenter } from './components/FloatingCallCenter';
 import { CallHistoryMenu } from './components/CallHistoryMenu';
 import { CallLogMessageBubble } from './components/CallLogMessageBubble';
 import { TermsModal } from './components/TermsModal';
+import { MonthlyUpdateManager } from './components/MonthlyUpdateManager';
 import { playAppNotification, startIncomingRingtone, stopIncomingRingtone } from './data/sounds';
 import { createClient } from '@supabase/supabase-js';
 import { endSupportChatSession, MEMUER_SUPPORT_UID } from './lib/callCenterSupport';
@@ -822,6 +823,22 @@ export default function App() {
       badge: string;
       theme: string;
       createdAt: number;
+    } | null;
+    monthlyUpdateAnnouncement?: {
+      active: boolean;
+      title: string;
+      status: 'loading' | 'ready';
+      subtitle?: string;
+      monthKey?: string;
+      version?: string;
+      createdAt: number;
+      createdBy?: string;
+      features?: string[];
+    } | null;
+    monthlyUpdateReminder?: {
+      lastPromptedMonth?: string;
+      status?: 'dismissed' | 'announced' | 'pending';
+      updatedAt?: string;
     } | null;
     appLocked?: boolean;
     appLockedReason?: string;
@@ -4949,6 +4966,13 @@ export default function App() {
             <div className={cn("absolute inset-0", staticThemeGradient)} />
           </div>
         )}
+        {/* Global Monthly Update Reminder & Official Announcement */}
+        <MonthlyUpdateManager
+          currentUserEmail={auth.currentUser?.email}
+          userRole={undefined}
+          monthlyAnnouncement={systemConfig?.monthlyUpdateAnnouncement}
+          monthlyReminder={systemConfig?.monthlyUpdateReminder}
+        />
         <div className={cn(
           themeName === 'liquidglass' ? 'liquid-glass-panel' : themeName === 'luxury' ? 'luxury-panel' : themeName === 'egypt' ? 'egypt-panel' : 'bg-indigo-900/40 backdrop-blur-xl border border-white/10',
           "max-w-md w-full my-auto space-y-6 sm:space-y-8 p-6 sm:p-8 rounded-3xl sm:rounded-[40px] shadow-2xl shrink-0 relative z-10"
@@ -5469,6 +5493,14 @@ export default function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* GLOBAL MONTHLY UPDATE REMINDER & OFFICIAL ANNOUNCEMENT */}
+      <MonthlyUpdateManager
+        currentUserEmail={auth.currentUser?.email || user?.email}
+        userRole={user?.role}
+        monthlyAnnouncement={systemConfig?.monthlyUpdateAnnouncement}
+        monthlyReminder={systemConfig?.monthlyUpdateReminder}
+      />
 
       {/* Animated Main Content Wrapper */}
       <motion.div
@@ -10558,6 +10590,95 @@ export default function App() {
                             </div>
                           </div>
                         </div>
+
+                        {/* Automatic Monthly Update Reminder & Announcement Section (ONLY SHOW FOR HEAD OWNER) */}
+                        {isHeadOwnerMe && (
+                          <div className="border border-emerald-500/40 p-4 sm:p-6 rounded-2xl sm:rounded-[28px] bg-gradient-to-br from-emerald-950/30 via-zinc-950 to-black space-y-4 shadow-[0_0_30px_rgba(34,197,94,0.15)] relative overflow-hidden">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-pink-500/20 text-pink-300 border border-pink-500/30">
+                                    Head Owner Only
+                                  </span>
+                                  <span className="text-[9px] font-mono text-emerald-400 font-bold">
+                                    👑 koke.kozkoz@gmail.com
+                                  </span>
+                                </div>
+                                <h3 className="text-sm font-bold uppercase tracking-wide text-white flex items-center gap-2 font-sans pt-0.5">
+                                  <Sparkles className="w-4 h-4 text-emerald-400 animate-pulse" />
+                                  Monthly Update Reminder Testing & Automation
+                                </h3>
+                                <p className="text-xs text-zinc-400 leading-relaxed font-sans">
+                                  Automatic monthly check-in every 1st of the month (e.g. 1 October). Asks: <span className="text-emerald-300 font-semibold">"Can I get an update boss?🥺"</span>.
+                                  <br />
+                                  • If you press <span className="text-white font-bold">"No"</span>: snoozes and will automatically ask you again <span className="text-emerald-300 font-bold">after 10 days</span> ("Understood boss! 🫡 I will remind you again in 10 days.").
+                                  <br />
+                                  • If you press <span className="text-emerald-400 font-bold">"Yes"</span>: publishes the official public announcement with green glow to white loading animation.
+                                </p>
+                              </div>
+                              <span className={cn(
+                                "text-[10px] font-mono uppercase px-2.5 py-1 rounded-full border font-black tracking-widest shrink-0 self-start sm:self-auto",
+                                systemConfig?.monthlyUpdateAnnouncement?.active
+                                  ? "bg-emerald-500/20 border-emerald-500/40 text-emerald-300 animate-pulse"
+                                  : "bg-zinc-800 border-white/5 text-zinc-500"
+                              )}>
+                                {systemConfig?.monthlyUpdateAnnouncement?.active ? 'ANNOUNCEMENT ACTIVE' : 'NO ACTIVE ANNOUNCEMENT'}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
+                              <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1">
+                                <span className="text-[10px] text-zinc-400 uppercase font-mono tracking-wider">Scheduled Target</span>
+                                <p className="text-sm font-bold text-white font-mono">1st of Every Month + 10-Day Follow-Up</p>
+                              </div>
+                              <div className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1">
+                                <span className="text-[10px] text-zinc-400 uppercase font-mono tracking-wider">Current Cycle Status</span>
+                                <p className="text-sm font-bold text-emerald-300 font-mono">
+                                  {systemConfig?.monthlyUpdateAnnouncement?.active ? 'Broadcast Status: [ LOADING... ]' : 'Ready for test / Scheduled on 1st'}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-3 pt-2 flex-wrap">
+                              <button
+                                onClick={() => {
+                                  // Clear any 10-day snooze or month dismissals
+                                  localStorage.removeItem('memuer_reminder_snoozed_until');
+                                  const currentMonth = new Date().toLocaleString('default', { month: 'long' });
+                                  const currentYear = new Date().getFullYear();
+                                  localStorage.removeItem(`memuer_reminder_dismissed_${currentMonth}-${currentYear}`);
+                                  
+                                  // Dispatch trigger event to MonthlyUpdateManager
+                                  window.dispatchEvent(new CustomEvent('memuer:trigger-monthly-reminder'));
+                                  
+                                  // Close admin panel so Head Owner sees the glowing reminder right on top of the screen
+                                  setIsAdminPanelOpen(false);
+                                }}
+                                className="py-2.5 px-4 bg-gradient-to-r from-emerald-500 to-green-400 hover:from-emerald-400 hover:to-green-300 text-black font-black uppercase text-[10px] tracking-wider rounded-xl transition-all shadow-[0_0_20px_rgba(34,197,94,0.4)] hover:shadow-[0_0_28px_rgba(34,197,94,0.65)] font-sans flex items-center gap-1.5 cursor-pointer active:scale-95"
+                              >
+                                <Sparkles className="w-3.5 h-3.5" />
+                                Test Reminder on Screen ("Can I get an update boss?🥺")
+                              </button>
+
+                              {systemConfig?.monthlyUpdateAnnouncement?.active && (
+                                <button
+                                  onClick={async () => {
+                                    try {
+                                      await updateDoc(doc(db, 'system', 'config'), {
+                                        'monthlyUpdateAnnouncement.active': false
+                                      });
+                                    } catch (e) {
+                                      console.error(e);
+                                    }
+                                  }}
+                                  className="py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-rose-400 font-black uppercase text-[10px] tracking-wider rounded-xl transition-all border border-rose-500/20 cursor-pointer active:scale-95"
+                                >
+                                  Archive / Dismiss Active Announcement
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
 
                         <div className="border border-white/5 p-4 sm:p-6 rounded-2xl sm:rounded-[28px] bg-black/10 space-y-4">
                           <h3 className="text-sm font-bold uppercase tracking-wide text-white flex items-center gap-2 font-sans">

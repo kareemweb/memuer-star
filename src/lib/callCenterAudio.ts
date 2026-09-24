@@ -275,3 +275,114 @@ export function stopSpeechSynthesis() {
   }
 }
 
+/**
+ * Web Audio API Soundboard Synthesizer for Call Center Operators.
+ * Plays zero-latency, high-fidelity tones and telecom audio cues.
+ */
+export function playAgentCueTone(cue: 'connect' | 'hold' | 'priority' | 'verified' | 'resolved' | 'alert') {
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    const now = ctx.currentTime;
+
+    if (cue === 'connect') {
+      // 3-note ascending cheerful chime (C5 -> E5 -> G5)
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.1);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.1);
+        gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.1 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.1 + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.1);
+        osc.stop(now + idx * 0.1 + 0.3);
+      });
+      setTimeout(() => { ctx.close().catch(() => {}); }, 700);
+    } else if (cue === 'hold') {
+      // Soothing warm double chime (A4 -> C#5)
+      const notes = [440, 554.37];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.15);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.15);
+        gain.gain.linearRampToValueAtTime(0.14, now + idx * 0.15 + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.15 + 0.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.15);
+        osc.stop(now + idx * 0.15 + 0.45);
+      });
+      setTimeout(() => { ctx.close().catch(() => {}); }, 800);
+    } else if (cue === 'priority') {
+      // Urgent attention pulses
+      for (let i = 0; i < 3; i++) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(i % 2 === 0 ? 880 : 1174, now + i * 0.12);
+        gain.gain.setValueAtTime(0.08, now + i * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.12 + 0.1);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.12);
+        osc.stop(now + i * 0.12 + 0.1);
+      }
+      setTimeout(() => { ctx.close().catch(() => {}); }, 600);
+    } else if (cue === 'verified') {
+      // Digital security verification sweep
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, now);
+      osc.frequency.exponentialRampToValueAtTime(1174.66, now + 0.18);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.22);
+      setTimeout(() => { ctx.close().catch(() => {}); }, 400);
+    } else if (cue === 'resolved') {
+      // Ascending C Major chord arpeggio (C5 -> E5 -> G5 -> C6)
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+        gain.gain.linearRampToValueAtTime(0.12, now + idx * 0.08 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.08 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.08);
+        osc.stop(now + idx * 0.08 + 0.38);
+      });
+      setTimeout(() => { ctx.close().catch(() => {}); }, 900);
+    } else {
+      // Standard alert ping
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(800, now);
+      gain.gain.setValueAtTime(0.1, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.15);
+      setTimeout(() => { ctx.close().catch(() => {}); }, 300);
+    }
+  } catch (err) {
+    console.warn("Agent cue tone error:", err);
+  }
+}
+
+

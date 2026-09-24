@@ -34,6 +34,7 @@ interface FullscreenSettingsModalProps {
   onOpenChangelog?: () => void;
   onOpenTerms?: () => void;
   handleLogout?: () => void;
+  onOpenThemeStudio?: () => void;
   initialTab?: string;
 }
 
@@ -55,6 +56,7 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   onOpenChangelog,
   onOpenTerms,
   handleLogout,
+  onOpenThemeStudio,
   initialTab = 'identity'
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>(initialTab as TabType);
@@ -1052,9 +1054,38 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                   )}
                 </div>
                 
+                {/* Quick Launch Theme Studio Banner */}
+                {onOpenThemeStudio && (
+                  <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/15 via-indigo-500/15 to-purple-500/15 border border-cyan-500/30 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
+                    <div className="flex items-center gap-3 text-center sm:text-left">
+                      <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shrink-0">
+                        <Sparkles className="w-5 h-5" />
+                      </div>
+                      <div>
+                        <h5 className="text-xs font-black text-white flex items-center gap-2 justify-center sm:justify-start">
+                          <span>{isAr ? 'استوديو الثيمات المباشر مع المعاينة الحية' : 'Next-Gen Theme Studio & Live Bubble Preview'}</span>
+                          <span className="px-1.5 py-0.5 rounded bg-cyan-400 text-black text-[9px] font-mono font-black">NEW</span>
+                        </h5>
+                        <p className="text-[11px] text-zinc-300">
+                          {isAr ? 'جرّب الثيمات وشاهد شكل فقاعات المحادثة في الوقت الفعلي مع تحكم كامل' : 'Interactive preview canvas for bubbles, glass depth, and instant sound chimes.'}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={onOpenThemeStudio}
+                      className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-black rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md shrink-0 cursor-pointer active:scale-95"
+                    >
+                      {isAr ? 'فتح استوديو الثيمات' : 'Open Theme Studio'}
+                    </button>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                   {[
                     { id: 'liquidglass', name: 'Liquid Glass', arName: 'الزجاج السائل', color: 'from-cyan-500 to-indigo-600', border: 'border-cyan-400' },
+                    { id: 'aurora_nordic', name: 'Nordic Aurora ❄️', arName: 'الشفق القطبي ❄️', color: 'from-teal-400 via-emerald-400 to-cyan-500', border: 'border-teal-400', isNew: true },
+                    { id: 'tokyo_night', name: 'Tokyo Night ⚡', arName: 'طوكيو نيون ⚡', color: 'from-fuchsia-500 via-pink-500 to-cyan-400', border: 'border-pink-500', isNew: true },
+                    { id: 'coffee_mocha', name: 'Warm Mocha ☕', arName: 'الموكا والكراميل ☕', color: 'from-amber-600 via-yellow-700 to-stone-900', border: 'border-amber-500', isNew: true },
                     { id: 'luxury', name: 'Luxury Gold', arName: 'الذهب الملكي', color: 'from-amber-400 to-yellow-600', border: 'border-amber-400' },
                     ...(isEgyptUnlocked ? [{
                       id: 'egypt',
@@ -1086,11 +1117,73 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                         <div className={cn("w-full h-8 rounded-xl bg-gradient-to-r shadow-inner", theme.color)} />
                         <div className="flex items-center justify-between">
                           <p className="text-xs font-bold text-white truncate">{isAr ? theme.arName : theme.name}</p>
-                          {isCurrent && <Check className="w-4 h-4 text-white" />}
+                          {isCurrent ? <Check className="w-4 h-4 text-white" /> : theme.isNew ? (
+                            <span className="text-[9px] font-black uppercase text-emerald-400">NEW</span>
+                          ) : null}
                         </div>
                       </div>
                     );
                   })}
+                </div>
+
+                {/* UI Geometry & Glass Controls */}
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-white/10">
+                  {/* Glass Blur */}
+                  <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                    <span className="text-xs font-bold text-zinc-300 block">{isAr ? 'عمق زجاج الواجهة' : 'Glass Blur Depth'}</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['subtle', 'balanced', 'deep'] as const).map(b => (
+                        <button
+                          key={b}
+                          onClick={() => updateProfile({ preferences: { ...prefs, glassBlur: b } })}
+                          className={cn(
+                            "py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all",
+                            (prefs.glassBlur || 'balanced') === b ? "bg-cyan-500 text-black font-black" : "bg-white/5 text-zinc-400 hover:text-white"
+                          )}
+                        >
+                          {b === 'subtle' ? (isAr ? 'خفيف' : 'Subtle') : b === 'balanced' ? (isAr ? 'متوازن' : 'Balanced') : (isAr ? 'عميق' : 'Deep')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Bubble Geometry */}
+                  <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                    <span className="text-xs font-bold text-zinc-300 block">{isAr ? 'شكل فقاعات الرسائل' : 'Bubble Geometry'}</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['modern', 'pill', 'technical'] as const).map(s => (
+                        <button
+                          key={s}
+                          onClick={() => updateProfile({ preferences: { ...prefs, bubbleCornerRadius: s } })}
+                          className={cn(
+                            "py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all",
+                            (prefs.bubbleCornerRadius || 'modern') === s ? "bg-amber-400 text-black font-black" : "bg-white/5 text-zinc-400 hover:text-white"
+                          )}
+                        >
+                          {s === 'modern' ? (isAr ? 'عصري' : 'Modern') : s === 'pill' ? (isAr ? 'مستدير' : 'Pill') : (isAr ? 'هندسي' : 'Sharp')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* UI Glow */}
+                  <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
+                    <span className="text-xs font-bold text-zinc-300 block">{isAr ? 'توهج الإضاءة المحيطة' : 'Ambient UI Glow'}</span>
+                    <div className="grid grid-cols-3 gap-1">
+                      {(['subtle', 'vibrant', 'none'] as const).map(g => (
+                        <button
+                          key={g}
+                          onClick={() => updateProfile({ preferences: { ...prefs, uiGlowEffect: g } })}
+                          className={cn(
+                            "py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all",
+                            (prefs.uiGlowEffect || 'subtle') === g ? "bg-pink-500 text-white font-black" : "bg-white/5 text-zinc-400 hover:text-white"
+                          )}
+                        >
+                          {g === 'subtle' ? (isAr ? 'ناعم' : 'Soft') : g === 'vibrant' ? (isAr ? 'متوهج' : 'Vibrant') : (isAr ? 'معطل' : 'Off')}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
 
                 {/* Secret Easter Egg Code Unlock Section */}
