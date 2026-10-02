@@ -160,3 +160,35 @@ export interface MonthlyUpdateReminder {
   updatedAt?: string;
 }
 
+export interface TesterBroadcast {
+  id?: string;
+  active: boolean;
+  titleEn: string;
+  titleAr: string;
+  messageEn: string;
+  messageAr: string;
+  quoteEn: string;
+  quoteAr: string;
+  quoteAuthorEn?: string;
+  quoteAuthorAr?: string;
+  targetUserIds: string[];
+  targetUserEmails: string[];
+  sentAt?: string;
+  sentBy?: string;
+  updatedAt?: string;
+}
+
+export interface TesterSuggestion {
+  id: string;
+  userId: string;
+  userName: string;
+  userEmail?: string;
+  userPhoto?: string;
+  category: 'feature' | 'ui' | 'performance' | 'bug' | 'general';
+  title: string;
+  suggestion: string;
+  createdAt: any;
+  status: 'new' | 'reviewed' | 'planned' | 'completed';
+  adminNotes?: string;
+}
+

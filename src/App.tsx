@@ -13,7 +13,7 @@ import {
   Timestamp,
   getDocFromServer
 } from 'firebase/firestore';
-import { ChatSession, Message as MessageType, UserProfile, FriendRequest, CallLog } from './types';
+import { ChatSession, Message as MessageType, UserProfile, FriendRequest, CallLog, TesterBroadcast, TesterSuggestion } from './types';
 import { 
   encryptMessage, decryptMessage, getStoredKeyPair, generateKeyPair, storeKeyPair,
   generateSymmetricKey, encryptSymmetric, decryptSymmetric 
@@ -33,6 +33,12 @@ import { CallHistoryMenu } from './components/CallHistoryMenu';
 import { CallLogMessageBubble } from './components/CallLogMessageBubble';
 import { TermsModal } from './components/TermsModal';
 import { MonthlyUpdateManager } from './components/MonthlyUpdateManager';
+import { 
+  TesterAnnouncementModal, 
+  TesterContactTab, 
+  TesterAdminSection, 
+  BlueLogoBadge 
+} from './components/TesterFeedbackManager';
 import { playAppNotification, startIncomingRingtone, stopIncomingRingtone } from './data/sounds';
 import { createClient } from '@supabase/supabase-js';
 import { endSupportChatSession, MEMUER_SUPPORT_UID } from './lib/callCenterSupport';
@@ -780,7 +786,7 @@ export default function App() {
   const prevQueuedCallsRef = useRef<number>(0);
   const [adminAllUsers, setAdminAllUsers] = useState<UserProfile[]>([]);
   const [adminSearchQuery, setAdminSearchQuery] = useState('');
-  const [adminActiveTab, setAdminActiveTab] = useState<'users' | 'support' | 'maintenance' | 'social' | 'audit' | 'callcenter'>('users');
+  const [adminActiveTab, setAdminActiveTab] = useState<'users' | 'support' | 'maintenance' | 'social' | 'audit' | 'callcenter' | 'testers'>('users');
   const [isCallCenterCallActive, setIsCallCenterCallActive] = useState(false);
   const [isCallHistoryOpen, setIsCallHistoryOpen] = useState(false);
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
@@ -891,7 +897,28 @@ export default function App() {
   const [replyingToMessageId, setReplyingToMessageId] = useState<string | null>(null);
   const [adminSupportReplyText, setAdminSupportReplyText] = useState('');
   const [userContactMessages, setUserContactMessages] = useState<ContactMessage[]>([]);
-  const [contactActiveTab, setContactActiveTab] = useState<'create' | 'inbox'>('create');
+  const [contactActiveTab, setContactActiveTab] = useState<'create' | 'inbox' | 'testers'>('create');
+  const [testerBroadcast, setTesterBroadcast] = useState<TesterBroadcast | null>(null);
+  const [isTesterModalDismissed, setIsTesterModalDismissed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('memuer_tester_modal_closed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  // Subscribe to real-time tester broadcast configuration
+  useEffect(() => {
+    if (!db) return;
+    const unsub = onSnapshot(doc(db, 'system', 'tester_broadcast'), (snap) => {
+      if (snap.exists()) {
+        setTesterBroadcast(snap.data() as TesterBroadcast);
+      }
+    }, (err) => {
+      console.warn("Tester broadcast listener notice:", err);
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     if (systemConfig?.contactSupportEmail) {
@@ -1115,6 +1142,15 @@ export default function App() {
 
   const isUserCallCenterMe = !!(
     user && (user.role === 'callcenter' || user.role === 'admin' || user.role === 'owner' || user.role === 'headowner' || auth.currentUser?.email === 'koke.kozkoz@gmail.com')
+  );
+
+  const isTargetedTester = Boolean(
+    testerBroadcast?.active && (
+      isHeadOwnerMe ||
+      (user?.uid && testerBroadcast?.targetUserIds?.includes(user.uid)) ||
+      (user?.email && testerBroadcast?.targetUserEmails?.includes(user.email)) ||
+      user?.role === 'tester'
+    )
   );
 
   useEffect(() => {
@@ -5502,6 +5538,32 @@ export default function App() {
         monthlyReminder={systemConfig?.monthlyUpdateReminder}
       />
 
+      {/* EXCLUSIVE BETA TESTER ANNOUNCEMENT MODAL */}
+      <AnimatePresence>
+        {isTargetedTester && !isTesterModalDismissed && (
+          <TesterAnnouncementModal
+            broadcast={testerBroadcast}
+            currentUser={user}
+            isHeadOwner={isHeadOwnerMe}
+            isAr={isAr}
+            onClose={() => {
+              try {
+                sessionStorage.setItem('memuer_tester_modal_closed', 'true');
+              } catch {}
+              setIsTesterModalDismissed(true);
+            }}
+            onOpenContactUs={() => {
+              try {
+                sessionStorage.setItem('memuer_tester_modal_closed', 'true');
+              } catch {}
+              setIsTesterModalDismissed(true);
+              setIsContactModalOpen(true);
+              setContactActiveTab('testers');
+            }}
+          />
+        )}
+      </AnimatePresence>
+
       {/* Animated Main Content Wrapper */}
       <motion.div
         animate={themeName === 'luxury' ? {} : {
@@ -8112,6 +8174,18 @@ export default function App() {
                       </span>
                     )}
                   </button>
+                  <button
+                    onClick={() => setContactActiveTab('testers')}
+                    className={cn(
+                      "flex-1 py-1.5 text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all flex items-center justify-center gap-1.5",
+                      contactActiveTab === 'testers' 
+                        ? "bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 font-bold" 
+                        : "text-zinc-400 hover:text-white"
+                    )}
+                  >
+                    <Sparkles className="w-3 h-3 text-cyan-400" />
+                    {isAr ? 'اقتراحات المختبرين' : 'Tester Voice'}
+                  </button>
                 </div>
 
                 {isSendingContact ? (
@@ -8158,6 +8232,13 @@ export default function App() {
                       </button>
                     </div>
                   </div>
+                ) : contactActiveTab === 'testers' ? (
+                  <TesterContactTab
+                    broadcast={testerBroadcast}
+                    currentUser={user}
+                    isHeadOwner={isHeadOwnerMe}
+                    isAr={isAr}
+                  />
                 ) : contactActiveTab === 'inbox' ? (
                   <div className="space-y-4 max-h-[350px] overflow-y-auto pr-1 custom-scrollbar">
                     {userContactMessages.length === 0 ? (
@@ -9389,6 +9470,24 @@ export default function App() {
                       </button>
                     )}
 
+                    {isHeadOwnerMe && (
+                      <button
+                        onClick={() => setAdminActiveTab('testers')}
+                        className={cn(
+                          "flex items-center gap-3 transition-all rounded-xl py-2 px-3 sm:py-3.5 sm:px-4 text-left shrink-0",
+                          adminActiveTab === 'testers' 
+                            ? "bg-cyan-500/20 text-white font-bold shadow-lg border border-cyan-400/40" 
+                            : "text-zinc-400 hover:text-white hover:bg-white/5"
+                        )}
+                      >
+                        <BlueLogoBadge size={20} className="rounded-[6px]" />
+                        <div className="text-left">
+                          <p className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-cyan-300">Beta Testers Hub</p>
+                          <p className="text-[8px] opacity-60 font-mono hidden md:block">Update Messages & Feedback</p>
+                        </div>
+                      </button>
+                    )}
+
                     {/* Meta stats display */}
                     <div className="hidden md:block mt-auto bg-black/20 border border-white/5 p-4 rounded-2xl space-y-3 font-mono text-[9px] text-zinc-500">
                       <div>
@@ -9408,7 +9507,22 @@ export default function App() {
 
                   {/* Right Tab Content View */}
                   <div className="flex-1 flex flex-col p-3 sm:p-6 overflow-hidden">
-                    {adminActiveTab === 'callcenter' ? (
+                    {adminActiveTab === 'testers' ? (
+                      <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
+                        <TesterAdminSection
+                          currentUser={user}
+                          users={adminAllUsers}
+                          onOpenChatWithUser={(targetUid) => {
+                            const target = adminAllUsers.find(u => u.uid === targetUid);
+                            if (target) {
+                              startDM(target);
+                              setIsAdminPanelOpen(false);
+                            }
+                          }}
+                          isAr={isAr}
+                        />
+                      </div>
+                    ) : adminActiveTab === 'callcenter' ? (
                       <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
                         <CallCenterAdminPanel currentUser={user!} isAr={isAr} />
                       </div>
@@ -10678,6 +10792,32 @@ export default function App() {
                                 </button>
                               )}
                             </div>
+                          </div>
+                        )}
+
+                        {/* Beta Testers Broadcast Quick Card for Head Owner */}
+                        {isHeadOwnerMe && (
+                          <div className="border border-cyan-500/40 p-4 sm:p-6 rounded-2xl sm:rounded-[28px] bg-gradient-to-br from-sky-950/30 via-zinc-950 to-black space-y-3 shadow-[0_0_25px_rgba(2,132,199,0.15)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                            <div className="flex items-center gap-3">
+                              <BlueLogoBadge size={42} />
+                              <div>
+                                <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                                  Beta Testers Broadcast
+                                </span>
+                                <h4 className="text-sm font-bold text-white mt-1">
+                                  Tester Messages, Quotes & Direct Suggestion Box
+                                </h4>
+                                <p className="text-xs text-zinc-400">
+                                  Select chosen testers, send inspiring quotes in Arabic & English, and review their suggestions on upcoming updates.
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => setAdminActiveTab('testers')}
+                              className="py-2.5 px-4 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-black uppercase text-[10px] tracking-wider rounded-xl transition-all shadow-[0_0_20px_rgba(2,132,199,0.4)] shrink-0 cursor-pointer active:scale-95"
+                            >
+                              Manage Testers Console
+                            </button>
                           </div>
                         )}
 

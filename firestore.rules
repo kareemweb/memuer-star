@@ -180,6 +180,12 @@ service cloud.firestore {
       allow read, update, delete: if isSignedIn();
     }
 
+    // --- Tester Suggestions for Head Owner ---
+    match /tester_suggestions/{suggestionId} {
+      allow create: if isSignedIn();
+      allow read, update, delete: if isSignedIn();
+    }
+
     // --- System Config ---
     match /system/{docId} {
       allow read: if true;

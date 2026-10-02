@@ -300,6 +300,24 @@
         "createdAt": { "type": "string" }
       },
       "required": ["id", "type", "status", "callerId", "callerName"]
+    },
+    "TesterSuggestion": {
+      "title": "Tester Suggestion",
+      "description": "Beta tester feedback and suggestions on new updates sent directly to the Head Owner",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userEmail": { "type": "string" },
+        "category": { "type": "string" },
+        "title": { "type": "string" },
+        "suggestion": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "status": { "type": "string" },
+        "adminNotes": { "type": "string" }
+      },
+      "required": ["id", "userId", "suggestion"]
     }
   },
   "firestore": {
@@ -326,6 +344,10 @@
     "/system/{docId}": {
       "schema": "SystemConfig",
       "description": "Operational parameters and maintenance policies"
+    },
+    "/tester_suggestions/{suggestionId}": {
+      "schema": "TesterSuggestion",
+      "description": "Suggestions and feedback submitted by testers to the Head Owner"
     },
     "/social_posts/{postId}": {
       "schema": "SocialPost",
