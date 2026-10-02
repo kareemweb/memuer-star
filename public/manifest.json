@@ -1,21 +1,27 @@
 {
-  "name": "memuer Secure Messaging",
-  "short_name": "memuer",
-  "description": "Secure, fast, and minimalist messaging platform.",
+  "name": "Memuer | Social+ Secure Messaging",
+  "short_name": "Memuer",
+  "description": "Ultra-secure, fast, and minimalist messaging platform with end-to-end encryption, real-time video calls, and Social+.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#312e81",
-  "theme_color": "#312e81",
+  "background_color": "#020712",
+  "theme_color": "#020712",
   "icons": [
     {
-      "src": "https://api.dicebear.com/7.x/initials/svg?seed=M&backgroundColor=f43f5e,d946ef,6366f1",
+      "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml"
+      "type": "image/png"
     },
     {
-      "src": "https://api.dicebear.com/7.x/initials/svg?seed=M&backgroundColor=f43f5e,d946ef,6366f1",
+      "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml"
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
     }
   ]
 }
