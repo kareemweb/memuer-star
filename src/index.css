@@ -563,6 +563,120 @@ h1, h2, h3, h4, h5, h6, .font-display {
   z-index: 4;
 }
 
+/* ======================================================== */
+/* POPCORN HUB GLASSMORPHISM & BETA LOBBY STYLING           */
+/* ======================================================== */
+
+.popcorn-hub-container {
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  background: radial-gradient(circle at 50% 20%, rgba(35, 14, 55, 0.85) 0%, rgba(10, 4, 18, 0.94) 70%, rgba(3, 1, 6, 0.98) 100%);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  box-shadow: 0 0 45px rgba(250, 204, 21, 0.18), inset 0 0 35px rgba(250, 204, 21, 0.05);
+}
+
+.popcorn-hub-lobby-card {
+  transition: all 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6), 0 0 12px rgba(250, 204, 21, 0.08);
+}
+
+.popcorn-hub-lobby-card:hover {
+  transform: translateY(-5px) scale(1.015);
+  border-color: rgba(250, 204, 21, 0.85);
+  box-shadow: 0 20px 35px -8px rgba(0, 0, 0, 0.8), 0 0 30px rgba(250, 204, 21, 0.45);
+}
+
+/* Popcorn Kernel Toss Physics Animation - Smooth gentle toss with squash and stretch */
+@keyframes popcorn-toss {
+  0% {
+    transform: translateY(18px) scale(0.95, 0.85) rotate(-8deg);
+  }
+  20% {
+    transform: translateY(-12px) scale(0.98, 1.1) rotate(-3deg);
+  }
+  42% {
+    transform: translateY(-46px) scale(1.06, 1.04) rotate(12deg);
+  }
+  56% {
+    transform: translateY(-54px) scale(1.1, 0.98) rotate(16deg);
+  }
+  72% {
+    transform: translateY(-24px) scale(1.02, 1.02) rotate(6deg);
+  }
+  86% {
+    transform: translateY(6px) scale(1.05, 0.94) rotate(-3deg);
+  }
+  94% {
+    transform: translateY(-2px) scale(0.99, 1.01) rotate(1deg);
+  }
+  100% {
+    transform: translateY(0px) scale(1, 1) rotate(0deg);
+  }
+}
+
+.animate-popcorn-toss {
+  animation: popcorn-toss 2s cubic-bezier(0.25, 1, 0.35, 1) infinite;
+  transform-origin: center bottom;
+}
+
+/* Popcorn Kernel Micro-burst particles */
+@keyframes kernel-pop-1 {
+  0% { transform: translate(0, 0) scale(0.2) rotate(0deg); opacity: 0; }
+  30% { opacity: 1; }
+  65% { transform: translate(-42px, -45px) scale(1.1) rotate(-45deg); opacity: 0.95; }
+  100% { transform: translate(-58px, -20px) scale(0.3) rotate(-90deg); opacity: 0; }
+}
+
+@keyframes kernel-pop-2 {
+  0% { transform: translate(0, 0) scale(0.2) rotate(0deg); opacity: 0; }
+  30% { opacity: 1; }
+  65% { transform: translate(44px, -50px) scale(1.15) rotate(50deg); opacity: 0.95; }
+  100% { transform: translate(62px, -18px) scale(0.3) rotate(90deg); opacity: 0; }
+}
+
+@keyframes kernel-pop-3 {
+  0% { transform: translate(0, 0) scale(0.2) rotate(0deg); opacity: 0; }
+  30% { opacity: 1; }
+  65% { transform: translate(6px, -65px) scale(1.25) rotate(15deg); opacity: 1; }
+  100% { transform: translate(12px, -28px) scale(0.3) rotate(30deg); opacity: 0; }
+}
+
+@keyframes kernel-pop-4 {
+  0% { transform: translate(0, 0) scale(0.2) rotate(0deg); opacity: 0; }
+  30% { opacity: 1; }
+  65% { transform: translate(-26px, -60px) scale(1.05) rotate(-30deg); opacity: 0.95; }
+  100% { transform: translate(-38px, -24px) scale(0.3) rotate(-60deg); opacity: 0; }
+}
+
+@keyframes kernel-pop-5 {
+  0% { transform: translate(0, 0) scale(0.2) rotate(0deg); opacity: 0; }
+  30% { opacity: 1; }
+  65% { transform: translate(28px, -62px) scale(1.08) rotate(35deg); opacity: 0.95; }
+  100% { transform: translate(40px, -22px) scale(0.3) rotate(70deg); opacity: 0; }
+}
+
+.animate-kernel-1 { animation: kernel-pop-1 2s ease-out infinite; }
+.animate-kernel-2 { animation: kernel-pop-2 2s ease-out 0.35s infinite; }
+.animate-kernel-3 { animation: kernel-pop-3 2s ease-out 0.18s infinite; }
+.animate-kernel-4 { animation: kernel-pop-4 2s ease-out 0.55s infinite; }
+.animate-kernel-5 { animation: kernel-pop-5 2s ease-out 0.75s infinite; }
+
+/* Golden theater spotlight glow pulse */
+@keyframes theater-spotlight {
+  0%, 100% {
+    opacity: 0.3;
+    transform: scale(0.96) rotate(-2deg);
+  }
+  50% {
+    opacity: 0.65;
+    transform: scale(1.06) rotate(2deg);
+  }
+}
+.animate-theater-spotlight {
+  animation: theater-spotlight 4s ease-in-out infinite;
+}
+
+
 
 
 

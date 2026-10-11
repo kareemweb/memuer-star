@@ -35,8 +35,9 @@
       "properties": {
         "id": { "type": "string" },
         "name": { "type": "string" },
-        "type": { "type": "string", "enum": ["direct", "group"] },
+        "type": { "type": "string", "enum": ["direct", "group", "saved"] },
         "participants": { "type": "array", "items": { "type": "string" } },
+        "disappearingDuration": { "type": "number" },
         "participantKeys": { 
           "type": "object", 
           "description": "Encrypted session keys for each participant (optional if using pure DHT E2EE, but helpful for group E2EE)" 
@@ -66,7 +67,15 @@
         "senderId": { "type": "string" },
         "content": { "type": "string", "description": "Base64 encoded encrypted content" },
         "nonce": { "type": "string", "description": "Base64 encoded nonce for decryption" },
-        "type": { "type": "string", "enum": ["text", "file", "call"] },
+        "type": { "type": "string", "enum": ["text", "file", "call", "audio", "poll", "admin_notice"] },
+        "pollData": { "type": "object" },
+        "replyTo": { "type": "object" },
+        "isSilent": { "type": "boolean" },
+        "isViewOnce": { "type": "boolean" },
+        "viewedBy": { "type": "array", "items": { "type": "string" } },
+        "expiresAt": { "type": "string" },
+        "isEdited": { "type": "boolean" },
+        "editedAt": { "type": "string" },
         "fileMetadata": {
           "type": "object",
           "properties": {
@@ -318,6 +327,44 @@
         "adminNotes": { "type": "string" }
       },
       "required": ["id", "userId", "suggestion"]
+    },
+    "PopcornRoom": {
+      "title": "Popcorn Movie Room",
+      "description": "Synchronized movie room with shared video stream, playback controls, and participant hangout",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "leaderId": { "type": "string" },
+        "leaderName": { "type": "string" },
+        "leaderPhoto": { "type": "string" },
+        "isPrivate": { "type": "boolean" },
+        "allowedParticipants": { "type": "array", "items": { "type": "string" } },
+        "videoSource": { "type": "object" },
+        "playbackState": { "type": "object" },
+        "hangoutMode": { "type": "boolean" },
+        "pendingRequests": { "type": "array" },
+        "participants": { "type": "object" },
+        "createdAt": { "type": "number" }
+      },
+      "required": ["id", "name", "leaderId"]
+    },
+    "PopcornMessage": {
+      "title": "Popcorn Room Chat Message",
+      "description": "Live time-stamped chat messages during watch party",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "roomId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "senderPhoto": { "type": "string" },
+        "text": { "type": "string" },
+        "videoTimestamp": { "type": "number" },
+        "createdAt": { "type": "number" },
+        "isHost": { "type": "boolean" }
+      },
+      "required": ["id", "roomId", "senderId", "text"]
     }
   },
   "firestore": {
@@ -376,6 +423,14 @@
     "/call_center_calls/{callId}": {
       "schema": "CallCenterCall",
       "description": "Active and past call center call records"
+    },
+    "/popcorn_rooms/{roomId}": {
+      "schema": "PopcornRoom",
+      "description": "Popcorn synchronized movie rooms"
+    },
+    "/popcorn_rooms/{roomId}/messages/{messageId}": {
+      "schema": "PopcornMessage",
+      "description": "Popcorn room live watch chat messages"
     }
   }
 }

@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { ShieldCheck, X, Activity, ShieldAlert, Sparkles, Check } from 'lucide-react';
+import { ShieldCheck, X, Activity, ShieldAlert, Sparkles, Check, Ban } from 'lucide-react';
 
 interface TermsModalProps {
   isOpen: boolean;
@@ -122,6 +122,21 @@ export const TermsModal: React.FC<TermsModalProps> = ({
                 {isAr
                   ? 'يُعد اسم وشعار Memuer علامة تجارية وبرمجية محمية بموجب حقوق النشر. استخدام هذا الاسم أو استغلاله تجارياً أو إعادة توزيعه يتطلب إذناً وتصريحاً رسمياً ومباشراً من المالك الأساسي للمشروع.'
                   : 'Memuer is a copyrighted name, software product, and protected trademark. Any commercial reproduction, external branding, or unauthorized utilization strictly requires prior explicit written permission and authorization from the head owner.'}
+              </p>
+            </div>
+
+            {/* Clause 4: Strict Zero-Ads Policy (No Ads for Anyone) */}
+            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-2">
+              <div className="flex items-center gap-2 text-emerald-400 font-bold">
+                <Ban className="w-4 h-4 shrink-0" />
+                <span className="text-xs uppercase tracking-wider font-mono">
+                  {isAr ? '4. خلو المنصة التام من الإعلانات (Zero Ads Guarantee)' : '4. Strict Zero-Ads Guarantee (No Ads for Anyone)'}
+                </span>
+              </div>
+              <p className="text-white/80 text-[11px] sm:text-xs leading-relaxed">
+                {isAr
+                  ? 'تلتزم منصة Memuer بسياسة صارمة تمنع الإعلانات تماماً: لا توجد إعلانات لأي شخص (No one for ads). لا نقوم بعرض إعلانات تجارية أو دعائية أو نوافذ منبثقة أو محتوى ممول، ولا نبيع أو نتاجر ببياناتك ومحادثاتك مع أي شركات أو شبكات إعلانية. المنصة نظيفة، خاصة، وخالية من الإعلانات بنسبة 100% لكافة المستخدمين.'
+                  : 'Memuer strictly upholds a zero-tolerance advertising policy: there are no ads for anyone. We do not display third-party advertisements, promotional popups, or sponsored commercial banners. We never track, monetize, or sell your private conversations and metadata to advertising networks. Memuer is 100% ad-free for all users.'}
               </p>
             </div>
 

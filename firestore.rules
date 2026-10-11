@@ -99,11 +99,12 @@ service cloud.firestore {
 
     // --- Chats Collection ---
     function isValidChat(data) {
-      return data.keys().hasAll(['type', 'participants', 'participantKeys']) &&
-             data.type in ['direct', 'group'] &&
+      return data.keys().hasAll(['type', 'participants']) &&
+             data.type in ['direct', 'group', 'saved'] &&
              data.participants is list && data.participants.size() >= 1 &&
              data.participants.size() <= 100 &&
-             data.participantKeys is map &&
+             (!('participantKeys' in data) || data.participantKeys is map) &&
+             (!('disappearingDuration' in data) || (data.disappearingDuration is int || data.disappearingDuration is float)) &&
              (!('archivedBy' in data) || data.archivedBy is list);
     }
 
@@ -113,13 +114,21 @@ service cloud.firestore {
              data.senderId is string &&
              data.content is string &&
              data.content.size() <= 10000000 && // 10MB limit for audio/files
-             data.type in ['text', 'file', 'call', 'audio', 'admin_notice'] &&
+             data.type in ['text', 'file', 'call', 'audio', 'admin_notice', 'poll'] &&
              (!('nonce' in data) || data.nonce is string) &&
              (!('isRead' in data) || data.isRead is bool) &&
              (!('duration' in data) || (data.duration is int || data.duration is float)) &&
              (!('reactions' in data) || data.reactions is map) &&
              (!('callMetadata' in data) || data.callMetadata is map) &&
-             (!('fileMetadata' in data) || data.fileMetadata is map);
+             (!('fileMetadata' in data) || data.fileMetadata is map) &&
+             (!('pollData' in data) || data.pollData is map) &&
+             (!('replyTo' in data) || data.replyTo is map) &&
+             (!('isSilent' in data) || data.isSilent is bool) &&
+             (!('isViewOnce' in data) || data.isViewOnce is bool) &&
+             (!('viewedBy' in data) || data.viewedBy is list) &&
+             (!('expiresAt' in data) || data.expiresAt is string || data.expiresAt is timestamp) &&
+             (!('isEdited' in data) || data.isEdited is bool) &&
+             (!('editedAt' in data) || data.editedAt is string || data.editedAt is timestamp);
     }
 
     match /chats/{chatId} {
@@ -145,10 +154,8 @@ service cloud.firestore {
         allow create: if isSignedIn() && !isTemporarilyBanned() && 
                       (incoming().senderId == request.auth.uid || incoming().senderId == 'memuer-ai' || incoming().senderId == 'system-support' || incoming().senderId == 'memuer-support') &&
                       isValidMessage(incoming());
-        allow update: if isSignedIn() && !isTemporarilyBanned() && 
-                      (incoming().diff(existing()).affectedKeys().hasOnly(['reactions']) || 
-                       incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])) &&
-                      isValidMessage(incoming());
+        allow update: if isSignedIn() && !isTemporarilyBanned() && isValidMessage(incoming());
+        allow delete: if isSignedIn() && (existing().senderId == request.auth.uid || isAdmin());
       }
     }
 
@@ -253,6 +260,19 @@ service cloud.firestore {
     // --- Call Center Recordings ---
     match /call_center_recordings/{recordingId} {
       allow read, write: if isSignedIn();
+    }
+
+    // --- Popcorn Movie Rooms & Synchronized Watch Parties ---
+    match /popcorn_rooms/{roomId} {
+      allow read: if true;
+      allow create, update: if isSignedIn();
+      allow delete: if isSignedIn();
+
+      match /messages/{messageId} {
+        allow read: if true;
+        allow create: if isSignedIn();
+        allow delete: if isSignedIn();
+      }
     }
   }
 }

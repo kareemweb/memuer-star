@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ExternalLink } from 'lucide-react';
+import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from './i18n/LanguageContext';
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
@@ -13,7 +13,17 @@ import {
   Timestamp,
   getDocFromServer
 } from 'firebase/firestore';
-import { ChatSession, Message as MessageType, UserProfile, FriendRequest, CallLog, TesterBroadcast, TesterSuggestion } from './types';
+import { ChatSession, Message as MessageType, UserProfile, FriendRequest, CallLog, TesterBroadcast, TesterSuggestion, PollData, ReplyMetadata } from './types';
+import { 
+  PollCreatorModal, 
+  PollMessageBubble, 
+  DisappearingMessagesModal, 
+  InChatMediaVaultDrawer, 
+  ViewOnceViewerModal, 
+  AppLockScreen, 
+  AppLockSetupModal,
+  ScheduledMessageModal 
+} from './components/NextGenChatFeatures';
 import { 
   encryptMessage, decryptMessage, getStoredKeyPair, generateKeyPair, storeKeyPair,
   generateSymmetricKey, encryptSymmetric, decryptSymmetric 
@@ -42,6 +52,8 @@ import {
 import { playAppNotification, startIncomingRingtone, stopIncomingRingtone } from './data/sounds';
 import { createClient } from '@supabase/supabase-js';
 import { endSupportChatSession, MEMUER_SUPPORT_UID } from './lib/callCenterSupport';
+import { PopcornHub } from './components/popcorn/PopcornHub';
+import { PopcornLogo } from './components/PopcornLogo';
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -686,6 +698,66 @@ export default function App() {
   const notificationSound = useRef<HTMLAudioElement | null>(null);
 
   const [isSocialOpen, setIsSocialOpen] = useState(false);
+  const [isPopcornOpen, setIsPopcornOpen] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const pathname = window.location.pathname.toLowerCase();
+    const hash = window.location.hash.toLowerCase();
+    const search = new URLSearchParams(window.location.search);
+    return pathname === '/popcorn' || pathname.startsWith('/popcorn/') || hash === '#/popcorn' || search.has('popcorn_room') || search.has('room');
+  });
+  const [popcornDeepLinkRoomId, setPopcornDeepLinkRoomId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const search = new URLSearchParams(window.location.search);
+    return search.get('popcorn_room') || search.get('room');
+  });
+
+  const openPopcornLobby = useCallback((roomId?: string | null) => {
+    setIsPopcornOpen(true);
+    if (roomId) {
+      setPopcornDeepLinkRoomId(roomId);
+    }
+    try {
+      const targetUrl = roomId ? `/popcorn?room=${encodeURIComponent(roomId)}` : '/popcorn';
+      if (window.location.pathname !== '/popcorn' || (roomId && !window.location.search.includes(roomId))) {
+        window.history.pushState({ popcorn: true, roomId: roomId || null }, '', targetUrl);
+      }
+    } catch (e) {
+      console.warn('Navigation error:', e);
+    }
+  }, []);
+
+  const closePopcornLobby = useCallback(() => {
+    setIsPopcornOpen(false);
+    setPopcornDeepLinkRoomId(null);
+    try {
+      if (window.location.pathname === '/popcorn' || window.location.pathname.startsWith('/popcorn')) {
+        window.history.pushState(null, '', '/');
+      }
+    } catch (e) {
+      console.warn('Navigation reset error:', e);
+    }
+  }, []);
+
+  // Listen to browser forward/backward navigation for /popcorn
+  useEffect(() => {
+    const handlePopState = () => {
+      if (typeof window === 'undefined') return;
+      const pathname = window.location.pathname.toLowerCase();
+      const hash = window.location.hash.toLowerCase();
+      const search = new URLSearchParams(window.location.search);
+      const isPop = pathname === '/popcorn' || pathname.startsWith('/popcorn/') || hash === '#/popcorn' || search.has('popcorn_room') || search.has('room');
+      setIsPopcornOpen(isPop);
+      const rId = search.get('popcorn_room') || search.get('room');
+      if (rId) {
+        setPopcornDeepLinkRoomId(rId);
+      } else if (!isPop) {
+        setPopcornDeepLinkRoomId(null);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const [sidebarWidgetPinned, setSidebarWidgetPinned] = useState(false);
 
   // Initialize Sound and Permissions
@@ -807,6 +879,47 @@ export default function App() {
   const [editingUserBioId, setEditingUserBioId] = useState<string | null>(null);
   const [editingUserBio, setEditingUserBio] = useState('');
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
+
+  // Next-Gen Messaging States
+  const [chatFolderTab, setChatFolderTab] = useState<'all' | 'direct' | 'groups' | 'unread' | 'saved'>('all');
+  const [searchMediaType, setSearchMediaType] = useState<'all' | 'media' | 'files' | 'links' | 'voice'>('all');
+  const [replyingToMessage, setReplyingToMessage] = useState<MessageType | null>(null);
+  const [editingMessage, setEditingMessage] = useState<MessageType | null>(null);
+  const [isDisappearingModalOpen, setIsDisappearingModalOpen] = useState(false);
+  const [isPollModalOpen, setIsPollModalOpen] = useState(false);
+  const [isMediaVaultOpen, setIsMediaVaultOpen] = useState(false);
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [isSilentActive, setIsSilentActive] = useState(false);
+  const [isViewOnceActive, setIsViewOnceActive] = useState(false);
+  const [mediaQuality, setMediaQuality] = useState<'standard' | 'hd'>('standard');
+  const [viewingViewOnceMessage, setViewingViewOnceMessage] = useState<MessageType | null>(null);
+  const [appLockType, setAppLockType] = useState<'pin' | 'pattern'>(() => (localStorage.getItem('memuer_lock_type') as any) || 'pin');
+  const [appLockSecret, setAppLockSecret] = useState<string>(() => localStorage.getItem('memuer_lock_secret') || localStorage.getItem('memuer_app_pin') || '');
+  const [isAppLockSetupOpen, setIsAppLockSetupOpen] = useState(false);
+  const [isAppLocked, setIsAppLocked] = useState<boolean>(() => {
+    const secret = localStorage.getItem('memuer_lock_secret') || localStorage.getItem('memuer_app_pin');
+    return Boolean(secret && sessionStorage.getItem('memuer_unlocked') !== 'true');
+  });
+
+  const handleToggleAppLock = () => {
+    if (!appLockSecret) {
+      setIsAppLockSetupOpen(true);
+    } else {
+      sessionStorage.removeItem('memuer_unlocked');
+      setIsAppLocked(true);
+    }
+  };
+
+  const handleSaveLock = (type: 'pin' | 'pattern', secret: string) => {
+    localStorage.setItem('memuer_lock_type', type);
+    localStorage.setItem('memuer_lock_secret', secret);
+    localStorage.setItem('memuer_app_pin', secret);
+    setAppLockType(type);
+    setAppLockSecret(secret);
+    sessionStorage.removeItem('memuer_unlocked');
+    setIsAppLocked(true);
+    setIsAppLockSetupOpen(false);
+  };
   
   interface SystemConfig {
     maintenanceMode?: boolean;
@@ -919,6 +1032,42 @@ export default function App() {
     });
     return () => unsub();
   }, []);
+
+  // App Lock listener and inactivity detection
+  useEffect(() => {
+    const handleLock = () => setIsAppLocked(true);
+    window.addEventListener('memuer:lock-app', handleLock);
+
+    const autoLockSetting = user?.preferences?.autoLockTimer;
+    const pin = user?.preferences?.appLockPin;
+
+    if (!pin || !autoLockSetting || autoLockSetting === 'never') {
+      return () => window.removeEventListener('memuer:lock-app', handleLock);
+    }
+
+    const timeoutMs = autoLockSetting === 'immediately' ? 2000 : autoLockSetting === 'after_1m' ? 60000 : 300000;
+    let timer: any;
+
+    const resetTimer = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        setIsAppLocked(true);
+      }, timeoutMs);
+    };
+
+    window.addEventListener('mousemove', resetTimer);
+    window.addEventListener('keydown', resetTimer);
+    window.addEventListener('touchstart', resetTimer);
+    resetTimer();
+
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('memuer:lock-app', handleLock);
+      window.removeEventListener('mousemove', resetTimer);
+      window.removeEventListener('keydown', resetTimer);
+      window.removeEventListener('touchstart', resetTimer);
+    };
+  }, [user?.preferences?.autoLockTimer, user?.preferences?.appLockPin]);
 
   useEffect(() => {
     if (systemConfig?.contactSupportEmail) {
@@ -1858,8 +2007,7 @@ export default function App() {
     { name: 'Noir', filter: 'grayscale(100%) contrast(1.2)' },
     { name: 'Vintage', filter: 'sepia(0.6) contrast(1.1) brightness(0.9)' },
     { name: 'Neon', filter: 'hue-rotate(180deg) saturate(2)' },
-    { name: 'Dreamy', filter: 'blur(1px) brightness(1.2) saturate(1.5)' },
-    { name: 'Ghost', filter: 'invert(1) brightness(0.9)' }
+    { name: 'Dreamy', filter: 'blur(1px) brightness(1.2) saturate(1.5)' }
   ];
 
   const filteredMessages = messages.filter(m => {
@@ -3083,7 +3231,17 @@ export default function App() {
     let isInitialLoad = true;
 
     const unsubscribe = onSnapshot(q, (snap) => {
-      const msgData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as MessageType));
+      const now = Date.now();
+      const msgData = snap.docs
+        .map(doc => ({ id: doc.id, ...doc.data() } as MessageType))
+        .filter(msg => {
+          if (!msg.expiresAt) return true;
+          const expTime = typeof msg.expiresAt === 'number'
+            ? msg.expiresAt
+            : msg.expiresAt?.toMillis ? msg.expiresAt.toMillis()
+            : new Date(msg.expiresAt).getTime();
+          return isNaN(expTime) || expTime > now;
+        });
       
       // Mark unread messages as read when active chat is open
       if (user?.uid) {
@@ -3108,7 +3266,7 @@ export default function App() {
           const isMuted = user?.preferences?.mutedChats?.includes(activeChat.id);
           const isBlocked = user?.preferences?.blockedUsers?.includes(lastMsg.senderId);
 
-          if (lastMsg.senderId !== user?.uid && !isMuted && !isBlocked) {
+          if (lastMsg.senderId !== user?.uid && !isMuted && !isBlocked && !lastMsg.isSilent) {
             // Play notification sound
             playAppNotification(user?.preferences);
 
@@ -3265,6 +3423,146 @@ export default function App() {
     }
   };
 
+  const openSavedMessages = async () => {
+    if (!user?.uid) return;
+    const savedChatId = `saved_${user.uid}`;
+    try {
+      const snap = await getDoc(doc(db, 'chats', savedChatId));
+      if (snap.exists()) {
+        setActiveChat({ id: snap.id, ...snap.data() } as ChatSession);
+        return;
+      }
+      const newSavedChat = {
+        type: 'saved',
+        name: isAr ? 'الرسائل المحفوظة' : 'Saved Messages',
+        participants: [user.uid],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      await setDoc(doc(db, 'chats', savedChatId), newSavedChat);
+      setActiveChat({ id: savedChatId, ...newSavedChat } as ChatSession);
+    } catch (e) {
+      console.error("Error creating saved messages chat:", e);
+    }
+  };
+
+  const scrollToMessage = (msgId: string) => {
+    const el = document.getElementById(`msg-${msgId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('ring-2', 'ring-cyan-400');
+      setTimeout(() => el.classList.remove('ring-2', 'ring-cyan-400'), 1600);
+    }
+  };
+
+  const handleCreatePoll = async (pollData: PollData) => {
+    if (!activeChat || !user) return;
+    try {
+      const msgData: any = {
+        chatId: activeChat.id,
+        senderId: user.uid,
+        content: `📊 ${pollData.question}`,
+        nonce: 'poll-msg',
+        type: 'poll',
+        pollData,
+        createdAt: new Date().toISOString()
+      };
+      if (activeChat.disappearingDuration && activeChat.disappearingDuration > 0) {
+        msgData.expiresAt = new Date(Date.now() + activeChat.disappearingDuration * 1000).toISOString();
+      }
+      await addDoc(collection(db, `chats/${activeChat.id}/messages`), msgData);
+      await updateDoc(doc(db, 'chats', activeChat.id), {
+        lastMessage: `📊 ${pollData.question}`,
+        updatedAt: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error("Error creating poll:", err);
+    }
+  };
+
+  const handleVotePoll = async (messageId: string, optionId: string) => {
+    if (!activeChat || !user) return;
+    try {
+      const msgRef = doc(db, `chats/${activeChat.id}/messages`, messageId);
+      const snap = await getDoc(msgRef);
+      if (!snap.exists()) return;
+      const data = snap.data();
+      const poll: PollData = data.pollData;
+      if (!poll) return;
+
+      const isMultiple = poll.isMultiple;
+      const updatedOptions = poll.options.map(opt => {
+        const votes = opt.votes || [];
+        const hasVoted = votes.includes(user.uid);
+        if (opt.id === optionId) {
+          return {
+            ...opt,
+            votes: hasVoted ? votes.filter(uid => uid !== user.uid) : [...votes, user.uid]
+          };
+        } else {
+          return {
+            ...opt,
+            votes: isMultiple ? votes : votes.filter(uid => uid !== user.uid)
+          };
+        }
+      });
+
+      await updateDoc(msgRef, {
+        'pollData.options': updatedOptions
+      });
+    } catch (err) {
+      console.error("Error voting on poll:", err);
+    }
+  };
+
+  const handleScheduleMessage = async (delayMinutes: number) => {
+    if (!messageInput.trim() || !activeChat || !user) return;
+    const textToSend = messageInput;
+    setMessageInput('');
+    setIsScheduleModalOpen(false);
+
+    setTimeout(async () => {
+      try {
+        await addDoc(collection(db, `chats/${activeChat.id}/messages`), {
+          chatId: activeChat.id,
+          senderId: user.uid,
+          content: textToSend,
+          nonce: 'scheduled-msg',
+          type: 'text',
+          createdAt: new Date().toISOString()
+        });
+      } catch (e) {
+        console.error("Delayed message send error:", e);
+      }
+    }, Math.min(delayMinutes * 60000, 2147483647));
+
+    setErrorMessage(isAr ? `⏰ تم جدولة إرسال الرسالة بنجاح بعد ${delayMinutes} دقيقة` : `⏰ Message scheduled for delivery in ${delayMinutes} minutes!`);
+    setTimeout(() => setErrorMessage(null), 4000);
+  };
+
+  const handleCloseAndBurnViewOnce = async () => {
+    if (!viewingViewOnceMessage || !activeChat || !user) {
+      setViewingViewOnceMessage(null);
+      return;
+    }
+    try {
+      const msgRef = doc(db, `chats/${activeChat.id}/messages`, viewingViewOnceMessage.id);
+      const snap = await getDoc(msgRef);
+      if (snap.exists()) {
+        const existingViewedBy = snap.data().viewedBy || [];
+        if (!existingViewedBy.includes(user.uid)) {
+          await updateDoc(msgRef, {
+            viewedBy: [...existingViewedBy, user.uid]
+          });
+        }
+      }
+    } catch (e) {
+      console.error("Error burning view once message:", e);
+    } finally {
+      setViewingViewOnceMessage(null);
+    }
+  };
+
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!messageInput.trim() || !activeChat || !user) return;
@@ -3272,11 +3570,25 @@ export default function App() {
     const currentInput = messageInput;
     setMessageInput('');
 
+    // If editing existing message
+    if (editingMessage) {
+      try {
+        const msgRef = doc(db, `chats/${activeChat.id}/messages`, editingMessage.id);
+        await updateDoc(msgRef, {
+          content: currentInput,
+          isEdited: true,
+          editedAt: new Date().toISOString()
+        });
+        setEditingMessage(null);
+        return;
+      } catch (err) {
+        console.error("Error editing message:", err);
+      }
+    }
+
     // If AI mentioned
     if (currentInput.startsWith('@ai') || currentInput.startsWith('@memuer')) {
       const prompt = currentInput.replace(/^@\w+\s*/, '');
-      // Add user's message (plain for AI for now, but encrypted for others)
-      // For simplicity in this E2EE demo, we'll store AI interaction as a special type or just plaintext for the "Memuer AI" user
     }
 
     // Encryption logic
@@ -3304,7 +3616,6 @@ export default function App() {
         encryptedData = encryptMessage(currentInput, '', '');
         isEncrypted = true;
       } else {
-        // Safe encoding fallback so message sending is NEVER blocked
         encryptedData = encryptMessage(currentInput, '', '');
         isEncrypted = true;
       }
@@ -3313,7 +3624,6 @@ export default function App() {
         encryptedData = encryptSymmetric(currentInput, activeGroupKey);
         isEncrypted = true;
       } else {
-        // Safe encoding fallback so group messages can be sent even if key-sharing is pending
         encryptedData = encryptMessage(currentInput, '', '');
         isEncrypted = true;
       }
@@ -3321,17 +3631,43 @@ export default function App() {
     
     if (isEncrypted && encryptedData) {
       try {
-        await addDoc(collection(db, `chats/${activeChat.id}/messages`), {
+        const newMsgData: any = {
           chatId: activeChat.id,
           senderId: user.uid,
           content: encryptedData.content,
           nonce: encryptedData.nonce,
           type: 'text',
           createdAt: new Date().toISOString()
-        });
+        };
 
-        // Update last message in chat (plaintext for preview if desired, or encrypted)
-        // We'll use plaintext for the sidebar preview as a fallback in this demo
+        if (replyingToMessage) {
+          const replyingContact = contacts.find(c => c.uid === replyingToMessage.senderId);
+          newMsgData.replyTo = {
+            id: replyingToMessage.id,
+            senderName: replyingToMessage.senderId === user.uid ? (isAr ? 'أنت' : 'You') : (replyingContact?.displayName || 'User'),
+            content: replyingToMessage.content.slice(0, 100),
+            type: replyingToMessage.type
+          };
+          setReplyingToMessage(null);
+        }
+
+        if (isSilentActive) {
+          newMsgData.isSilent = true;
+          setIsSilentActive(false);
+        }
+
+        if (isViewOnceActive) {
+          newMsgData.isViewOnce = true;
+          setIsViewOnceActive(false);
+        }
+
+        if (activeChat.disappearingDuration && activeChat.disappearingDuration > 0) {
+          newMsgData.expiresAt = new Date(Date.now() + activeChat.disappearingDuration * 1000).toISOString();
+        }
+
+        await addDoc(collection(db, `chats/${activeChat.id}/messages`), newMsgData);
+
+        // Update last message in chat
         await updateDoc(doc(db, 'chats', activeChat.id), {
           lastMessage: currentInput.slice(0, 50),
           updatedAt: new Date().toISOString()
@@ -5604,6 +5940,19 @@ export default function App() {
           <Sparkles className="w-5.5 h-5.5 text-white" />
         </div>
 
+        {/* Popcorn Cinema Watch Party (BETA) */}
+        <div 
+          onClick={() => openPopcornLobby()}
+          className="relative w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-900 via-amber-600 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-500/30 cursor-pointer hover:scale-105 active:scale-95 transition-all p-2 border-2 border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.4)] group"
+          title={isAr ? "سينما Popcorn وغرف المشاهدة (BETA)" : "Popcorn Cinema Movie Rooms (BETA)"}
+        >
+          <PopcornLogo size={24} variant="vector" showGlow={false} />
+          {/* Yellow mark & in the middle BETA in yellow glow */}
+          <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-1.5 py-[1px] bg-black/95 text-yellow-300 text-[8px] font-black uppercase tracking-wider rounded-full border border-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.85)] animate-pulse select-none">
+            BETA
+          </span>
+        </div>
+
         <button 
           onClick={() => setIsCallHistoryOpen(true)}
           className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 hover:bg-indigo-500/25 flex items-center justify-center shadow-lg shadow-indigo-500/10 cursor-pointer hover:scale-105 active:scale-95 transition-all group"
@@ -5669,6 +6018,19 @@ export default function App() {
             )}>emuer</span>
           </h2>
           <div className="flex items-center gap-1.5 shrink-0">
+            {/* App Lock Button */}
+            <button 
+              type="button"
+              onClick={handleToggleAppLock}
+              className={cn(
+                "p-1.5 rounded-lg text-[9px] font-bold transition-all border flex items-center justify-center shrink-0 cursor-pointer",
+                appLockSecret ? "bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border-cyan-400/40 shadow-[0_0_10px_rgba(6,182,212,0.2)]" : "bg-white/5 hover:bg-white/10 text-zinc-400 border-white/10"
+              )}
+              title={appLockSecret ? (isAr ? 'قفل التطبيق الآن' : 'Lock Memuer Now') : (isAr ? 'تعيين رمز قفل التطبيق' : 'Set Lock & Secure')}
+            >
+              <Lock className="w-3 h-3 text-cyan-400" />
+            </button>
+
             <button 
               onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')}
               className="px-2 py-1 bg-white/10 hover:bg-white/20 text-white rounded-lg text-[9px] font-bold transition-all border border-white/10 flex items-center gap-1 shrink-0"
@@ -5752,6 +6114,45 @@ export default function App() {
           </button>
         </div>
 
+        {/* Popcorn Cinema Launcher (BETA) - Elegant, Spacious Placement with Yellow Glow */}
+        <div className="px-3 mb-3">
+          <button 
+            type="button"
+            onClick={() => openPopcornLobby()}
+            className="w-full p-2.5 rounded-2xl bg-gradient-to-r from-amber-500/15 via-purple-600/15 to-yellow-500/15 hover:from-amber-500/25 hover:via-purple-600/25 hover:to-yellow-500/25 border-2 border-yellow-400/60 hover:border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.2)] hover:shadow-[0_0_25px_rgba(250,204,21,0.4)] transition-all flex items-center justify-between gap-2.5 text-left group cursor-pointer active:scale-[0.99]"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="relative shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-amber-500 to-yellow-500 p-1.5 flex items-center justify-center shadow-md shadow-amber-500/30 group-hover:scale-105 transition-transform border border-yellow-300/50">
+                  <PopcornLogo size={22} variant="vector" showGlow={false} />
+                </div>
+                {/* Yellow status mark */}
+                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-yellow-400 rounded-full border-2 border-zinc-950 shadow-[0_0_8px_rgba(250,204,21,0.95)] animate-pulse" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-black tracking-wide text-white group-hover:text-yellow-200 transition-colors">
+                    {isAr ? 'سينما Popcorn' : 'Popcorn Cinema'}
+                  </span>
+                  {/* IN THE MIDDLE: BETA IN YELLOW GLOW */}
+                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-yellow-400/20 text-yellow-300 border border-yellow-400/80 shadow-[0_0_10px_rgba(250,204,21,0.85)] animate-pulse">
+                    BETA
+                  </span>
+                </div>
+                <p className="text-[10px] text-zinc-400 group-hover:text-zinc-300 truncate font-medium">
+                  {isAr ? 'غرف المشاهدة المتزامنة واليوتيوب' : 'Watch parties, YouTube & sync cinema'}
+                </p>
+              </div>
+            </div>
+            <div className="shrink-0 flex items-center gap-1">
+              <span className="text-[10px] font-bold text-yellow-400 bg-yellow-400/10 px-2 py-1 rounded-xl border border-yellow-400/30 group-hover:bg-yellow-400/20 group-hover:border-yellow-400/60 transition-all flex items-center gap-0.5">
+                <span>{isAr ? 'دخول' : 'Enter'}</span>
+                <span className="text-xs font-mono">→</span>
+              </span>
+            </div>
+          </button>
+        </div>
+
         <div className="px-6 mb-4">
           <AnimatePresence>
             {user?.vaultSynced === false && isVaultWarningOpen && (
@@ -5812,22 +6213,70 @@ export default function App() {
           </div>
         </div>
 
+        {sidebarTab === 'chats' && (
+          <div className="px-4 mb-2 flex items-center gap-1 overflow-x-auto custom-scrollbar pb-1">
+            {[
+              { id: 'all', label: isAr ? 'الكل' : 'All' },
+              { id: 'direct', label: isAr ? 'خاص' : 'Direct' },
+              { id: 'groups', label: isAr ? 'مجموعات' : 'Groups' },
+              { id: 'unread', label: isAr ? 'غير مقروء' : 'Unread' },
+              { id: 'saved', label: isAr ? 'المحفوظات' : 'Vault' }
+            ].map(f => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setChatFolderTab(f.id as any)}
+                className={cn(
+                  "py-1 px-2.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all shrink-0 cursor-pointer",
+                  chatFolderTab === f.id
+                    ? "bg-cyan-500 text-black shadow-md font-black"
+                    : "bg-white/5 text-zinc-400 hover:text-white hover:bg-white/10"
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="flex-1 px-3 space-y-4 overflow-y-auto custom-scrollbar">
           {sidebarTab === 'chats' ? (
             <>
-              <div className="px-3 py-2">
-                <p className={cn("text-[10px] font-bold uppercase tracking-widest mb-2", currentTheme.accentText)}>
+              {/* Saved Messages Pinned Cloud Vault */}
+              <div className="px-3 pt-1">
+                <div 
+                  onClick={openSavedMessages}
+                  className={cn(
+                    "flex items-center gap-3 px-3 py-2 rounded-xl border border-white/10 cursor-pointer hover:bg-white/5 transition-all group",
+                    activeChat?.id === `saved_${user?.uid}` ? "bg-amber-500/20 border-amber-400/50 shadow-[0_0_15px_rgba(245,158,11,0.2)]" : "bg-black/30"
+                  )}
+                >
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-amber-400 to-yellow-600 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform shrink-0 text-black">
+                    <Bookmark className="w-4 h-4 fill-current" />
+                  </div>
+                  <div className="flex-1 overflow-hidden">
+                    <div className="flex items-center justify-between">
+                      <p className="font-bold text-xs text-amber-200">{isAr ? 'الرسائل المحفوظة' : 'Saved Messages'}</p>
+                      <span className="text-[8px] font-mono text-amber-400 uppercase tracking-widest bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-800/40">Vault</span>
+                    </div>
+                    <p className="text-[10px] text-zinc-400 truncate">{isAr ? 'خزنتك السحابية للملاحظات والملفات' : 'Your personal notes, files & memos'}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="px-3 py-1">
+                <p className={cn("text-[10px] font-bold uppercase tracking-widest mb-1.5", currentTheme.accentText)}>
                   {isAr ? 'المساعد الذكي' : 'AI Assistant'}
                 </p>
                 <div 
                   onClick={startAIChat}
-                  className={cn("flex items-center gap-3 px-3 py-2.5 rounded-xl border border-white/10 ring-1 ring-cyan-400/30 cursor-pointer hover:bg-white/5 transition-all group", currentTheme.accentBg)}
+                  className={cn("flex items-center gap-3 px-3 py-2 rounded-xl border border-white/10 ring-1 ring-cyan-400/30 cursor-pointer hover:bg-white/5 transition-all group", currentTheme.accentBg)}
                 >
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform shrink-0">
+                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform shrink-0">
                     <span className="text-[10px] font-bold text-white">AI</span>
                   </div>
                   <div className="flex-1 overflow-hidden">
-                    <p className="font-bold text-sm text-cyan-200">{isAr ? 'المساعد الذكي' : 'AI Assistant'}</p>
+                    <p className="font-bold text-xs text-cyan-200">{isAr ? 'المساعد الذكي' : 'AI Assistant'}</p>
                     <p className="text-[10px] text-indigo-200/70 truncate italic font-medium">{isAr ? 'جاهز للمساعدة دائماً' : 'Ready to help anytime'}</p>
                   </div>
                   <ArrowRight className={cn("w-4 h-4 text-cyan-400 opacity-0 group-hover:opacity-100 transition-all", isAr ? "translate-x-2 group-hover:translate-x-0" : "-translate-x-2 group-hover:translate-x-0")} />
@@ -5836,6 +6285,7 @@ export default function App() {
 
               <div className="px-3 space-y-6">
                 {/* Direct Messages Section */}
+                {(chatFolderTab === 'all' || chatFolderTab === 'direct' || chatFolderTab === 'unread') && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <p className={cn("text-[10px] font-bold uppercase tracking-widest", currentTheme.accentText)}>
@@ -5940,8 +6390,10 @@ export default function App() {
                       })}
                   </div>
                 </div>
+                )}
 
                 {/* Groups Section */}
+                {(chatFolderTab === 'all' || chatFolderTab === 'groups' || chatFolderTab === 'unread') && (
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <p className={cn("text-[10px] font-bold uppercase tracking-widest", currentTheme.accentText)}>Group Enclaves</p>
@@ -6037,6 +6489,33 @@ export default function App() {
                     )}
                   </div>
                 </div>
+                )}
+
+                {/* Saved Messages Vault Specific View */}
+                {chatFolderTab === 'saved' && (
+                  <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 space-y-3 text-center">
+                    <div className="w-12 h-12 rounded-2xl bg-amber-400/20 text-amber-300 flex items-center justify-center mx-auto border border-amber-400/40 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
+                      <Bookmark className="w-6 h-6 fill-current" />
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-amber-200">
+                        {isAr ? 'خزينة الرسائل المحفوظة' : 'Cloud Saved Messages'}
+                      </h4>
+                      <p className="text-[10px] text-zinc-400 mt-1 leading-relaxed">
+                        {isAr 
+                          ? 'مساحتك السحابية الخاصة لحفظ الملاحظات، الملفات، الروابط والوسائط مع تشفير كامل.' 
+                          : 'Your private encrypted notepad for quick thoughts, files, links, and memos.'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={openSavedMessages}
+                      className="w-full py-2 bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-300 hover:to-yellow-400 text-black font-black text-xs rounded-xl shadow-lg transition-all cursor-pointer"
+                    >
+                      {isAr ? 'فتح المحادثة المحفوظة' : 'Open Saved Messages'}
+                    </button>
+                  </div>
+                )}
 
                 {/* Archived Chats Folder Section */}
                 {chats.filter(c => c.archivedBy && c.archivedBy.includes(user?.uid || '')).length > 0 && (
@@ -6870,6 +7349,43 @@ export default function App() {
                   <button onClick={() => setIsCallHistoryOpen(true)} title={isAr ? 'سجل المكالمات والبحث' : 'Call History & Search'} className="p-2 sm:p-2.5 hover:bg-white/10 rounded-full text-indigo-200 transition-all cursor-pointer">
                     <PhoneIncoming className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-300" />
                   </button>
+
+                  {/* Disappearing Messages Timer Button */}
+                  <button 
+                    onClick={() => setIsDisappearingModalOpen(true)} 
+                    title={isAr ? 'الرسائل ذاتية الاختفاء' : 'Disappearing Messages'} 
+                    className={cn(
+                      "p-2 sm:p-2.5 rounded-full transition-all cursor-pointer relative",
+                      activeChat.disappearingDuration && activeChat.disappearingDuration > 0
+                        ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
+                        : "hover:bg-white/10 text-indigo-200"
+                    )}
+                  >
+                    <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
+                    {activeChat.disappearingDuration && activeChat.disappearingDuration > 0 && (
+                      <span className="absolute -top-1 -right-1 px-1 rounded-full bg-amber-400 text-black font-black text-[7px] leading-tight">
+                        {activeChat.disappearingDuration === 86400 ? '24h' : activeChat.disappearingDuration === 604800 ? '7d' : '30d'}
+                      </span>
+                    )}
+                  </button>
+
+                  {/* Shared Media & Files Vault Drawer Button */}
+                  <button 
+                    onClick={() => setIsMediaVaultOpen(true)} 
+                    title={isAr ? 'خزينة الوسائط والمستندات والروابط' : 'Chat Media, Files & Link Vault'} 
+                    className="p-2 sm:p-2.5 hover:bg-white/10 rounded-full text-cyan-300 transition-all cursor-pointer"
+                  >
+                    <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" />
+                  </button>
+
+                  {/* Popcorn Cinema Watch Party with this Chat */}
+                  <button 
+                    onClick={() => openPopcornLobby()} 
+                    title={isAr ? 'بدء سينما Popcorn ومشاهدة فيلم معاً' : 'Start Popcorn Watch Party'} 
+                    className="p-2 sm:p-2.5 hover:bg-amber-500/20 rounded-full text-amber-400 transition-all cursor-pointer hover:scale-105 active:scale-95"
+                  >
+                    <PopcornLogo size={18} variant="vector" showGlow={false} />
+                  </button>
                 </div>
 
                 {/* End Chat with memuer-support Button */}
@@ -6981,6 +7497,7 @@ export default function App() {
               <AnimatePresence mode="popLayout">
                 {messages
                   .filter(msg => !user?.preferences?.blockedUsers?.includes(msg.senderId))
+                  .filter(msg => !(msg.expiresAt && Date.now() > new Date(msg.expiresAt).getTime()))
                   .map((msg, i) => {
                   const isMe = msg.senderId === user?.uid;
                   const isAI = msg.senderId === 'memuer-ai';
@@ -7059,6 +7576,7 @@ export default function App() {
                   return (
                     <motion.div 
                       key={msg.id || i}
+                      id={`msg-${msg.id}`}
                       initial={{ opacity: 0, y: 10, scale: 0.95 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       className={cn(
@@ -7103,7 +7621,44 @@ export default function App() {
                                     currentTheme.bubbleOther + " rounded-tl-none"
                                   )
                           )}>
-                            {msg.type === 'call' ? (
+                            {/* Quoted Reply inside bubble */}
+                            {msg.replyTo && (
+                              <div 
+                                onClick={() => scrollToMessage(msg.replyTo!.id)}
+                                className="mb-2 p-2 rounded-xl bg-black/40 border-l-2 border-cyan-400 text-left text-xs cursor-pointer hover:bg-black/60 transition-colors"
+                              >
+                                <p className="text-[10px] font-bold text-cyan-300 truncate">{msg.replyTo.senderName}</p>
+                                <p className="text-[11px] text-zinc-300 truncate">{msg.replyTo.content}</p>
+                              </div>
+                            )}
+
+                            {msg.type === 'poll' ? (
+                              <PollMessageBubble
+                                message={msg}
+                                currentUserId={user?.uid || ''}
+                                onVote={handleVotePoll}
+                                isAr={isAr}
+                              />
+                            ) : msg.isViewOnce ? (
+                              msg.viewedBy?.includes(user?.uid || '') ? (
+                                <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-400">
+                                  <span className="w-5 h-5 rounded-full bg-white/10 flex items-center justify-center text-[10px] font-bold">1</span>
+                                  <span className="text-xs font-bold">{isAr ? 'تم فتح الرسالة (أُتلفت)' : 'View Once Media Opened'}</span>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingViewOnceMessage(msg)}
+                                  className="flex items-center gap-2.5 p-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 transition-all cursor-pointer shadow-lg active:scale-95"
+                                >
+                                  <span className="w-6 h-6 rounded-full bg-rose-500/30 flex items-center justify-center text-xs font-black">1</span>
+                                  <div className="text-left">
+                                    <p className="text-xs font-bold">{isAr ? 'رسالة تُعرض لمرة واحدة' : 'View Once Photo / Message'}</p>
+                                    <p className="text-[9px] text-rose-300/70">{isAr ? 'اضغط للعرض (تتلف بعد الإغلاق)' : 'Tap to view (burns on exit)'}</p>
+                                  </div>
+                                </button>
+                              )
+                            ) : msg.type === 'call' ? (
                               <CallLogMessageBubble
                                 message={msg}
                                 currentUserId={user?.uid || ''}
@@ -7262,15 +7817,38 @@ export default function App() {
                             )}
                           </div>
 
-                          <button 
-                            onClick={() => setReactingTo(reactingTo === msg.id ? null : msg.id)}
-                            className={cn(
-                              "p-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/50 hover:text-white shadow-lg opacity-0 group-hover/bubble:opacity-100 transition-all z-20 hover:scale-110 ml-2 mr-2 shrink-0",
-                              isMe ? "order-first" : "order-last"
+                          <div className={cn("flex items-center gap-1 opacity-0 group-hover/bubble:opacity-100 transition-all z-20 shrink-0", isMe ? "order-first mr-1.5" : "order-last ml-1.5")}>
+                            {/* Reply button */}
+                            <button 
+                              onClick={() => setReplyingToMessage(msg)}
+                              title={isAr ? 'رد مقتبس' : 'Reply'}
+                              className="p-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/50 hover:text-white shadow-lg transition-all hover:scale-110 cursor-pointer"
+                            >
+                              <Reply className="w-3.5 h-3.5" />
+                            </button>
+
+                            {/* Edit button */}
+                            {isMe && msg.type === 'text' && (
+                              <button 
+                                onClick={() => {
+                                  setEditingMessage(msg);
+                                  setMessageInput(decryptedContent);
+                                }}
+                                title={isAr ? 'تعديل الرسالة' : 'Edit message'}
+                                className="p-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/50 hover:text-white shadow-lg transition-all hover:scale-110 cursor-pointer"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
                             )}
-                          >
-                            <Smile className="w-4 h-4" />
-                          </button>
+
+                            {/* Reaction smile button */}
+                            <button 
+                              onClick={() => setReactingTo(reactingTo === msg.id ? null : msg.id)}
+                              className="p-1.5 rounded-full bg-white/10 backdrop-blur-md text-white/50 hover:text-white shadow-lg transition-all hover:scale-110 cursor-pointer"
+                            >
+                              <Smile className="w-4 h-4" />
+                            </button>
+                          </div>
 
                           <AnimatePresence>
                             {reactingTo === msg.id && (
@@ -7326,6 +7904,11 @@ export default function App() {
                           {!isAI && (isMe ? <UserRoleBadge role={user?.role} email={user?.email} /> : <UserRoleBadge role={otherUser?.role} email={otherUser?.email} />)}
                           <span className="opacity-40">•</span>
                           <span>{format(new Date(msg.createdAt), 'h:mm a')}</span>
+                          {msg.isEdited && (
+                            <span className="text-[8px] text-zinc-400 font-mono lowercase italic">
+                              ({isAr ? 'معدلة' : 'edited'})
+                            </span>
+                          )}
                           {isMe && (
                             msg.isRead ? (
                               <div className="flex items-center gap-0.5" title="Read Receipt - Message Seen">
@@ -7554,6 +8137,34 @@ export default function App() {
                         </div>
                       ) : (
                         <>
+                          {/* Quoted Reply Banner */}
+                          {replyingToMessage && (
+                            <div className="w-full flex items-center justify-between px-3 py-1.5 bg-cyan-950/70 border border-cyan-500/30 rounded-xl mb-1 text-xs text-white">
+                              <div className="flex items-center gap-2 truncate">
+                                <Reply className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                                <span className="font-bold text-cyan-300 shrink-0">{isAr ? 'الرد على:' : 'Replying to:'}</span>
+                                <span className="text-zinc-300 truncate text-[11px]">{replyingToMessage.content || (isAr ? 'مرفق' : 'Attachment')}</span>
+                              </div>
+                              <button type="button" onClick={() => setReplyingToMessage(null)} className="p-1 hover:text-rose-400 cursor-pointer">
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Editing Message Banner */}
+                          {editingMessage && (
+                            <div className="w-full flex items-center justify-between px-3 py-1.5 bg-amber-950/70 border border-amber-500/30 rounded-xl mb-1 text-xs text-white">
+                              <div className="flex items-center gap-2 truncate">
+                                <Edit2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                                <span className="font-bold text-amber-300 shrink-0">{isAr ? 'تعديل الرسالة:' : 'Editing Message:'}</span>
+                                <span className="text-zinc-300 truncate text-[11px]">{editingMessage.content}</span>
+                              </div>
+                              <button type="button" onClick={() => { setEditingMessage(null); setMessageInput(''); }} className="p-1 hover:text-rose-400 cursor-pointer">
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          )}
+
                           <input 
                             type="file" 
                             ref={fileInputRef} 
@@ -7565,12 +8176,52 @@ export default function App() {
                             onClick={() => fileInputRef.current?.click()}
                             disabled={uploading}
                             className={cn(
-                              "p-1.5 sm:p-3 rounded-lg sm:rounded-full transition-colors disabled:opacity-50 cursor-pointer shrink-0",
+                              "p-1.5 sm:p-2.5 rounded-lg sm:rounded-full transition-colors disabled:opacity-50 cursor-pointer shrink-0",
                               themeName === 'liquidglass' ? 'bg-transparent text-white hover:bg-white/10' : 'bg-white/5 hover:bg-white/10 text-indigo-300'
                             )}
+                            title={isAr ? 'إرفاق ملف أو وسائط' : 'Attach File'}
                           >
-                            <Paperclip className={cn("w-3.5 h-3.5 sm:w-5 sm:h-5", uploading && "animate-spin")} />
+                            <Paperclip className={cn("w-3.5 h-3.5 sm:w-4 sm:h-4", uploading && "animate-spin")} />
                           </button>
+
+                          {/* HD Quality vs Fast Compression Toggle */}
+                          <button
+                            type="button"
+                            onClick={() => setMediaQuality(mediaQuality === 'standard' ? 'hd' : 'standard')}
+                            className={`px-2 py-1 rounded-lg text-[9px] font-mono font-bold transition-all cursor-pointer shrink-0 border ${
+                              mediaQuality === 'hd'
+                                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/50 shadow-[0_0_8px_rgba(6,182,212,0.3)]'
+                                : 'bg-white/5 text-zinc-400 border-white/10 hover:text-white'
+                            }`}
+                            title={mediaQuality === 'hd' ? 'Sending in Original HD Quality' : 'Sending in Fast Compressed Quality'}
+                          >
+                            {mediaQuality === 'hd' ? '💎 HD' : '⚡ Fast'}
+                          </button>
+
+                          {/* Poll Creator Button */}
+                          <button
+                            type="button"
+                            onClick={() => setIsPollModalOpen(true)}
+                            className="p-1.5 text-zinc-400 hover:text-cyan-300 transition-colors cursor-pointer shrink-0"
+                            title={isAr ? 'إنشاء استطلاع رأي مباشر' : 'Create Live In-Chat Poll'}
+                          >
+                            <BarChart2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                          </button>
+
+                          {/* View Once Toggle Button */}
+                          <button
+                            type="button"
+                            onClick={() => setIsViewOnceActive(!isViewOnceActive)}
+                            className={`w-6 h-6 rounded-full text-xs font-black flex items-center justify-center transition-all cursor-pointer shrink-0 border ${
+                              isViewOnceActive
+                                ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.4)] scale-110'
+                                : 'bg-white/5 text-zinc-400 border-white/10 hover:text-white'
+                            }`}
+                            title={isAr ? 'رسالة تُعرض لمرة واحدة وتُتلف تلقائياً' : 'View-Once Self-Destruct Message'}
+                          >
+                            1
+                          </button>
+
                           <input 
                             type="text" 
                             value={messageInput}
@@ -7596,6 +8247,29 @@ export default function App() {
                             )}
                           />
                           <div className="flex items-center gap-1 shrink-0">
+                            {/* Silent Message Toggle */}
+                            <button
+                              type="button"
+                              onClick={() => setIsSilentActive(!isSilentActive)}
+                              className={`p-1.5 transition-colors cursor-pointer shrink-0 ${
+                                isSilentActive ? 'text-amber-400 animate-pulse' : 'text-zinc-400 hover:text-white'
+                              }`}
+                              title={isSilentActive ? 'Silent Delivery (No Notification Sound)' : 'Toggle Silent Delivery'}
+                            >
+                              {isSilentActive ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
+                            </button>
+
+                            {/* Schedule Message Button */}
+                            <button
+                              type="button"
+                              onClick={() => setIsScheduleModalOpen(true)}
+                              disabled={!messageInput.trim()}
+                              className="p-1.5 text-zinc-400 hover:text-purple-300 disabled:opacity-30 transition-colors cursor-pointer shrink-0"
+                              title={isAr ? 'جدولة موعد الإرسال' : 'Schedule Message Delivery'}
+                            >
+                              <Calendar className="w-4 h-4" />
+                            </button>
+
                             <div className="relative hidden xs:block">
                               <button 
                                 type="button" 
@@ -7605,7 +8279,7 @@ export default function App() {
                                   themeName === 'liquidglass' ? 'text-white/70 hover:text-white' : 'text-indigo-300 hover:text-white'
                                 )}
                               >
-                                <Smile className="w-4 h-4 sm:w-6 sm:h-6" />
+                                <Smile className="w-4 h-4 sm:w-5 sm:h-5" />
                               </button>
                               {isEmojiPickerOpen && (
                                 <div className="absolute bottom-full right-0 mb-4 z-50">
@@ -7622,27 +8296,27 @@ export default function App() {
                               )}
                             </div>
                             <button 
-                              type="button"
+                              type="button" 
                               onClick={startRecording}
                               className={cn(
-                                "w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl border flex items-center justify-center transition-all shadow-lg shrink-0 cursor-pointer",
+                                "w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl border flex items-center justify-center transition-all shadow-lg shrink-0 cursor-pointer",
                                 themeName === 'liquidglass' ? 'bg-transparent border-white/20 text-white hover:bg-white/10' : 'bg-white/5 border-white/10 text-indigo-300 hover:bg-white/10'
                               )}
                               title="Record Voice Note"
                             >
-                              <Mic className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
+                              <Mic className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </button>
                             <button 
                               type="submit"
                               disabled={!messageInput.trim()}
                               className={cn(
-                                "w-8 h-8 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center transition-all shrink-0 cursor-pointer disabled:opacity-40 disabled:scale-100",
+                                "w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl flex items-center justify-center transition-all shrink-0 cursor-pointer disabled:opacity-40 disabled:scale-100",
                                 themeName === 'liquidglass' 
                                   ? 'bg-transparent text-white hover:bg-white/10' 
                                   : 'bg-gradient-to-br from-pink-500 via-fuchsia-600 to-indigo-700 shadow-lg shadow-pink-500/20 text-white hover:scale-105 active:scale-95'
                               )}
                             >
-                              <Send className="w-3.5 h-3.5 sm:w-5 sm:h-5" />
+                              <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                             </button>
                           </div>
                         </>
@@ -11036,6 +11710,90 @@ export default function App() {
           isAr={isAr}
           themeName={themeName}
         />
+
+        {/* Next-Gen Interactive Polls Creator */}
+        <PollCreatorModal
+          isOpen={isPollModalOpen}
+          onClose={() => setIsPollModalOpen(false)}
+          onCreatePoll={handleCreatePoll}
+          isAr={isAr}
+        />
+
+        {/* Next-Gen Disappearing Messages Modal */}
+        <DisappearingMessagesModal
+          isOpen={isDisappearingModalOpen}
+          onClose={() => setIsDisappearingModalOpen(false)}
+          currentDuration={activeChat?.disappearingDuration || 0}
+          onSelectDuration={async (duration) => {
+            if (!activeChat) return;
+            try {
+              await updateDoc(doc(db, 'chats', activeChat.id), {
+                disappearingDuration: duration
+              });
+              setActiveChat(prev => prev ? { ...prev, disappearingDuration: duration } : null);
+            } catch (e) {
+              console.error("Error setting disappearing timer:", e);
+            }
+          }}
+          isAr={isAr}
+        />
+
+        {/* Next-Gen Shared Media, Files & Links Vault */}
+        <InChatMediaVaultDrawer
+          isOpen={isMediaVaultOpen}
+          onClose={() => setIsMediaVaultOpen(false)}
+          messages={messages}
+          chatName={activeChat?.name || (activeChat?.type === 'direct' ? contacts.find(c => c.uid === activeChat.participants.find(id => id !== user?.uid))?.displayName || 'Chat' : 'Chat')}
+          isAr={isAr}
+        />
+
+        {/* Next-Gen View-Once Self-Destruct Viewer */}
+        <ViewOnceViewerModal
+          message={viewingViewOnceMessage}
+          onCloseAndBurn={handleCloseAndBurnViewOnce}
+          isAr={isAr}
+        />
+
+        {/* Next-Gen Scheduled Message Picker */}
+        <ScheduledMessageModal
+          isOpen={isScheduleModalOpen}
+          onClose={() => setIsScheduleModalOpen(false)}
+          onSchedule={handleScheduleMessage}
+          isAr={isAr}
+        />
+
+        {/* Next-Gen Master PIN & Pattern App Lock Screen */}
+        <AppLockScreen
+          isLocked={isAppLocked}
+          lockType={appLockType}
+          expectedSecret={appLockSecret}
+          onUnlock={() => {
+            setIsAppLocked(false);
+            sessionStorage.setItem('memuer_unlocked', 'true');
+          }}
+          onOpenSetup={() => setIsAppLockSetupOpen(true)}
+          isAr={isAr}
+        />
+
+        {/* Security Lock Setup Modal */}
+        <AppLockSetupModal
+          isOpen={isAppLockSetupOpen}
+          onClose={() => setIsAppLockSetupOpen(false)}
+          onSaveLock={handleSaveLock}
+          isAr={isAr}
+        />
+
+        {/* Popcorn Cinema & Synchronized Movie Rooms */}
+        {user && (
+          <PopcornHub
+            isOpen={isPopcornOpen}
+            onClose={closePopcornLobby}
+            currentUser={user}
+            contacts={contacts}
+            initialRoomId={popcornDeepLinkRoomId}
+            isAr={isAr}
+          />
+        )}
 
       <style>{`
         .custom-scrollbar::-webkit-scrollbar {

@@ -5,7 +5,7 @@ import {
   Info, Camera, Play, Square, Upload, Trash2, Check, Sparkles, RefreshCw, 
   Search, Sliders, Music, Bell, BellOff, Lock, Globe, ShieldAlert,
   ChevronRight, VolumeX, Smartphone, Monitor, Eye, Zap, Mail, HelpCircle,
-  Headphones, Key, CheckCircle2, AlertCircle
+  Headphones, Key, CheckCircle2, AlertCircle, ShieldCheck
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { UserProfile } from '../types';
@@ -1142,9 +1142,6 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                   {[
                     { id: 'liquidglass', name: 'Liquid Glass', arName: 'الزجاج السائل', color: 'from-cyan-500 to-indigo-600', border: 'border-cyan-400' },
-                    { id: 'aurora_nordic', name: 'Nordic Aurora ❄️', arName: 'الشفق القطبي ❄️', color: 'from-teal-400 via-emerald-400 to-cyan-500', border: 'border-teal-400', isNew: true },
-                    { id: 'tokyo_night', name: 'Tokyo Night ⚡', arName: 'طوكيو نيون ⚡', color: 'from-fuchsia-500 via-pink-500 to-cyan-400', border: 'border-pink-500', isNew: true },
-                    { id: 'coffee_mocha', name: 'Warm Mocha ☕', arName: 'الموكا والكراميل ☕', color: 'from-amber-600 via-yellow-700 to-stone-900', border: 'border-amber-500', isNew: true },
                     { id: 'luxury', name: 'Luxury Gold', arName: 'الذهب الملكي', color: 'from-amber-400 to-yellow-600', border: 'border-amber-400' },
                     ...(isEgyptUnlocked ? [{
                       id: 'egypt',
@@ -1176,9 +1173,7 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                         <div className={cn("w-full h-8 rounded-xl bg-gradient-to-r shadow-inner", theme.color)} />
                         <div className="flex items-center justify-between">
                           <p className="text-xs font-bold text-white truncate">{isAr ? theme.arName : theme.name}</p>
-                          {isCurrent ? <Check className="w-4 h-4 text-white" /> : theme.isNew ? (
-                            <span className="text-[9px] font-black uppercase text-emerald-400">NEW</span>
-                          ) : null}
+                          {isCurrent && <Check className="w-4 h-4 text-white" />}
                         </div>
                       </div>
                     );
@@ -1601,6 +1596,176 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                       </div>
                     );
                   })}
+                </div>
+              </div>
+
+              {/* Granular Privacy Toggles (Last Seen, Online Status, Read Receipts) */}
+              <div className={cn("p-6 rounded-3xl border space-y-6 shadow-xl", t.card)}>
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-cyan-500/15 border border-cyan-500/30 rounded-2xl text-cyan-400">
+                    <Eye className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-black">{isAr ? 'الخصوصية الدقيقة وحالة الظهور' : 'Granular Privacy & Presence Controls'}</h4>
+                    <p className="text-xs text-zinc-400">{isAr ? 'تحكم في من يمكنه رؤية آخر ظهور وحالة الاتصال وقراءة الرسائل' : 'Manage Last Seen, Online Status visibility, and Read Receipts.'}</p>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {/* Last Seen */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-white block">
+                      {isAr ? 'من يمكنه رؤية آخر ظهور لي (Last Seen):' : 'Who Can See My Last Seen:'}
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: 'everyone', label: isAr ? 'الجميع' : 'Everyone' },
+                        { id: 'contacts', label: isAr ? 'جهات الاتصال' : 'Contacts' },
+                        { id: 'nobody', label: isAr ? 'لا أحد' : 'Nobody' }
+                      ].map(item => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => updateProfile({ preferences: { ...prefs, privacyLastSeen: item.id as any } })}
+                          className={cn(
+                            "py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer",
+                            (prefs.privacyLastSeen || 'everyone') === item.id ? t.accentBg : "bg-white/5 border-white/10 text-zinc-400 hover:text-white"
+                          )}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Online Status */}
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-white block">
+                      {isAr ? 'من يمكنه رؤية حالتي (متصل الآن):' : 'Who Can See When I Am Online:'}
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {[
+                        { id: 'everyone', label: isAr ? 'الجميع' : 'Everyone' },
+                        { id: 'contacts', label: isAr ? 'جهات الاتصال' : 'Contacts' },
+                        { id: 'nobody', label: isAr ? 'لا أحد' : 'Nobody' }
+                      ].map(item => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => updateProfile({ preferences: { ...prefs, privacyOnlineStatus: item.id as any } })}
+                          className={cn(
+                            "py-2 px-3 rounded-xl text-xs font-bold border transition-all cursor-pointer",
+                            (prefs.privacyOnlineStatus || 'everyone') === item.id ? t.accentBg : "bg-white/5 border-white/10 text-zinc-400 hover:text-white"
+                          )}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Read Receipts */}
+                  <div className="flex items-center justify-between pt-2 border-t border-white/5">
+                    <div>
+                      <p className="text-xs font-bold text-white">{isAr ? 'مؤشرات قراءة الرسائل (علامات الصح المزدوجة)' : 'Read Receipts (Double Blue Checks)'}</p>
+                      <p className="text-[10px] text-zinc-400">{isAr ? 'إذا تم إيقافها، لن يرى الآخرون متى قرأت رسائلهم' : 'If turned off, other users will not see when you read messages.'}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => updateProfile({ preferences: { ...prefs, privacyReadReceipts: prefs.privacyReadReceipts === false ? true : false } })}
+                      className={cn(
+                        "px-3 py-1.5 rounded-xl text-xs font-mono font-black border transition-all cursor-pointer",
+                        prefs.privacyReadReceipts !== false ? t.accentBg : "bg-white/5 border-white/10 text-zinc-400"
+                      )}
+                    >
+                      {prefs.privacyReadReceipts !== false ? 'ON' : 'OFF'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Master App Lock PIN & Security */}
+              <div className={cn("p-6 rounded-3xl border space-y-5 shadow-xl", t.card)}>
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-rose-500/15 border border-rose-500/30 rounded-2xl text-rose-400">
+                    <Lock className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-black">{isAr ? 'قفل التطبيق برمز PIN الرئيسي' : 'App Lock & Master 4-Digit PIN'}</h4>
+                    <p className="text-xs text-zinc-400">{isAr ? 'حماية محادثاتك برمز سري عند مغادرة التطبيق أو بعد فترة خمول' : 'Lock Memuer with a secure 4-digit PIN upon inactivity.'}</p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                      {isAr ? 'رمز PIN (4 أرقام):' : '4-Digit PIN Code:'}
+                    </label>
+                    <input
+                      type="password"
+                      maxLength={4}
+                      defaultValue={prefs.appLockPin || ''}
+                      onChange={e => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        if (val.length <= 4) {
+                          updateProfile({ preferences: { ...prefs, appLockPin: val } });
+                        }
+                      }}
+                      placeholder="e.g. 1234"
+                      className="w-full py-2.5 px-3 bg-black/40 border border-white/10 rounded-xl text-sm font-mono text-center tracking-widest text-white focus:outline-none focus:border-cyan-400"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                      {isAr ? 'القفل التلقائي بعد الخمول:' : 'Auto-Lock Inactivity Timer:'}
+                    </label>
+                    <select
+                      value={prefs.autoLockTimer || 'never'}
+                      onChange={e => updateProfile({ preferences: { ...prefs, autoLockTimer: e.target.value as any } })}
+                      className="w-full py-2.5 px-3 bg-black/40 border border-white/10 rounded-xl text-xs text-white focus:outline-none focus:border-cyan-400"
+                    >
+                      <option value="never">{isAr ? 'أبداً (يدوي فقط)' : 'Never (Manual Only)'}</option>
+                      <option value="immediately">{isAr ? 'فوراً عند الإغلاق' : 'Immediately on Exit'}</option>
+                      <option value="after_1m">{isAr ? 'بعد دقيقة واحدة' : 'After 1 Minute'}</option>
+                      <option value="after_5m">{isAr ? 'بعد 5 دقائق' : 'After 5 Minutes'}</option>
+                    </select>
+                  </div>
+                </div>
+
+                {prefs.appLockPin && (
+                  <div className="pt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        window.dispatchEvent(new CustomEvent('memuer:lock-app'));
+                      }}
+                      className="py-2 px-4 bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-bold text-xs rounded-xl flex items-center gap-2 cursor-pointer transition-all active:scale-95"
+                    >
+                      <Lock className="w-3.5 h-3.5" />
+                      {isAr ? 'قفل التطبيق الآن فوراً' : 'Lock Application Now'}
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Zero-Ads & Anti-Tracking Assurance */}
+              <div className={cn("p-6 rounded-3xl border space-y-3 shadow-xl bg-emerald-500/10 border-emerald-500/25", t.card)}>
+                <div className="flex items-center gap-3">
+                  <div className="p-3 bg-emerald-500/20 border border-emerald-500/30 rounded-2xl text-emerald-400">
+                    <ShieldCheck className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-black text-emerald-300">
+                      {isAr ? 'منصة خالية تماماً من الإعلانات (Zero Ads Guarantee)' : 'Strict Zero-Ads Policy (No Ads For Anyone)'}
+                    </h4>
+                    <p className="text-xs text-zinc-300 mt-0.5">
+                      {isAr
+                        ? 'لا إعلانات لأي شخص (No one for ads). لا نقوم بعرض أي إعلانات تجارية أو تتبعك تسويقياً، ومحادثاتك وبياناتك لا تُباع لأي جهة.'
+                        : 'No ads for anyone. We never display commercial ads, popups, or marketing trackers. Your conversations remain 100% private and ad-free.'}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

@@ -37,6 +37,11 @@ export interface UserProfile {
     touchSparkles?: boolean;
     sendOnEnter?: boolean;
     directMessagePermission?: 'everyone' | 'contacts';
+    privacyLastSeen?: 'everyone' | 'contacts' | 'nobody';
+    privacyOnlineStatus?: 'everyone' | 'contacts' | 'nobody';
+    privacyReadReceipts?: boolean;
+    appLockPin?: string;
+    autoLockTimer?: 'immediately' | 'after_1m' | 'after_5m' | 'never';
   };
   bannedUntil?: string;
   isHiddenFromDirectory?: boolean;
@@ -59,7 +64,7 @@ export interface ActiveCallData {
 export interface ChatSession {
   id: string;
   name?: string;
-  type: 'direct' | 'group';
+  type: 'direct' | 'group' | 'saved';
   participants: string[];
   participantKeys?: Record<string, string>;
   createdAt?: any;
@@ -69,6 +74,7 @@ export interface ChatSession {
   typing?: Record<string, boolean>;
   archivedBy?: string[];
   activeCall?: ActiveCallData | null | any;
+  disappearingDuration?: number; // 0 = off, 86400 = 24h, 604800 = 7d, 2592000 = 30d
 }
 
 export interface CallMetadata {
@@ -106,13 +112,32 @@ export interface CallLog {
   declinedByNames?: string[];
 }
 
+export interface PollOption {
+  id: string;
+  text: string;
+  votes: string[];
+}
+
+export interface PollData {
+  question: string;
+  options: PollOption[];
+  isMultiple?: boolean;
+}
+
+export interface ReplyMetadata {
+  id: string;
+  senderName: string;
+  content: string;
+  type?: string;
+}
+
 export interface Message {
   id: string;
   chatId: string;
   senderId: string;
   content: string;
   nonce: string;
-  type: 'text' | 'file' | 'call' | 'audio';
+  type: 'text' | 'file' | 'call' | 'audio' | 'poll';
   duration?: number;
   callMetadata?: CallMetadata;
   fileMetadata?: {
@@ -120,6 +145,7 @@ export interface Message {
     size: number;
     mimeType: string;
     storagePath: string;
+    quality?: 'hd' | 'standard';
   };
   reactions?: Record<string, string[]>;
   isRead?: boolean;
@@ -130,6 +156,12 @@ export interface Message {
   isPinned?: boolean;
   pinnedAt?: any;
   pinnedBy?: string;
+  replyTo?: ReplyMetadata;
+  isSilent?: boolean;
+  isViewOnce?: boolean;
+  viewedBy?: string[];
+  expiresAt?: any;
+  pollData?: PollData;
   createdAt: any;
 }
 
@@ -191,4 +223,82 @@ export interface TesterSuggestion {
   status: 'new' | 'reviewed' | 'planned' | 'completed';
   adminNotes?: string;
 }
+
+// ==========================================
+// POPCORN WATCH PARTY & MOVIE ROOMS TYPES
+// ==========================================
+export interface PopcornVideoSource {
+  type: 'upload' | 'screenshare' | 'url' | 'youtube';
+  url?: string;
+  youtubeId?: string;
+  title?: string;
+  filename?: string;
+  size?: number;
+  mimeType?: string;
+}
+
+export interface PopcornPlaybackState {
+  isPlaying: boolean;
+  currentTime: number; // in seconds
+  updatedAt: number; // timestamp ms
+  playbackRate: number;
+  lastActionBy?: string;
+  lastActionByName?: string;
+}
+
+export interface PopcornControlRequest {
+  id: string;
+  userId: string;
+  userName: string;
+  userPhoto?: string | null;
+  type: 'pause' | 'rewind_10' | 'rewind_30' | 'play';
+  createdAt: number;
+  status: 'pending' | 'approved' | 'rejected';
+}
+
+export interface PopcornParticipant {
+  uid: string;
+  displayName: string;
+  photoURL?: string | null;
+  joinedAt: number;
+  isHost: boolean;
+  isMuted?: boolean;
+  hasCam?: boolean;
+  reaction?: {
+    type: 'popcorn' | 'applause' | 'hype' | 'heart' | 'flame';
+    timestamp: number;
+  };
+}
+
+export interface PopcornMessage {
+  id: string;
+  roomId: string;
+  senderId: string;
+  senderName: string;
+  senderPhoto?: string | null;
+  text: string;
+  videoTimestamp?: number;
+  createdAt: number;
+  isHost?: boolean;
+}
+
+export interface PopcornRoom {
+  id: string;
+  name: string;
+  leaderId: string;
+  leaderName: string;
+  leaderPhoto?: string | null;
+  createdAt: number;
+  isPrivate: boolean;
+  roomCode?: string; // 5-digit numeric PIN e.g. "84920"
+  kickedUserIds?: string[]; // Array of user IDs banned/kicked by host
+  allowedParticipants: string[]; // empty if open, or list of UIDs
+  videoSource?: PopcornVideoSource | null;
+  playbackState: PopcornPlaybackState;
+  hangoutMode: boolean; // Cinema hangout mode with ambient backlight
+  pendingRequests?: PopcornControlRequest[];
+  participants?: Record<string, PopcornParticipant>;
+  activeStreamPeerId?: string | null;
+}
+
 

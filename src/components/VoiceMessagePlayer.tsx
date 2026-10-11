@@ -12,9 +12,20 @@ export function VoiceMessagePlayer({ src, duration, isMe }: VoiceMessagePlayerPr
   const [currentTime, setCurrentTime] = useState(0);
   const [totalDuration, setTotalDuration] = useState(duration || 0);
   const [isMuted, setIsMuted] = useState(false);
+  const [speed, setSpeed] = useState<number>(1);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
+
+  const toggleSpeed = () => {
+    const speeds = [1, 1.5, 2];
+    const nextIndex = (speeds.indexOf(speed) + 1) % speeds.length;
+    const nextSpeed = speeds[nextIndex];
+    setSpeed(nextSpeed);
+    if (audioRef.current) {
+      audioRef.current.playbackRate = nextSpeed;
+    }
+  };
 
   // Generate waveform
   useEffect(() => {
@@ -193,6 +204,15 @@ export function VoiceMessagePlayer({ src, duration, isMe }: VoiceMessagePlayerPr
           <span>{formatTime(totalDuration)}</span>
         </div>
       </div>
+
+      <button 
+        type="button"
+        onClick={toggleSpeed}
+        className="px-1.5 py-0.5 rounded-md bg-white/10 hover:bg-white/20 text-[9px] font-mono font-bold text-white transition-all cursor-pointer shrink-0"
+        title="Playback Speed"
+      >
+        {speed}x
+      </button>
 
       <button 
         onClick={toggleMute}
