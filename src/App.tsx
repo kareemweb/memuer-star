@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply } from 'lucide-react';
+import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply, Film } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from './i18n/LanguageContext';
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
@@ -1904,6 +1904,14 @@ export default function App() {
 
   const UPDATES = isAr ? [
     {
+      title: "إصدار 4.5 بيتا (Pop Build) وغرف سينما الفشار Popcorn",
+      description: "إطلاق تجربة السينما المتزامنة Popcorn مع دعم الغرف الخاصة برمز سري (5 أرقام)، حصر المشاركة للمضيف، وإمكانية طرد المشاركين، وتصميم متجاوب متكامل للهواتف.",
+      icon: <Film className="w-5 h-5 text-amber-400 animate-pulse" />,
+      date: "أكتوبر 2026",
+      action: () => { setIsPopcornOpen?.(true); setIsChangelogOpen(false); },
+      actionLabel: "افتح Popcorn Cinema"
+    },
+    {
       title: "نجوم السايبر التفاعلية ومتابعة المؤشر",
       description: "تفاعل ذكي ومغناطيسي للنجوم مع مؤشر الفأرة (PC) واللمس المتناثر (Mobile) مع خيارات تفعيل وإيقاف وانزلاق النجوم بسلاسة إلى مكانها، وضبط السرعة من 1 إلى 3.",
       icon: <Sparkles className="w-5 h-5 text-cyan-400 animate-pulse" />,
@@ -1952,6 +1960,14 @@ export default function App() {
       actionLabel: "الأرشيف والخصوصية"
     }
   ] : [
+    {
+      title: "v4.5 Beta Pop Build & Synchronized Cinema",
+      description: "Official launch of Popcorn Watch Parties: private rooms with 5-digit PINs, host-only broadcast control, participant kick tools, and ultra-responsive mobile theater mode.",
+      icon: <Film className="w-5 h-5 text-amber-400 animate-pulse" />,
+      date: "October 2026",
+      action: () => { setIsPopcornOpen?.(true); setIsChangelogOpen(false); },
+      actionLabel: "Open Popcorn Cinema"
+    },
     {
       title: "Interactive Cyber Stars & Cursor Controls",
       description: "Refined magnetic cursor follower stars on PC and touch sparkles on mobile, featuring granular ON/OFF toggles with smooth return-to-place transitions and velocity speed controls (1 to 3).",
@@ -9050,7 +9066,7 @@ export default function App() {
                 <div className="flex justify-between items-center mb-8">
                   <div>
                     <h3 className="text-3xl font-black tracking-tighter text-white">{isAr ? 'سجل التحديثات' : 'SYSTEM UPDATES'}</h3>
-                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-cyan-400 mt-1">{isAr ? 'تحديثات النظام الحالية • v4.0' : 'Transmission received • v4.0'}</p>
+                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-cyan-400 mt-1">{isAr ? 'تحديثات النظام الحالية • v4.5 Beta (Pop Build 🍿)' : 'Transmission received • v4.5 Beta (Pop Build 🍿)'}</p>
                   </div>
                   <button 
                     onClick={() => setIsChangelogOpen(false)} 
@@ -9982,7 +9998,7 @@ export default function App() {
                 ></div>
               </div>
 
-              <p className="text-[8px] text-zinc-650 uppercase tracking-widest text-center font-mono">Node Terminal Sync Engine v4.0.1</p>
+              <p className="text-[8px] text-zinc-650 uppercase tracking-widest text-center font-mono">Node Terminal Sync Engine v4.5.0 Beta (Pop Build 🍿)</p>
             </div>
           </div>
         )}

@@ -295,7 +295,7 @@ export function PopcornHub({
   );
 
   return (
-    <div className="fixed inset-0 z-[110] popcorn-hub-container flex flex-col items-center justify-start overflow-hidden select-none font-sans text-white">
+    <div className="fixed inset-0 z-[110] popcorn-hub-container flex flex-col items-center justify-start overflow-hidden select-none font-sans text-white max-w-[100vw]">
       {/* Popcorn Loading Screen Overlay with gentle physics toss when rooms or hub are initializing */}
       {isLobbyLoading && (
         <PopcornLoadingScreen 
@@ -306,9 +306,9 @@ export function PopcornHub({
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[160] px-4 py-2.5 rounded-2xl bg-zinc-900/95 border border-yellow-400 text-yellow-300 text-xs font-bold shadow-[0_0_25px_rgba(250,204,21,0.5)] animate-bounce flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-yellow-400" />
-          <span>{toastMessage}</span>
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[160] px-3.5 py-2 rounded-2xl bg-zinc-900/95 border border-yellow-400 text-yellow-300 text-xs font-bold shadow-[0_0_25px_rgba(250,204,21,0.5)] animate-bounce flex items-center gap-2 max-w-[90vw] text-center">
+          <Sparkles className="w-4 h-4 text-yellow-400 shrink-0" />
+          <span className="truncate">{toastMessage}</span>
         </div>
       )}
 
@@ -318,37 +318,38 @@ export function PopcornHub({
         <div className="absolute top-1/3 right-10 w-[500px] h-[500px] bg-[radial-gradient(ellipse_at_center,rgba(245,158,11,0.15)_0%,transparent_70%)] blur-3xl" />
       </div>
 
-      {/* Top Navigation Bar */}
-      <header className="relative z-10 w-full h-16 sm:h-20 px-4 sm:px-8 border-b border-amber-500/20 bg-zinc-950/70 backdrop-blur-md flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-3">
-          <PopcornLogo size={46} variant="image" />
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 tracking-tight">
+      {/* Top Navigation Bar: Mobile Responsive */}
+      <header className="relative z-10 w-full h-14 sm:h-18 px-3 sm:px-6 border-b border-amber-500/20 bg-zinc-950/75 backdrop-blur-md flex items-center justify-between shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <PopcornLogo size={34} variant="image" className="shrink-0" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <h1 className="text-base sm:text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 tracking-tight shrink-0">
                 Popcorn
               </h1>
-              {/* In the middle: BETA in yellow glow & yellow mark */}
-              <span className="px-2.5 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/80 text-[10px] font-black uppercase tracking-widest text-yellow-300 shadow-[0_0_12px_rgba(250,204,21,0.85)] animate-pulse select-none">
-                BETA
+              {/* In the middle: v4.5 Beta Pop Build in yellow glow */}
+              <span className="px-1.5 sm:px-2.5 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/80 text-[8px] sm:text-[10px] font-black uppercase tracking-widest text-yellow-300 shadow-[0_0_12px_rgba(250,204,21,0.85)] animate-pulse select-none shrink-0 flex items-center gap-1">
+                <span>v4.5 Beta</span>
+                <span className="hidden sm:inline font-mono text-[9px] text-amber-200">• Pop Build 🍿</span>
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-purple-600/30 border border-purple-400/40 text-[9px] font-black uppercase tracking-wider text-purple-300">
+              <span className="hidden xs:inline-block px-1.5 sm:px-2 py-0.5 rounded-full bg-purple-600/30 border border-purple-400/40 text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-purple-300 truncate">
                 Cinema Rooms
               </span>
             </div>
-            <p className="text-[11px] text-zinc-400">
+            <p className="text-[10px] sm:text-[11px] text-zinc-400 hidden sm:block truncate">
               {isAr ? 'غرف السينما المتزامنة، يوتيوب، وبث الشاشة والمحادثة الحية' : 'Synchronized Movie Rooms, YouTube & Live Screen Sharing'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Join with 5-Digit PIN Button */}
           <button
             onClick={() => setIsJoinCodeModalOpen(true)}
-            className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-amber-500/10 border-2 border-amber-400/50 hover:border-amber-400 text-amber-300 text-xs font-bold transition-all shadow-[0_0_15px_rgba(250,204,21,0.2)] hover:shadow-[0_0_20px_rgba(250,204,21,0.4)] cursor-pointer group active:scale-95"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-amber-500/10 border border-amber-400/50 hover:border-amber-400 text-amber-300 text-xs font-bold transition-all shadow-[0_0_15px_rgba(250,204,21,0.15)] hover:shadow-[0_0_20px_rgba(250,204,21,0.4)] cursor-pointer group active:scale-95"
             title={isAr ? 'الانضمام لغرفة خاصة برمز سري (5 أرقام)' : 'Join private room with 5-digit PIN'}
           >
-            <Key className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform" />
+            <Key className="w-3.5 h-3.5 text-amber-400 group-hover:scale-110 transition-transform shrink-0" />
             <span className="hidden sm:inline">{isAr ? 'دخول برمز (5 أرقام)' : 'Join with PIN'}</span>
           </button>
 
@@ -366,73 +367,79 @@ export function PopcornHub({
 
           <button
             onClick={() => setIsCreateModalOpen(true)}
-            className="px-3.5 sm:px-5 py-2 sm:py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 via-amber-500 to-yellow-500 hover:opacity-95 text-black font-black text-xs sm:text-sm uppercase tracking-wider transition-all shadow-lg shadow-amber-500/25 active:scale-95 cursor-pointer flex items-center gap-2"
+            className="px-2.5 sm:px-4 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 via-amber-500 to-yellow-500 hover:opacity-95 text-black font-black text-xs sm:text-sm uppercase tracking-wider transition-all shadow-md shadow-amber-500/25 active:scale-95 cursor-pointer flex items-center gap-1.5"
           >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>{isAr ? 'إنشاء غرفة سينما' : 'Create Movie Room'}</span>
+            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4 stroke-[3]" />
+            <span className="inline sm:hidden">{isAr ? 'إنشاء' : 'Create'}</span>
+            <span className="hidden sm:inline">{isAr ? 'إنشاء غرفة سينما' : 'Create Movie Room'}</span>
           </button>
 
           <button
             onClick={onClose}
-            className="p-2.5 rounded-2xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-white/5 hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
             title={isAr ? 'إغلاق والعودة' : 'Close Lobby'}
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
       </header>
 
       {/* Main Content Area: Centered Elegantly */}
-      <div className="flex-1 w-full overflow-y-auto custom-scrollbar p-4 sm:p-8 relative z-10 flex flex-col items-center">
-        <div className="w-full max-w-6xl space-y-6 sm:space-y-8 animate-fade-in">
-          {/* Hero Cinema Feature Banner */}
-          <div className="relative rounded-3xl overflow-hidden p-6 sm:p-10 border-2 border-yellow-400/40 bg-gradient-to-r from-purple-950/70 via-black to-[#1c0c2e]/80 shadow-[0_0_50px_rgba(245,158,11,0.2)] flex flex-col md:flex-row items-center justify-between gap-6">
-            <div className="space-y-3 max-w-xl text-center md:text-left">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-yellow-400/15 border border-yellow-400/60 text-yellow-300 text-xs font-bold shadow-[0_0_12px_rgba(250,204,21,0.35)]">
-                <span className="px-2 py-0.5 rounded-full bg-yellow-400 text-black text-[9px] font-black uppercase tracking-wider animate-pulse">BETA</span>
-                <Sparkles className="w-3.5 h-3.5 text-yellow-300" />
-                <span>{isAr ? 'تجربة مشاهدة سينمائية متطورة ومجانية' : 'Next-Gen Watch Party Cinema'}</span>
+      <div className="flex-1 w-full overflow-y-auto custom-scrollbar p-3 sm:p-6 lg:p-8 relative z-10 flex flex-col items-center">
+        <div className="w-full max-w-6xl space-y-4 sm:space-y-6 animate-fade-in">
+          {/* Hero Cinema Feature Banner: Responsive sizing for mobile */}
+          <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden p-4 sm:p-8 border border-yellow-400/40 bg-gradient-to-r from-purple-950/70 via-black to-[#1c0c2e]/80 shadow-[0_0_40px_rgba(245,158,11,0.18)] flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6">
+            <div className="space-y-2 sm:space-y-3 max-w-xl text-center md:text-left">
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3.5 sm:py-1 rounded-full bg-yellow-400/15 border border-yellow-400/60 text-yellow-300 text-[10px] sm:text-xs font-bold shadow-[0_0_12px_rgba(250,204,21,0.35)]">
+                <span className="px-1.5 py-0.2 rounded-full bg-yellow-400 text-black text-[8px] sm:text-[9px] font-black uppercase tracking-wider animate-pulse">v4.5 Beta Pop Build</span>
+                <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-yellow-300" />
+                <span>{isAr ? 'تجربة مشاهدة سينمائية متطورة' : 'Next-Gen Watch Party Cinema'}</span>
               </div>
-              <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight">
+              <h2 className="text-base sm:text-2xl font-black text-white tracking-tight">
                 {isAr ? 'شاهد الأفلام واليوتيوب مع أصدقائك في نفس اللحظة' : 'Watch Movies & YouTube Together In Exact Real-Time Sync'}
               </h2>
-              <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+              <p className="text-[11px] sm:text-xs text-zinc-300 leading-relaxed line-clamp-3 sm:line-clamp-none">
                 {isAr 
                   ? 'ارفع الفيلم على تخزين Supabase السحابي، أو شارك شاشتك مباشرة من نتفلكس ويوتيوب، مع شات مباشر، وإمكانية طلب إيقاف أو ترجيع الفيلم بضغطة زر واحدة.' 
                   : 'Host movies from Supabase Storage or stream your live screen from Netflix, Disney+ & YouTube. Experience real-time playback sync, live timestamped chat, and instant pause requests.'}
               </p>
 
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 pt-2 text-[11px] text-zinc-400 font-medium">
-                <div className="flex items-center gap-1.5 text-amber-300">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'مزامنة دقيقة حتى الأجزاء من الثانية' : 'Sub-second sync'}</span>
+              <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 sm:gap-4 pt-1 text-[10px] sm:text-[11px] text-zinc-400 font-medium">
+                <div className="flex items-center gap-1 text-amber-300">
+                  <Check className="w-3 h-3" />
+                  <span>{isAr ? 'مزامنة دقيقة' : 'Sub-second sync'}</span>
                 </div>
-                <div className="flex items-center gap-1.5 text-purple-300">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'رفع ملفات Supabase واليوتيوب' : 'Supabase storage & YouTube'}</span>
+                <div className="flex items-center gap-1 text-purple-300">
+                  <Check className="w-3 h-3" />
+                  <span>{isAr ? 'Supabase ويوتيوب' : 'Supabase & YouTube'}</span>
                 </div>
-                <div className="flex items-center gap-1.5 text-yellow-300">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>{isAr ? 'بث الشاشة لنتفلكس' : 'Netflix screen share'}</span>
+                <div className="flex items-center gap-1 text-yellow-300">
+                  <Check className="w-3 h-3" />
+                  <span>{isAr ? 'بث الشاشة' : 'Screen share'}</span>
                 </div>
               </div>
             </div>
 
-            <div className="shrink-0 flex flex-col items-center gap-3">
-              <PopcornLogo size={140} variant="image" />
+            <div className="shrink-0 flex flex-col items-center gap-2">
+              <div className="md:hidden">
+                <PopcornLogo size={56} variant="image" />
+              </div>
+              <div className="hidden md:block">
+                <PopcornLogo size={110} variant="image" />
+              </div>
             </div>
           </div>
 
           {/* Filter & Join Bar */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3">
             <div className="relative w-full sm:w-80">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500" />
+              <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={isAr ? 'بحث في غرف السينما...' : 'Search movie rooms...'}
-                className="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-white/5 border border-purple-500/20 focus:border-amber-400 text-white placeholder-zinc-500 text-xs outline-none transition-colors"
+                className="w-full pl-9 pr-3 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/5 border border-purple-500/20 focus:border-amber-400 text-white placeholder-zinc-500 text-xs outline-none transition-colors"
               />
             </div>
 
@@ -456,14 +463,14 @@ export function PopcornHub({
                     }
                   }}
                   placeholder={isAr ? 'رمز خاص (5 أرقام)...' : '5-Digit PIN (12345)...'}
-                  className="w-full pl-8.5 pr-3 py-2.5 rounded-2xl bg-white/5 border border-amber-500/30 text-xs font-mono font-bold tracking-widest text-amber-300 placeholder-zinc-500 outline-none focus:border-amber-400 focus:shadow-[0_0_15px_rgba(250,204,21,0.2)] transition-all text-center"
+                  className="w-full pl-8.5 pr-2 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-white/5 border border-amber-500/30 text-xs font-mono font-bold tracking-widest text-amber-300 placeholder-zinc-500 outline-none focus:border-amber-400 focus:shadow-[0_0_15px_rgba(250,204,21,0.2)] transition-all text-center"
                 />
               </div>
 
               <button
                 onClick={() => handleJoinByPin(joinCodeInput)}
                 disabled={isSearchingPin || joinCodeInput.length !== 5}
-                className="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-black text-xs transition-all cursor-pointer shadow-md disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
+                className="px-3.5 py-2 sm:py-2.5 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-black text-xs transition-all cursor-pointer shadow-md disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
               >
                 {isSearchingPin ? (
                   <div className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
@@ -477,10 +484,10 @@ export function PopcornHub({
               {rooms.length > 0 && (
                 <button
                   onClick={() => setIsClearAllModalOpen(true)}
-                  className="md:hidden p-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 transition-colors cursor-pointer"
+                  className="md:hidden p-2 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 transition-colors cursor-pointer shrink-0"
                   title={isAr ? 'مسح كل الغرف' : 'Clear All'}
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
@@ -513,7 +520,7 @@ export function PopcornHub({
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
                 {accessibleRooms.map(room => {
                   const viewersCount = Object.values(room.participants || {})
                     .filter(p => Boolean(p && typeof p === 'object')).length;
@@ -523,21 +530,21 @@ export function PopcornHub({
                   return (
                     <div
                       key={room.id}
-                      className="popcorn-hub-lobby-card p-5 rounded-3xl border border-purple-500/20 bg-gradient-to-b from-zinc-950 to-[#12071f] hover:border-yellow-400/70 transition-all duration-300 shadow-xl space-y-4 group flex flex-col justify-between cursor-pointer"
+                      className="popcorn-hub-lobby-card p-4 sm:p-5 rounded-2xl sm:rounded-3xl border border-purple-500/20 bg-gradient-to-b from-zinc-950 to-[#12071f] hover:border-yellow-400/70 transition-all duration-300 shadow-xl space-y-3.5 group flex flex-col justify-between cursor-pointer"
                       onClick={() => handleSelectRoom(room)}
                     >
-                      <div className="space-y-3">
+                      <div className="space-y-2.5 sm:space-y-3">
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <PopcornLogo size={28} variant="vector" showGlow={false} />
-                            <h4 className="text-sm font-black text-white group-hover:text-amber-300 transition-colors truncate max-w-[180px]">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <PopcornLogo size={26} variant="vector" showGlow={false} className="shrink-0" />
+                            <h4 className="text-xs sm:text-sm font-black text-white group-hover:text-amber-300 transition-colors truncate max-w-[140px] xs:max-w-[180px]">
                               {room.name}
                             </h4>
                           </div>
-                          <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
                             {room.isPrivate && (
-                              <span className="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-[10px] font-mono font-bold flex items-center gap-1 shadow-xs" title="Private Room">
-                                <Lock className="w-3 h-3 text-amber-400" />
+                              <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400 text-amber-300 text-[9px] sm:text-[10px] font-mono font-bold flex items-center gap-1 shadow-xs" title="Private Room">
+                                <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-amber-400" />
                                 <span>{room.roomCode || 'Private'}</span>
                               </span>
                             )}
@@ -573,25 +580,25 @@ export function PopcornHub({
 
                         {/* Video source badge */}
                         <div className="flex items-center gap-2">
-                          <span className="px-2.5 py-1 rounded-xl bg-purple-950/80 border border-purple-500/30 text-[10px] font-bold text-purple-200 flex items-center gap-1.5">
-                            {isScreenShare ? <Tv className="w-3 h-3 text-amber-400" /> : <Film className="w-3 h-3 text-amber-400" />}
-                            <span>{isScreenShare ? (isAr ? 'بث شاشة مباشر' : 'Live Screen Share') : (room.videoSource?.title || 'Movie Stream')}</span>
+                          <span className="px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-lg sm:rounded-xl bg-purple-950/80 border border-purple-500/30 text-[9px] sm:text-[10px] font-bold text-purple-200 flex items-center gap-1.5 truncate">
+                            {isScreenShare ? <Tv className="w-3 h-3 text-amber-400 shrink-0" /> : <Film className="w-3 h-3 text-amber-400 shrink-0" />}
+                            <span className="truncate">{isScreenShare ? (isAr ? 'بث شاشة مباشر' : 'Live Screen Share') : (room.videoSource?.title || 'Movie Stream')}</span>
                           </span>
                         </div>
 
                         {/* Leader and Viewers row */}
                         <div className="flex items-center justify-between text-xs text-zinc-400 pt-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
                             <img 
                               src={room.leaderPhoto || `https://api.dicebear.com/7.x/avataaars/svg?seed=${room.leaderId}`} 
                               alt={room.leaderName || 'Host'}
-                              className="w-6 h-6 rounded-full object-cover border border-amber-400/40"
+                              className="w-5 h-5 sm:w-6 sm:h-6 rounded-full object-cover border border-amber-400/40 shrink-0"
                             />
-                            <span className="text-[11px] font-bold text-zinc-300">{room.leaderName || 'Host'}</span>
+                            <span className="text-[10px] sm:text-[11px] font-bold text-zinc-300 truncate">{room.leaderName || 'Host'}</span>
                           </div>
 
-                          <div className="flex items-center gap-1 text-[11px] text-amber-300 font-bold">
-                            <Users className="w-3.5 h-3.5" />
+                          <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-amber-300 font-bold shrink-0">
+                            <Users className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                             <span>{viewersCount}</span>
                           </div>
                         </div>
@@ -602,9 +609,9 @@ export function PopcornHub({
                           e.stopPropagation();
                           handleSelectRoom(room);
                         }}
-                        className="w-full py-2.5 rounded-xl bg-gradient-to-r from-purple-600 via-amber-500 to-yellow-500 hover:opacity-95 text-black font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer shadow-md shadow-amber-500/20 group-hover:shadow-[0_0_20px_rgba(250,204,21,0.5)]"
+                        className="w-full py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-purple-600 via-amber-500 to-yellow-500 hover:opacity-95 text-black font-black text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 active:scale-95 cursor-pointer shadow-md shadow-amber-500/20 group-hover:shadow-[0_0_20px_rgba(250,204,21,0.5)]"
                       >
-                        <Play className="w-3.5 h-3.5 fill-black" />
+                        <Play className="w-3 h-3 sm:w-3.5 sm:h-3.5 fill-black" />
                         <span>{isAr ? 'دخول الغرفة' : 'Join Watch Party'}</span>
                       </button>
                     </div>
@@ -618,33 +625,33 @@ export function PopcornHub({
 
       {/* Clear All Parties Confirmation Modal */}
       {isClearAllModalOpen && (
-        <div className="fixed inset-0 z-[190] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none">
-          <div className="w-full max-w-md bg-gradient-to-b from-[#20071c] to-[#0c0317] border border-rose-500/40 rounded-3xl p-6 text-white shadow-2xl space-y-4 animate-scale-up">
+        <div className="fixed inset-0 z-[190] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none">
+          <div className="w-full max-w-sm sm:max-w-md bg-gradient-to-b from-[#20071c] to-[#0c0317] border border-rose-500/40 rounded-2xl sm:rounded-3xl p-4 sm:p-6 text-white shadow-2xl space-y-3 sm:space-y-4 animate-scale-up">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0">
-                <Trash2 className="w-5 h-5" />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400 shrink-0">
+                <Trash2 className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
               <div>
-                <h3 className="text-base font-black text-white">
+                <h3 className="text-sm sm:text-base font-black text-white">
                   {isAr ? 'مسح جميع غرف السينما؟' : 'Clear All Watch Parties?'}
                 </h3>
-                <p className="text-xs text-zinc-400">
+                <p className="text-[10px] sm:text-xs text-zinc-400">
                   {isAr ? 'هذا الإجراء سيقوم بحذف جميع الغرف النشطة حالياً.' : 'This will remove all current watch party rooms.'}
                 </p>
               </div>
             </div>
 
-            <p className="text-xs text-zinc-300 leading-relaxed">
+            <p className="text-[11px] sm:text-xs text-zinc-300 leading-relaxed">
               {isAr 
                 ? 'هل أنت متأكد من رغبتك في إغلاق ومسح جميع الغرف النشطة في اللوبي؟ لن يمكن استرجاعها.' 
                 : 'Are you sure you want to end and delete all rooms in the lobby? This cannot be undone.'}
             </p>
 
-            <div className="flex gap-2 pt-2">
+            <div className="flex gap-2 pt-1 sm:pt-2">
               <button
                 onClick={handleClearAllParties}
                 disabled={isClearingParties}
-                className="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-rose-600/30"
+                className="flex-1 py-2 sm:py-2.5 rounded-xl bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 text-white font-black text-xs uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-2 shadow-lg shadow-rose-600/30"
               >
                 {isClearingParties ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -656,7 +663,7 @@ export function PopcornHub({
 
               <button
                 onClick={() => setIsClearAllModalOpen(false)}
-                className="py-2.5 px-4 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 font-bold text-xs transition-colors cursor-pointer"
+                className="py-2 sm:py-2.5 px-3 sm:px-4 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 font-bold text-xs transition-colors cursor-pointer"
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
               </button>
@@ -667,18 +674,18 @@ export function PopcornHub({
 
       {/* 5-Digit PIN Join Modal */}
       {isJoinCodeModalOpen && (
-        <div className="fixed inset-0 z-[195] bg-black/85 backdrop-blur-md flex items-center justify-center p-4 select-none">
-          <div className="w-full max-w-md bg-gradient-to-b from-[#1c082e] to-[#0c0316] border-2 border-yellow-400/50 rounded-3xl p-6 text-white shadow-[0_0_45px_rgba(250,204,21,0.25)] relative space-y-5 animate-scale-up">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300">
-                  <Key className="w-5 h-5 text-amber-400" />
+        <div className="fixed inset-0 z-[195] bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 select-none">
+          <div className="w-full max-w-sm sm:max-w-md bg-gradient-to-b from-[#1c082e] to-[#0c0316] border-2 border-yellow-400/50 rounded-2xl sm:rounded-3xl p-4 sm:p-6 text-white shadow-[0_0_45px_rgba(250,204,21,0.25)] relative space-y-4 animate-scale-up">
+            <div className="flex items-center justify-between pb-2.5 border-b border-white/10">
+              <div className="flex items-center gap-2 sm:gap-2.5">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300 shrink-0">
+                  <Key className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500">
+                  <h3 className="text-sm sm:text-base font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500">
                     {isAr ? 'الانضمام برمز خاص (5 أرقام)' : 'Join with 5-Digit PIN'}
                   </h3>
-                  <p className="text-[10px] text-zinc-400">
+                  <p className="text-[9px] sm:text-[10px] text-zinc-400">
                     {isAr ? 'أدخل الرمز السري المكون من 5 أرقام لدخول الغرفة الخاصة' : 'Enter the 5-digit numeric PIN provided by the host'}
                   </p>
                 </div>
@@ -688,13 +695,13 @@ export function PopcornHub({
                 onClick={() => setIsJoinCodeModalOpen(false)}
                 className="p-1.5 rounded-xl hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
             </div>
 
-            {/* 5 Big PIN Boxes */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-center gap-2.5 py-2">
+            {/* 5 Responsive PIN Boxes */}
+            <div className="space-y-3 sm:space-y-4">
+              <div className="flex items-center justify-center gap-1.5 sm:gap-2.5 py-1 sm:py-2">
                 {modalPinDigits.map((digit, idx) => (
                   <input
                     key={idx}
@@ -737,34 +744,34 @@ export function PopcornHub({
                         }
                       }
                     }}
-                    className="w-12 h-14 rounded-2xl bg-zinc-950 border-2 border-yellow-400/70 focus:border-yellow-400 text-yellow-300 font-mono text-2xl font-black text-center outline-none shadow-[0_0_15px_rgba(250,204,21,0.25)] focus:shadow-[0_0_20px_rgba(250,204,21,0.6)] transition-all"
+                    className="w-9 h-11 xs:w-11 xs:h-13 sm:w-12 sm:h-14 rounded-xl sm:rounded-2xl bg-zinc-950 border-2 border-yellow-400/70 focus:border-yellow-400 text-yellow-300 font-mono text-xl sm:text-2xl font-black text-center outline-none shadow-[0_0_15px_rgba(250,204,21,0.25)] focus:shadow-[0_0_20px_rgba(250,204,21,0.6)] transition-all"
                   />
                 ))}
               </div>
 
-              <p className="text-center text-[11px] text-zinc-400">
+              <p className="text-center text-[10px] sm:text-[11px] text-zinc-400">
                 {isAr 
                   ? '• الرمز يتكون من 5 أرقام فقط ومخصص للغرف الخاصة' 
                   : '• The PIN consists of 5 numbers only for private rooms'}
               </p>
 
-              <div className="flex gap-2 pt-2">
+              <div className="flex gap-2 pt-1 sm:pt-2">
                 <button
                   onClick={() => handleJoinByPin(modalPinDigits.join(''))}
                   disabled={isSearchingPin || modalPinDigits.join('').length !== 5}
-                  className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-lg shadow-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  className="flex-1 py-2.5 sm:py-3 rounded-xl sm:rounded-2xl bg-gradient-to-r from-amber-500 to-yellow-400 hover:from-amber-400 hover:to-yellow-300 text-black font-black text-xs uppercase tracking-wider transition-all cursor-pointer shadow-lg shadow-amber-500/25 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5"
                 >
                   {isSearchingPin ? (
                     <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin" />
                   ) : (
-                    <Play className="w-4 h-4 fill-black" />
+                    <Play className="w-3.5 h-3.5 fill-black" />
                   )}
                   <span>{isAr ? 'دخول الغرفة' : 'Enter Room'}</span>
                 </button>
 
                 <button
                   onClick={() => setIsJoinCodeModalOpen(false)}
-                  className="py-3 px-5 rounded-2xl bg-white/5 hover:bg-white/10 text-zinc-300 font-bold text-xs transition-colors cursor-pointer"
+                  className="py-2.5 sm:py-3 px-4 sm:px-5 rounded-xl sm:rounded-2xl bg-white/5 hover:bg-white/10 text-zinc-300 font-bold text-xs transition-colors cursor-pointer"
                 >
                   {isAr ? 'إلغاء' : 'Cancel'}
                 </button>

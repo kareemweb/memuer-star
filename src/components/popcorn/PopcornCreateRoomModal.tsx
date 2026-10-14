@@ -186,43 +186,43 @@ export function PopcornCreateRoomModal({
     });
 
   return (
-    <div className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-xl flex items-center justify-center p-3 sm:p-6 overflow-y-auto custom-scrollbar select-none">
-      <div className="w-full max-w-xl bg-gradient-to-b from-[#180a29] to-[#0c0414] border border-amber-500/30 rounded-3xl p-5 sm:p-7 shadow-[0_0_60px_rgba(147,51,234,0.35)] text-white relative overflow-hidden animate-scale-up">
+    <div className="fixed inset-0 z-[120] bg-black/85 backdrop-blur-xl flex items-center justify-center p-2.5 sm:p-6 overflow-y-auto custom-scrollbar select-none">
+      <div className="w-full max-w-xl bg-gradient-to-b from-[#180a29] to-[#0c0414] border border-amber-500/30 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-[0_0_60px_rgba(147,51,234,0.35)] text-white relative overflow-hidden animate-scale-up max-h-[94vh] flex flex-col">
         {/* Top ambient gold glow */}
         <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-purple-600 via-amber-400 to-yellow-500" />
 
         {/* Modal Header */}
-        <div className="flex items-center justify-between pb-4 border-b border-white/10">
-          <div className="flex items-center gap-3">
-            <PopcornLogo size={42} variant="image" />
+        <div className="flex items-center justify-between pb-3 sm:pb-4 border-b border-white/10 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <PopcornLogo size={32} variant="image" />
             <div>
-              <h3 className="text-base sm:text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500">
+              <h3 className="text-sm sm:text-lg font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500">
                 {isAr ? 'إنشاء غرفة سينما Popcorn' : 'Create Popcorn Movie Room'}
               </h3>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[10px] sm:text-[11px] text-zinc-400 truncate max-w-[220px] sm:max-w-none">
                 {isAr ? 'شارك فيلمك مع الأصدقاء بمزامنة فورية وشات حي' : 'Share your movie in perfect real-time sync with chosen friends'}
               </p>
             </div>
           </div>
           <button 
             onClick={onClose}
-            className="p-2 rounded-xl hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+            className="p-1.5 sm:p-2 rounded-xl hover:bg-white/10 text-zinc-400 hover:text-white transition-colors cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
 
         {errorMessage && (
-          <div className="mt-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+          <div className="mt-3 p-2.5 sm:p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2 shrink-0">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMessage}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-5 mt-4">
+        <form onSubmit={handleSubmit} className="space-y-3.5 sm:space-y-4 mt-3 overflow-y-auto custom-scrollbar flex-1 pr-0.5">
           {/* Room Name Input */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">
+            <label className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">
               {isAr ? 'اسم غرفة الفيلم' : 'Movie Room Name'}
             </label>
             <input
@@ -230,81 +230,81 @@ export function PopcornCreateRoomModal({
               value={roomName}
               onChange={(e) => setRoomName(e.target.value)}
               placeholder={isAr ? 'مثال: سهرة فيلم الخيال العلمي...' : 'e.g., Friday Sci-Fi Marathon...'}
-              className="w-full px-4 py-2.5 rounded-xl bg-white/5 border border-purple-500/30 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-white placeholder-zinc-500 text-sm outline-none transition-all"
+              className="w-full px-3.5 py-2 sm:py-2.5 rounded-xl bg-white/5 border border-purple-500/30 focus:border-amber-400 focus:ring-1 focus:ring-amber-400 text-white placeholder-zinc-500 text-xs sm:text-sm outline-none transition-all"
             />
           </div>
 
           {/* Video Source Tabs */}
           <div>
-            <label className="block text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+            <label className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-amber-300 mb-1.5">
               {isAr ? 'مصدر الفيلم أو البث' : 'Movie Source / Media Input'}
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setSourceType('youtube')}
-                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
                   sourceType === 'youtube'
                     ? 'bg-gradient-to-b from-rose-950/80 to-amber-950/50 border-rose-500 text-rose-300 shadow-[0_0_15px_rgba(244,63,94,0.35)]'
                     : 'bg-white/5 border-white/10 text-zinc-400 hover:bg-white/10'
                 }`}
               >
-                <div className="w-5 h-5 rounded-md bg-rose-600 flex items-center justify-center text-white font-black text-[9px] shadow-sm">
+                <div className="w-4 h-4 rounded bg-rose-600 flex items-center justify-center text-white font-black text-[8px] shadow-sm">
                   ▶
                 </div>
-                <span className="text-[11px] font-bold">YouTube</span>
+                <span className="text-[10px] sm:text-[11px] font-bold">YouTube</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSourceType('upload')}
-                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
                   sourceType === 'upload'
                     ? 'bg-gradient-to-b from-purple-800/60 to-amber-950/40 border-amber-400 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
                     : 'bg-white/5 border-white/10 text-zinc-400 hover:bg-white/10'
                 }`}
               >
-                <Upload className="w-5 h-5 text-amber-400" />
-                <span className="text-[11px] font-bold">{isAr ? 'رفع فيلم (Supabase)' : 'Upload Movie'}</span>
+                <Upload className="w-4 h-4 text-amber-400" />
+                <span className="text-[10px] sm:text-[11px] font-bold">{isAr ? 'رفع فيلم' : 'Upload'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSourceType('screenshare')}
-                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
                   sourceType === 'screenshare'
                     ? 'bg-gradient-to-b from-purple-800/60 to-amber-950/40 border-amber-400 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
                     : 'bg-white/5 border-white/10 text-zinc-400 hover:bg-white/10'
                 }`}
               >
-                <Tv className="w-5 h-5 text-purple-400" />
-                <span className="text-[11px] font-bold">{isAr ? 'شاشة حية' : 'Screen Share'}</span>
+                <Tv className="w-4 h-4 text-purple-400" />
+                <span className="text-[10px] sm:text-[11px] font-bold">{isAr ? 'شاشة حية' : 'Screen'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSourceType('url')}
-                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 ${
                   sourceType === 'url'
                     ? 'bg-gradient-to-b from-purple-800/60 to-amber-950/40 border-amber-400 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
                     : 'bg-white/5 border-white/10 text-zinc-400 hover:bg-white/10'
                 }`}
               >
-                <LinkIcon className="w-5 h-5 text-cyan-400" />
-                <span className="text-[11px] font-bold">{isAr ? 'رابط مباشر' : 'Video URL'}</span>
+                <LinkIcon className="w-4 h-4 text-cyan-400" />
+                <span className="text-[10px] sm:text-[11px] font-bold">{isAr ? 'رابط مباشر' : 'Video URL'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSourceType('demo')}
-                className={`p-3 rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1.5 ${
+                className={`p-2 sm:p-2.5 rounded-xl sm:rounded-2xl border text-center transition-all cursor-pointer flex flex-col items-center gap-1 col-span-2 sm:col-span-1 ${
                   sourceType === 'demo'
                     ? 'bg-gradient-to-b from-purple-800/60 to-amber-950/40 border-amber-400 text-amber-300 shadow-[0_0_15px_rgba(245,158,11,0.25)]'
                     : 'bg-white/5 border-white/10 text-zinc-400 hover:bg-white/10'
                 }`}
               >
-                <Film className="w-5 h-5 text-yellow-400" />
-                <span className="text-[11px] font-bold">{isAr ? 'عرض تجريبي' : 'Instant Demo'}</span>
+                <Film className="w-4 h-4 text-yellow-400" />
+                <span className="text-[10px] sm:text-[11px] font-bold">{isAr ? 'عرض تجريبي' : 'Demo Reel'}</span>
               </button>
             </div>
           </div>
@@ -555,11 +555,11 @@ export function PopcornCreateRoomModal({
                 </div>
 
                 {/* 5 Distinct Number Boxes */}
-                <div className="flex items-center justify-center gap-2 py-1">
+                <div className="flex items-center justify-center gap-1.5 sm:gap-2 py-1">
                   {roomCode.padEnd(5, '0').slice(0, 5).split('').map((digit, idx) => (
                     <div 
                       key={idx}
-                      className="w-10 h-12 rounded-xl bg-zinc-950 border-2 border-yellow-400/70 text-yellow-300 font-mono text-2xl font-black flex items-center justify-center shadow-[0_0_15px_rgba(250,204,21,0.3)] select-all"
+                      className="w-8 h-10 sm:w-10 sm:h-12 rounded-lg sm:rounded-xl bg-zinc-950 border-2 border-yellow-400/70 text-yellow-300 font-mono text-xl sm:text-2xl font-black flex items-center justify-center shadow-[0_0_12px_rgba(250,204,21,0.3)] select-all"
                     >
                       {digit}
                     </div>

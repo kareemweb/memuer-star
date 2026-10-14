@@ -541,9 +541,9 @@ export function PopcornCustomPlayer({
       ref={containerRef}
       onMouseMove={handleMouseMove}
       onMouseLeave={() => isPlaying && setShowControls(false)}
-      className={`relative w-full aspect-video max-h-[80vh] bg-black rounded-3xl overflow-hidden select-none group transition-all duration-500 shadow-2xl flex items-center justify-center ${
+      className={`relative w-full aspect-video max-h-[75vh] bg-black rounded-xl sm:rounded-3xl overflow-hidden select-none group transition-all duration-300 shadow-2xl flex items-center justify-center ${
         hangoutMode 
-          ? 'shadow-[0_0_60px_rgba(168,85,247,0.35),0_0_120px_rgba(245,158,11,0.2)] border border-amber-500/30' 
+          ? 'shadow-[0_0_50px_rgba(168,85,247,0.3),0_0_90px_rgba(245,158,11,0.18)] border border-amber-500/30' 
           : 'border border-purple-500/20'
       }`}
     >
@@ -556,17 +556,17 @@ export function PopcornCustomPlayer({
 
       {/* Synchronized Notice Banner */}
       {feedbackNotice && (
-        <div className="absolute top-6 left-1/2 -translate-x-1/2 z-40 bg-zinc-950/90 border border-amber-500/50 text-amber-300 text-xs font-bold px-4 py-2 rounded-full shadow-2xl backdrop-blur-md flex items-center gap-2 animate-fade-in pointer-events-none">
-          <Sparkles className="w-4 h-4 text-amber-400" />
-          <span>{feedbackNotice}</span>
+        <div className="absolute top-3 sm:top-6 left-1/2 -translate-x-1/2 z-40 bg-zinc-950/90 border border-amber-500/50 text-amber-300 text-[10px] sm:text-xs font-bold px-3 py-1.5 sm:px-4 sm:py-2 rounded-full shadow-2xl backdrop-blur-md flex items-center gap-1.5 sm:gap-2 animate-fade-in pointer-events-none max-w-[90%] text-center truncate">
+          <Sparkles className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+          <span className="truncate">{feedbackNotice}</span>
         </div>
       )}
 
       {/* Syncing Indicator */}
       {isSyncing && (
-        <div className="absolute top-6 right-6 z-40 bg-purple-950/90 border border-purple-400/50 text-purple-200 text-[11px] font-bold px-3 py-1.5 rounded-full backdrop-blur-md flex items-center gap-1.5 animate-pulse">
-          <Clock className="w-3.5 h-3.5 text-amber-400" />
-          <span>{isAr ? 'جاري مزامنة التوقيت...' : 'Syncing timeline...'}</span>
+        <div className="absolute top-3 sm:top-6 right-3 sm:right-6 z-40 bg-purple-950/90 border border-purple-400/50 text-purple-200 text-[9px] sm:text-[11px] font-bold px-2.5 py-1 sm:px-3 sm:py-1.5 rounded-full backdrop-blur-md flex items-center gap-1.5 animate-pulse">
+          <Clock className="w-3 h-3 text-amber-400" />
+          <span>{isAr ? 'جاري المزامنة...' : 'Syncing...'}</span>
         </div>
       )}
 
@@ -601,33 +601,33 @@ export function PopcornCustomPlayer({
       {/* Buffering Spinner */}
       {isBuffering && (
         <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/40 backdrop-blur-xs pointer-events-none">
-          <div className="w-12 h-12 border-4 border-amber-500/20 border-t-amber-400 rounded-full animate-spin" />
+          <div className="w-10 h-10 sm:w-12 sm:h-12 border-3 sm:border-4 border-amber-500/20 border-t-amber-400 rounded-full animate-spin" />
         </div>
       )}
 
       {/* YouTube Watermark Badge */}
       {isYouTube && (
-        <div className="absolute top-4 left-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-300 text-xs font-bold backdrop-blur-md shadow-lg pointer-events-none">
-          <div className="w-4 h-4 rounded bg-rose-600 flex items-center justify-center text-white text-[9px] font-black">
+        <div className="absolute top-2.5 left-2.5 sm:top-4 sm:left-4 z-30 flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-rose-950/90 border border-rose-500/40 text-rose-300 text-[10px] sm:text-xs font-bold backdrop-blur-md shadow-lg pointer-events-none">
+          <div className="w-3.5 h-3.5 sm:w-4 sm:h-4 rounded bg-rose-600 flex items-center justify-center text-white text-[8px] sm:text-[9px] font-black">
             ▶
           </div>
-          <span>{isAr ? 'بث متزامن عبر YouTube' : 'YouTube Watch Party'}</span>
+          <span>YouTube</span>
         </div>
       )}
 
       {/* Screen Sharing Watermark Badge */}
       {isScreenShare && (
-        <div className="absolute top-4 left-4 z-30 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-purple-950/80 border border-amber-500/40 text-amber-300 text-xs font-bold backdrop-blur-md shadow-lg pointer-events-none">
-          <Tv className="w-4 h-4 text-amber-400 animate-pulse" />
-          <span>{isAr ? 'بث مباشر لشاشة القائد (Streaming)' : `Live Screen Share from ${leaderName}`}</span>
+        <div className="absolute top-2.5 left-2.5 sm:top-4 sm:left-4 z-30 flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-purple-950/80 border border-amber-500/40 text-amber-300 text-[10px] sm:text-xs font-bold backdrop-blur-md shadow-lg pointer-events-none">
+          <Tv className="w-3.5 h-3.5 text-amber-400 animate-pulse" />
+          <span className="truncate max-w-[120px] sm:max-w-none">{isAr ? 'بث مباشر' : `Live: ${leaderName}`}</span>
         </div>
       )}
 
       {/* Leader Crown Badge in Top Right */}
-      <div className="absolute top-4 right-4 z-30 hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-950/70 border border-white/10 text-white text-[11px] font-bold backdrop-blur-md pointer-events-none">
-        <Crown className="w-3.5 h-3.5 text-amber-400" />
+      <div className="absolute top-2.5 right-2.5 sm:top-4 sm:right-4 z-30 hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-zinc-950/70 border border-white/10 text-white text-[10px] sm:text-[11px] font-bold backdrop-blur-md pointer-events-none">
+        <Crown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-400" />
         <span className="text-zinc-400">{isAr ? 'القائد:' : 'Leader:'}</span>
-        <span className="text-amber-300 font-black">{leaderName}</span>
+        <span className="text-amber-300 font-black truncate max-w-[80px] sm:max-w-none">{leaderName}</span>
       </div>
 
       {/* Central Big Play/Pause Watermark Overlay on Hover or Pause */}
@@ -637,9 +637,9 @@ export function PopcornCustomPlayer({
           className="absolute inset-0 z-20 flex items-center justify-center cursor-pointer pointer-events-auto"
         >
           {!isPlaying && (
-            <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-purple-700/80 via-amber-500/80 to-yellow-400/80 p-0.5 shadow-[0_0_40px_rgba(245,158,11,0.5)] transform transition-transform hover:scale-110 active:scale-95 flex items-center justify-center">
-              <div className="w-full h-full rounded-full bg-zinc-950/80 backdrop-blur-md flex items-center justify-center">
-                <Play className="w-8 h-8 text-amber-300 ml-1 fill-amber-300" />
+            <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-full bg-gradient-to-tr from-purple-700/80 via-amber-500/80 to-yellow-400/80 p-0.5 shadow-[0_0_35px_rgba(245,158,11,0.45)] transform transition-transform hover:scale-110 active:scale-95 flex items-center justify-center">
+              <div className="w-full h-full rounded-full bg-zinc-950/85 backdrop-blur-md flex items-center justify-center">
+                <Play className="w-6 h-6 sm:w-8 sm:h-8 text-amber-300 ml-0.5 sm:ml-1 fill-amber-300" />
               </div>
             </div>
           )}
@@ -650,13 +650,13 @@ export function PopcornCustomPlayer({
       {/* CUSTOM LUXURY VIDEO CONTROLS BAR (PURPLE & GOLD THEME)    */}
       {/* ======================================================== */}
       <div 
-        className={`absolute bottom-0 inset-x-0 z-30 p-3 sm:p-5 bg-gradient-to-t from-black via-zinc-950/90 to-transparent transition-opacity duration-300 ${
+        className={`absolute bottom-0 inset-x-0 z-30 p-2 sm:p-4 bg-gradient-to-t from-black via-zinc-950/90 to-transparent transition-opacity duration-300 ${
           showControls ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       >
         {/* Timeline Seekbar with Golden Progress */}
         {!isScreenShare && duration > 0 && (
-          <div className="w-full flex items-center gap-2 mb-2.5">
+          <div className="w-full flex items-center gap-2 mb-1.5 sm:mb-2">
             <input
               type="range"
               min={0}
@@ -665,8 +665,8 @@ export function PopcornCustomPlayer({
               value={currentTime}
               onChange={handleSeek}
               disabled={!isLeader}
-              className={`w-full h-1.5 rounded-lg appearance-none bg-white/20 accent-amber-400 transition-all ${
-                isLeader ? 'cursor-pointer hover:h-2.5' : 'cursor-not-allowed opacity-80'
+              className={`w-full h-1 sm:h-1.5 rounded-lg appearance-none bg-white/20 accent-amber-400 transition-all ${
+                isLeader ? 'cursor-pointer hover:h-2' : 'cursor-not-allowed opacity-80'
               }`}
               style={{
                 background: `linear-gradient(to right, #F59E0B ${(currentTime / (duration || 1)) * 100}%, rgba(255,255,255,0.2) ${(currentTime / (duration || 1)) * 100}%)`
@@ -676,44 +676,44 @@ export function PopcornCustomPlayer({
         )}
 
         {/* Control Buttons Row */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2">
           {/* Left Controls: Play/Pause, Rewind, Forward, Time */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <button
               onClick={togglePlayPause}
-              className="p-2 sm:p-2.5 rounded-2xl bg-gradient-to-r from-purple-600 to-amber-500 hover:from-purple-500 hover:to-amber-400 text-black font-black transition-transform active:scale-90 shadow-md shadow-amber-500/20 cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-xl sm:rounded-2xl bg-gradient-to-r from-purple-600 to-amber-500 hover:from-purple-500 hover:to-amber-400 text-black font-black transition-transform active:scale-90 shadow-md shadow-amber-500/20 cursor-pointer shrink-0"
               title={isPlaying ? (isAr ? 'إيقاف مؤقت' : 'Pause') : (isAr ? 'تشغيل' : 'Play')}
             >
-              {isPlaying ? <Pause className="w-4 h-4 fill-black" /> : <Play className="w-4 h-4 fill-black ml-0.5" />}
+              {isPlaying ? <Pause className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-black" /> : <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-black ml-0.5" />}
             </button>
 
             {/* Jump -10s */}
             <button
               onClick={() => handleJump(-10)}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white transition-all cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white transition-all cursor-pointer shrink-0"
               title={isLeader ? (isAr ? 'ترجيع 10 ثوانٍ' : 'Rewind 10s') : (isAr ? 'طلب ترجيع 10 ثوانٍ' : 'Request Rewind 10s')}
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
 
             {/* Jump +10s (Leader only) */}
             {isLeader && (
               <button
                 onClick={() => handleJump(10)}
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white transition-all cursor-pointer"
+                className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white transition-all cursor-pointer shrink-0"
                 title={isAr ? 'تقديم 10 ثوانٍ' : 'Forward 10s'}
               >
-                <RotateCw className="w-4 h-4" />
+                <RotateCw className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </button>
             )}
 
-            {/* Volume Control */}
-            <div className="flex items-center gap-1.5 group/vol">
+            {/* Volume Control: Slider visible on sm+, mute button always */}
+            <div className="flex items-center gap-1 sm:gap-1.5 group/vol shrink-0">
               <button
                 onClick={toggleMute}
-                className="p-2 rounded-xl text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl text-zinc-300 hover:text-white transition-colors cursor-pointer"
               >
-                {isMuted || volume === 0 ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4" />}
+                {isMuted || volume === 0 ? <VolumeX className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-400" /> : <Volume2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
               </button>
               <input
                 type="range"
@@ -722,13 +722,13 @@ export function PopcornCustomPlayer({
                 step={0.05}
                 value={isMuted ? 0 : volume}
                 onChange={handleVolumeChange}
-                className="w-14 sm:w-20 h-1 bg-white/20 rounded-lg appearance-none accent-amber-400 cursor-pointer"
+                className="hidden sm:block w-14 sm:w-20 h-1 bg-white/20 rounded-lg appearance-none accent-amber-400 cursor-pointer"
               />
             </div>
 
             {/* Time Indicator */}
             {!isScreenShare && (
-              <div className="text-[11px] sm:text-xs font-mono text-zinc-300 ml-1">
+              <div className="text-[10px] sm:text-xs font-mono text-zinc-300 ml-0.5 sm:ml-1 shrink-0 truncate">
                 <span className="text-amber-300 font-bold">{formatTime(currentTime)}</span>
                 <span className="text-zinc-500"> / </span>
                 <span>{formatTime(duration)}</span>
@@ -737,7 +737,7 @@ export function PopcornCustomPlayer({
           </div>
 
           {/* Right Controls: Viewer Request Buttons, Rate, PiP, Fullscreen */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             {/* Non-leader quick request buttons */}
             {!isLeader && onRequestControl && (
               <div className="flex items-center gap-1">
@@ -746,20 +746,22 @@ export function PopcornCustomPlayer({
                     onRequestControl('pause');
                     triggerFeedback(isAr ? 'تم إرسال طلب إيقاف' : 'Pause requested');
                   }}
-                  className="px-2.5 py-1.5 rounded-xl bg-purple-950/80 border border-purple-400/40 hover:bg-purple-900 text-purple-200 text-[10px] sm:text-xs font-bold transition-all cursor-pointer shadow-sm"
+                  className="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg sm:rounded-xl bg-purple-950/80 border border-purple-400/40 hover:bg-purple-900 text-purple-200 text-[9px] sm:text-xs font-bold transition-all cursor-pointer shadow-sm"
                   title={isAr ? 'طلب إيقاف مؤقت من القائد' : 'Request pause from leader'}
                 >
-                  {isAr ? 'طلب إيقاف' : 'Request Pause'}
+                  <span className="hidden xs:inline">{isAr ? 'طلب إيقاف' : 'Request Pause'}</span>
+                  <span className="xs:hidden">{isAr ? 'إيقاف' : 'Pause'}</span>
                 </button>
                 <button
                   onClick={() => {
                     onRequestControl('rewind_10');
                     triggerFeedback(isAr ? 'تم إرسال طلب ترجيع' : 'Rewind requested');
                   }}
-                  className="px-2.5 py-1.5 rounded-xl bg-amber-950/80 border border-amber-500/40 hover:bg-amber-900 text-amber-200 text-[10px] sm:text-xs font-bold transition-all cursor-pointer shadow-sm"
+                  className="px-2 py-1 sm:px-2.5 sm:py-1.5 rounded-lg sm:rounded-xl bg-amber-950/80 border border-amber-500/40 hover:bg-amber-900 text-amber-200 text-[9px] sm:text-xs font-bold transition-all cursor-pointer shadow-sm"
                   title={isAr ? 'طلب ترجيع من القائد' : 'Request rewind 10s from leader'}
                 >
-                  {isAr ? 'طلب ترجيع' : 'Request -10s'}
+                  <span className="hidden xs:inline">{isAr ? 'طلب ترجيع' : 'Request -10s'}</span>
+                  <span className="xs:hidden">-10s</span>
                 </button>
               </div>
             )}
@@ -767,7 +769,7 @@ export function PopcornCustomPlayer({
             {/* Playback speed selector */}
             {!isScreenShare && isLeader && (
               <div className="relative group/speed">
-                <button className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-amber-300">
+                <button className="px-1.5 py-0.5 sm:px-2 sm:py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] sm:text-[11px] font-bold text-amber-300">
                   {playbackRate}x
                 </button>
                 <div className="absolute bottom-full right-0 mb-2 hidden group-hover/speed:flex flex-col bg-zinc-900 border border-white/10 rounded-xl p-1 shadow-2xl z-50">
@@ -786,22 +788,22 @@ export function PopcornCustomPlayer({
               </div>
             )}
 
-            {/* Picture-in-Picture */}
+            {/* Picture-in-Picture: hidden on small screens */}
             <button
               onClick={togglePiP}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-zinc-300 hover:text-white transition-all cursor-pointer"
+              className="hidden sm:flex p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/15 text-zinc-300 hover:text-white transition-all cursor-pointer"
               title={isAr ? 'صورة داخل صورة' : 'Picture in Picture'}
             >
-              <PictureInPicture2 className="w-4 h-4" />
+              <PictureInPicture2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </button>
 
             {/* Fullscreen */}
             <button
               onClick={toggleFullscreen}
-              className="p-2 rounded-xl bg-white/5 hover:bg-white/15 text-zinc-300 hover:text-white transition-all cursor-pointer"
+              className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-white/5 hover:bg-white/15 text-zinc-300 hover:text-white transition-all cursor-pointer"
               title={isFullscreen ? (isAr ? 'خروج من ملء الشاشة' : 'Exit Fullscreen') : (isAr ? 'ملء الشاشة' : 'Fullscreen')}
             >
-              {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> : <Maximize2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />}
             </button>
           </div>
         </div>
