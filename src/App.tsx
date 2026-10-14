@@ -54,6 +54,14 @@ import { createClient } from '@supabase/supabase-js';
 import { endSupportChatSession, MEMUER_SUPPORT_UID } from './lib/callCenterSupport';
 import { PopcornHub } from './components/popcorn/PopcornHub';
 import { PopcornLogo } from './components/PopcornLogo';
+import { NotFoundPage } from './components/NotFoundPage';
+
+const isKnownAppPath = (pathname: string): boolean => {
+  const clean = pathname.toLowerCase().split('?')[0].split('#')[0];
+  if (!clean || clean === '/' || clean === '/index.html') return true;
+  if (clean === '/popcorn' || clean.startsWith('/popcorn/')) return true;
+  return false;
+};
 
 function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -698,6 +706,15 @@ export default function App() {
   const notificationSound = useRef<HTMLAudioElement | null>(null);
 
   const [isSocialOpen, setIsSocialOpen] = useState(false);
+  const [isNotFoundRoute, setIsNotFoundRoute] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return !isKnownAppPath(window.location.pathname);
+  });
+  const [currentPathname, setCurrentPathname] = useState(() => {
+    if (typeof window === 'undefined') return '/';
+    return window.location.pathname;
+  });
+
   const [isPopcornOpen, setIsPopcornOpen] = useState(() => {
     if (typeof window === 'undefined') return false;
     const pathname = window.location.pathname.toLowerCase();
@@ -711,8 +728,20 @@ export default function App() {
     return search.get('popcorn_room') || search.get('room');
   });
 
+  const handleReturnHome = useCallback(() => {
+    setIsNotFoundRoute(false);
+    setCurrentPathname('/');
+    setIsPopcornOpen(false);
+    try {
+      window.history.pushState(null, '', '/');
+    } catch (e) {
+      console.warn('Navigation error:', e);
+    }
+  }, []);
+
   const openPopcornLobby = useCallback((roomId?: string | null) => {
     setIsPopcornOpen(true);
+    setIsNotFoundRoute(false);
     if (roomId) {
       setPopcornDeepLinkRoomId(roomId);
     }
@@ -738,13 +767,18 @@ export default function App() {
     }
   }, []);
 
-  // Listen to browser forward/backward navigation for /popcorn
+  // Listen to browser forward/backward navigation for /popcorn & 404
   useEffect(() => {
     const handlePopState = () => {
       if (typeof window === 'undefined') return;
       const pathname = window.location.pathname.toLowerCase();
       const hash = window.location.hash.toLowerCase();
       const search = new URLSearchParams(window.location.search);
+
+      const isInvalid = !isKnownAppPath(window.location.pathname);
+      setIsNotFoundRoute(isInvalid);
+      setCurrentPathname(window.location.pathname);
+
       const isPop = pathname === '/popcorn' || pathname.startsWith('/popcorn/') || hash === '#/popcorn' || search.has('popcorn_room') || search.has('room');
       setIsPopcornOpen(isPop);
       const rId = search.get('popcorn_room') || search.get('room');
@@ -11808,6 +11842,17 @@ export default function App() {
             contacts={contacts}
             initialRoomId={popcornDeepLinkRoomId}
             isAr={isAr}
+          />
+        )}
+
+        {/* 404 Not Found Page */}
+        {isNotFoundRoute && (
+          <NotFoundPage
+            currentTheme={currentTheme}
+            themeName={themeName}
+            isAr={isAr}
+            path={currentPathname}
+            onReturnHome={handleReturnHome}
           />
         )}
 
