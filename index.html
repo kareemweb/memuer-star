@@ -9,6 +9,10 @@
     <script>
       (function() {
         try {
+          var isLite = localStorage.getItem('memuer_lite_mode') === 'true' || window.location.pathname.toLowerCase().startsWith('/lite');
+          if (isLite) {
+            document.documentElement.classList.add('lite-mode');
+          }
           var t = localStorage.getItem('memuer_theme') || 'liquidglass';
           var colors = {
             vibrant: '#080212',

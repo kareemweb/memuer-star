@@ -18,19 +18,29 @@ if (!process.env.GEMINI_API_KEY && fs.existsSync('.env.example')) {
 }
 
 function getGeminiClient(): GoogleGenAI | null {
-  let apiKey = (process.env.GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
-  if (!apiKey && fs.existsSync('.env.example')) {
+  let apiKey = (process.env.GEMINI_API_KEY || process.env.VITE_GEMINI_API_KEY || '').trim().replace(/^["']|["']$/g, '');
+  if ((!apiKey || apiKey.startsWith('AQ.')) && fs.existsSync('.env')) {
+    try {
+      const envParsed = dotenv.parse(fs.readFileSync('.env'));
+      if (envParsed.GEMINI_API_KEY && !envParsed.GEMINI_API_KEY.startsWith('AQ.')) {
+        apiKey = envParsed.GEMINI_API_KEY.trim().replace(/^["']|["']$/g, '');
+      }
+    } catch {}
+  }
+  if ((!apiKey || apiKey.startsWith('AQ.')) && fs.existsSync('.env.example')) {
     try {
       const envExample = dotenv.parse(fs.readFileSync('.env.example'));
-      if (envExample.GEMINI_API_KEY) {
+      if (envExample.GEMINI_API_KEY && !envExample.GEMINI_API_KEY.startsWith('AQ.')) {
         apiKey = envExample.GEMINI_API_KEY.trim().replace(/^["']|["']$/g, '');
       }
     } catch {
       // Ignore fallback parse error
     }
   }
-  if (!apiKey) {
-    console.warn("GEMINI_API_KEY is not configured.");
+
+  // If key is missing or is an invalid placeholder token (e.g. starting with 'AQ.'), return null so server handles it gracefully
+  if (!apiKey || apiKey.startsWith('AQ.') || apiKey.length < 10) {
+    console.warn("No valid GEMINI_API_KEY found (key missing or placeholder token).");
     return null;
   }
   return new GoogleGenAI({ apiKey });
@@ -40,7 +50,7 @@ async function askAIServer(prompt: string, history?: string): Promise<string> {
   try {
     const ai = getGeminiClient();
     if (!ai) {
-      return "⚠️ Gemini API key is not configured. Please add your GEMINI_API_KEY from Google AI Studio (https://aistudio.google.com) in your environment or Secrets settings.";
+      return "⚠️ Gemini API key is not configured or invalid. Please add a valid GEMINI_API_KEY from Google AI Studio (https://aistudio.google.com/apikey) to your environment variables.";
     }
 
     const systemInstruction = `You are Memuer AI, an advanced, private, and secure AI companion integrated into Memuer (an end-to-end encrypted messaging, video, and social platform).
@@ -66,8 +76,8 @@ Respect user confidentiality, do not leak private cryptographic keys, and always
   } catch (error: any) {
     console.error("Error calling Gemini API on server:", error);
     const msg = error?.message || String(error);
-    if (msg.includes("API key not valid") || msg.includes("API_KEY_INVALID")) {
-      return "⚠️ The configured Gemini API key is invalid. Please get a valid Gemini API key from Google AI Studio (https://aistudio.google.com/apikey) and configure it in your Settings / Secrets.";
+    if (msg.includes("API key not valid") || msg.includes("API_KEY_INVALID") || msg.includes("INVALID_ARGUMENT") || msg.includes("400")) {
+      return "⚠️ The configured Gemini API key is invalid or expired. Please get a valid key from Google AI Studio (https://aistudio.google.com/apikey) and configure GEMINI_API_KEY in environment variables.";
     }
     return `⚠️ Memuer AI could not process the request: ${msg}`;
   }
@@ -158,6 +168,38 @@ async function startServer() {
 
   // Serve static uploaded files
   app.use("/uploads", express.static(uploadsDir));
+
+  // Dedicated route handler for '/lite': sets 'memuer_lite_mode' localStorage flag to true,
+  // redirects the user to the homepage, and triggers a full page re-render to activate CSS lite-mode classes.
+  app.get(["/lite", "/lite/"], (req, res) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.send(`<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Activating Memuer Lite Mode...</title>
+    <script>
+      try {
+        localStorage.setItem('memuer_lite_mode', 'true');
+        if (document.documentElement) {
+          document.documentElement.classList.add('lite-mode');
+        }
+      } catch (e) {
+        console.warn('Could not set lite mode in localStorage:', e);
+      }
+      // Redirect user to homepage and trigger full page re-render to activate CSS lite-mode classes
+      window.location.replace('/');
+    </script>
+  </head>
+  <body class="lite-mode" style="background:#17253b;color:#f8fafc;font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;">
+    <div style="text-align:center;">
+      <h2 style="font-size:18px;margin-bottom:8px;">Activating Lite Mode...</h2>
+      <p style="font-size:12px;opacity:0.75;">Redirecting to homepage with performance optimizations</p>
+    </div>
+  </body>
+</html>`);
+  });
 
   // Secure API endpoint for AI responses
   app.post("/api/ask-ai", async (req, res) => {
