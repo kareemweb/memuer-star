@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply, Film } from 'lucide-react';
+import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply, Film, Zap, Compass, Crown, Sun, Droplets, Flame } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from './i18n/LanguageContext';
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
@@ -58,7 +58,7 @@ import { NotFoundPage } from './components/NotFoundPage';
 
 const isKnownAppPath = (pathname: string): boolean => {
   const clean = pathname.toLowerCase().split('?')[0].split('#')[0];
-  if (!clean || clean === '/' || clean === '/index.html') return true;
+  if (!clean || clean === '/' || clean === '/index.html' || clean === '/lite' || clean.startsWith('/lite/')) return true;
   if (clean === '/popcorn' || clean.startsWith('/popcorn/')) return true;
   return false;
 };
@@ -303,6 +303,70 @@ export default function App() {
   const { language, setLanguage, t, isRTL, dir } = useLanguage();
   const isAr = language === 'ar';
 
+  const [isLiteMode, setIsLiteMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const path = window.location.pathname.toLowerCase();
+    const local = localStorage.getItem('memuer_lite_mode');
+    if (path === '/lite' || path.startsWith('/lite/')) return true;
+    return local === 'true';
+  });
+  const [showLiteModeBanner, setShowLiteModeBanner] = useState<boolean>(false);
+
+  const toggleLiteMode = useCallback((val?: boolean) => {
+    setIsLiteMode((prev) => {
+      const next = val !== undefined ? val : !prev;
+      localStorage.setItem('memuer_lite_mode', next ? 'true' : 'false');
+      if (typeof document !== 'undefined') {
+        if (next) {
+          document.body.classList.add('lite-mode');
+        } else {
+          document.body.classList.remove('lite-mode');
+        }
+      }
+      if (user?.uid) {
+        updateDoc(doc(db, 'users', user.uid), {
+          'preferences.liteMode': next,
+        }).catch(() => {});
+      }
+      return next;
+    });
+  }, [user?.uid]);
+
+  // Sync body class with lite mode
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (isLiteMode) {
+      document.body.classList.add('lite-mode');
+    } else {
+      document.body.classList.remove('lite-mode');
+    }
+  }, [isLiteMode]);
+
+  // Check URL on mount for /lite
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const path = window.location.pathname.toLowerCase();
+    if (path === '/lite' || path.startsWith('/lite/')) {
+      setIsLiteMode(true);
+      setShowLiteModeBanner(true);
+      localStorage.setItem('memuer_lite_mode', 'true');
+      try {
+        window.history.replaceState(null, '', '/');
+      } catch (e) {}
+    }
+  }, []);
+
+  // Sync with user profile preferences if set
+  useEffect(() => {
+    if (user?.preferences?.liteMode !== undefined) {
+      const local = localStorage.getItem('memuer_lite_mode');
+      if (local === null) {
+        setIsLiteMode(!!user.preferences.liteMode);
+        localStorage.setItem('memuer_lite_mode', user.preferences.liteMode ? 'true' : 'false');
+      }
+    }
+  }, [user?.preferences?.liteMode]);
+
   const isWcThemeActive = false;
 
   const themeStyles: Record<string, {
@@ -419,18 +483,21 @@ export default function App() {
     }
   };
 
-  const themeName = user?.preferences?.theme || 'liquidglass';
-  const stopAllAnimations = !!(user?.preferences?.stopAllAnimations || user?.preferences?.disableAllAnimations);
-  // Liquid glass has persistent fluid animations (never disabled)
-  const isThemeAnimated = themeName === 'liquidglass' ? true : (stopAllAnimations ? false : (themeName === 'luxury' || themeName === 'egypt' ? false : user?.preferences?.animatedTheme !== false));
+  const themeName = user?.preferences?.theme || (typeof window !== 'undefined' ? localStorage.getItem('memuer_theme') : null) || 'liquidglass';
+  const stopAllAnimations = isLiteMode || !!(user?.preferences?.stopAllAnimations || user?.preferences?.disableAllAnimations);
+  // All themes have rich ambient animations unless Lite Mode is active or stopped
+  const isThemeAnimated = isLiteMode ? false : (stopAllAnimations ? false : user?.preferences?.animatedTheme !== false);
   const animationLook = user?.preferences?.animationLook || (
     themeName === 'midnight' ? 'cyber' :
     themeName === 'forest' ? 'nebula' :
-    themeName === 'crimson' ? 'lava' : 'aurora'
+    themeName === 'crimson' ? 'lava' :
+    themeName === 'luxury' ? 'gold' :
+    themeName === 'egypt' ? 'pharaoh' :
+    themeName === 'vibrant' ? 'cosmos' : 'aurora'
   );
   const starsSpeed = user?.preferences?.starsSpeed || 2;
-  // Cyber stars effect active when choosing Cyber Stars or enabled (permanent for liquid glass unless chosen otherwise)
-  const isCyberStarsActive = (themeName === 'liquidglass' || !stopAllAnimations) && themeName !== 'luxury' && themeName !== 'egypt' && isThemeAnimated && (animationLook === 'aurora' || user?.preferences?.enableCyberStars === true);
+  // Cyber stars effect active when choosing Cyber Stars or enabled (disabled in lite mode)
+  const isCyberStarsActive = !isLiteMode && !stopAllAnimations && isThemeAnimated && (themeName === 'liquidglass' || animationLook === 'aurora' || user?.preferences?.enableCyberStars === true);
   const cursorFollowStars = user?.preferences?.cursorFollowStars ?? true;
   const touchSparkles = user?.preferences?.touchSparkles ?? true;
 
@@ -578,6 +645,30 @@ export default function App() {
           orb3Class: 'animate-nebula-3',
           orbOpacity: 'opacity-60'
         };
+      case 'gold':
+        return {
+          bgClass: 'animate-theme-gradient-cyber bg-[length:300%_300%]',
+          orb1Class: 'animate-cyber-1',
+          orb2Class: 'animate-cyber-2',
+          orb3Class: 'animate-cyber-3',
+          orbOpacity: 'opacity-70'
+        };
+      case 'pharaoh':
+        return {
+          bgClass: 'animate-theme-gradient-lava bg-[length:300%_300%]',
+          orb1Class: 'animate-lava-1',
+          orb2Class: 'animate-lava-2',
+          orb3Class: 'animate-lava-3',
+          orbOpacity: 'opacity-75'
+        };
+      case 'cosmos':
+        return {
+          bgClass: 'animate-theme-gradient-aurora bg-[length:300%_300%]',
+          orb1Class: 'animate-aurora-1',
+          orb2Class: 'animate-aurora-2',
+          orb3Class: 'animate-aurora-3',
+          orbOpacity: 'opacity-65'
+        };
       case 'aurora':
       default:
         return {
@@ -673,7 +764,45 @@ export default function App() {
     inputRing: "ring-indigo-500/30"
   } : (themeStyles[themeName] || themeStyles.vibrant);
 
-  const currentTheme = {
+  const currentTheme = isLiteMode ? {
+    bg: themeName === 'midnight' ? 'bg-[#1c2d52]' :
+        themeName === 'forest' ? 'bg-[#1a3d2e]' :
+        themeName === 'crimson' ? 'bg-[#3d1d2b]' :
+        themeName === 'luxury' ? 'bg-[#332f28]' :
+        themeName === 'egypt' ? 'bg-[#3a2c1f]' :
+        themeName === 'vibrant' ? 'bg-[#351d54]' : 'bg-[#1d314e]',
+    sidebar: themeName === 'midnight' ? 'lg:bg-[#253b6a] border-r border-blue-400/40' :
+             themeName === 'forest' ? 'lg:bg-[#24523e] border-r border-emerald-400/40' :
+             themeName === 'crimson' ? 'lg:bg-[#52273a] border-r border-rose-400/40' :
+             themeName === 'luxury' ? 'lg:bg-[#443e35] border-r border-amber-400/50' :
+             themeName === 'egypt' ? 'lg:bg-[#4d3b2a] border-r border-amber-500/50' :
+             themeName === 'vibrant' ? 'lg:bg-[#46276f] border-r border-purple-400/45' : 'lg:bg-[#264066] border-r border-cyan-400/40',
+    sidebarMobile: themeName === 'midnight' ? 'bg-[#223661]' :
+                   themeName === 'forest' ? 'bg-[#204a37]' :
+                   themeName === 'crimson' ? 'bg-[#4a2334]' :
+                   themeName === 'luxury' ? 'bg-[#3e3930]' :
+                   themeName === 'egypt' ? 'bg-[#453424]' :
+                   themeName === 'vibrant' ? 'bg-[#3f2364]' : 'bg-[#233a5d]',
+    rail: 'bg-black/50 border-r border-white/10',
+    tabChats: resolvedTheme.tabChats,
+    tabDirectory: resolvedTheme.tabDirectory,
+    tabSignals: resolvedTheme.tabSignals,
+    accentText: resolvedTheme.accentText,
+    accentBg: resolvedTheme.accentBg,
+    bubbleMe: themeName === 'midnight' ? 'bg-blue-600 border border-blue-400 text-white rounded-2xl rounded-br-sm font-bold shadow-md' :
+              themeName === 'forest' ? 'bg-emerald-600 border border-emerald-400 text-white rounded-2xl rounded-br-sm font-bold shadow-md' :
+              themeName === 'crimson' ? 'bg-rose-600 border border-rose-400 text-white rounded-2xl rounded-br-sm font-bold shadow-md' :
+              themeName === 'luxury' ? 'bg-amber-400 border border-amber-300 text-black rounded-2xl rounded-br-sm font-black shadow-md' :
+              themeName === 'egypt' ? 'bg-amber-500 border border-amber-400 text-stone-950 rounded-2xl rounded-br-sm font-black shadow-md' :
+              themeName === 'vibrant' ? 'bg-purple-600 border border-purple-400 text-white rounded-2xl rounded-br-sm font-bold shadow-md' : 'bg-cyan-600 border border-cyan-400 text-white rounded-2xl rounded-br-sm font-bold shadow-md',
+    bubbleOther: themeName === 'midnight' ? 'bg-[#31487d] border border-blue-400/35 text-white rounded-2xl rounded-bl-sm font-medium' :
+                 themeName === 'forest' ? 'bg-[#30624c] border border-emerald-400/35 text-emerald-50 rounded-2xl rounded-bl-sm font-medium' :
+                 themeName === 'crimson' ? 'bg-[#672f4a] border border-rose-400/35 text-rose-50 rounded-2xl rounded-bl-sm font-medium' :
+                 themeName === 'luxury' ? 'bg-[#554e42] border border-amber-400/40 text-amber-50 rounded-2xl rounded-bl-sm font-medium' :
+                 themeName === 'egypt' ? 'bg-[#604b36] border border-amber-400/45 text-amber-100 rounded-2xl rounded-bl-sm font-medium' :
+                 themeName === 'vibrant' ? 'bg-[#58328c] border border-purple-400/40 text-purple-50 rounded-2xl rounded-bl-sm font-medium' : 'bg-[#334d74] border border-cyan-400/35 text-white rounded-2xl rounded-bl-sm font-medium',
+    inputRing: resolvedTheme.inputRing
+  } : {
     ...resolvedTheme,
     bg: isThemeAnimated 
       ? resolvedTheme.bg + " " + getAnimationClasses().bgClass
@@ -1749,7 +1878,7 @@ export default function App() {
       };
 
       syncStatus();
-      const heartbeat = setInterval(syncStatus, 60000); // Heartbeat every 60s
+      const heartbeat = setInterval(syncStatus, isLiteMode ? 180000 : 60000); // Throttled in Lite Mode to minimize API calls
 
       const cleanup = async () => {
         clearInterval(heartbeat);
@@ -1938,6 +2067,22 @@ export default function App() {
 
   const UPDATES = isAr ? [
     {
+      title: "الوضع الخفيف (Lite Mode) للأجهزة الضعيفة ومظهر أكثر سطوعاً",
+      description: "إطلاق وضع Lite Mode المصمم لتقديم أعلى سرعة وسلاسة على الأجهزة الضعيفة مع ألوان ثيم أكثر سطوعاً ووضوحاً، إيقاف الفلاتر البصرية الثقيلة وتأثيرات البلور (No Blur)، تعطيل حركات الواجهة، وترشيد استدعاءات الخادم والـ API.",
+      icon: <Zap className="w-5 h-5 text-amber-400 animate-pulse" />,
+      date: "أكتوبر 2026",
+      action: () => { setIsSettingsOpen(true); setIsChangelogOpen(false); },
+      actionLabel: "إعدادات الوضع الخفيف"
+    },
+    {
+      title: "شاشات تحميل متحركة متناغمة مع كل الثيمات",
+      description: "أصبحت شاشة التحميل الأولية تعكس تماماً طابع ولون وحركة الثيم المختار (Midnight, Forest, Crimson, Luxury, Egypt, Vibrant, Liquid Glass) مع أيقونات رمزية مخصصة ومؤشر تحميل متدرج بدلاً من النمط الواحد.",
+      icon: <RefreshCw className="w-5 h-5 text-cyan-400 animate-spin" />,
+      date: "أكتوبر 2026",
+      action: () => { setIsSettingsOpen(true); setIsChangelogOpen(false); },
+      actionLabel: "تخصيص الثيمات"
+    },
+    {
       title: "إصدار 4.5 بيتا (Pop Build) وغرف سينما الفشار Popcorn",
       description: "إطلاق تجربة السينما المتزامنة Popcorn مع دعم الغرف الخاصة برمز سري (5 أرقام)، حصر المشاركة للمضيف، وإمكانية طرد المشاركين، وتصميم متجاوب متكامل للهواتف.",
       icon: <Film className="w-5 h-5 text-amber-400 animate-pulse" />,
@@ -1994,6 +2139,22 @@ export default function App() {
       actionLabel: "الأرشيف والخصوصية"
     }
   ] : [
+    {
+      title: "Ultra-Fast Lite Mode & Lighter Theme Surfaces",
+      description: "Introduced dedicated Lite Mode engineered for low-end hardware: features lighter and richer surface tones, zero GPU blur filters, disabled heavy animations, and throttled background API calls for battery savings and high performance.",
+      icon: <Zap className="w-5 h-5 text-amber-400 animate-pulse" />,
+      date: "October 2026",
+      action: () => { setIsSettingsOpen(true); setIsChangelogOpen(false); },
+      actionLabel: "Configure Lite Mode"
+    },
+    {
+      title: "Theme-Adaptive Animated Loading Screens",
+      description: "Initial startup loading now fully adapts to each theme's unique color palette and atmospheric animations across Midnight, Forest, Crimson, Luxury, Egypt, Vibrant, and Liquid Glass with custom theme emblems and glowing progress indicators.",
+      icon: <RefreshCw className="w-5 h-5 text-cyan-400 animate-spin" />,
+      date: "October 2026",
+      action: () => { setIsSettingsOpen(true); setIsChangelogOpen(false); },
+      actionLabel: "Customize Themes"
+    },
     {
       title: "v4.5 Beta Pop Build & Synchronized Cinema",
       description: "Official launch of Popcorn Watch Parties: private rooms with 5-digit PINs, host-only broadcast control, participant kick tools, and ultra-responsive mobile theater mode.",
@@ -3185,7 +3346,7 @@ export default function App() {
           setErrorMessage("Firestore Quota Exceeded.");
         }
       });
-    }, 60000); // every minute
+    }, isLiteMode ? 180000 : 60000); // Throttled in Lite Mode to minimize API calls
 
     return () => {
       window.removeEventListener('beforeunload', handleUnload);
@@ -5303,63 +5464,172 @@ export default function App() {
     const animClasses = getAnimationClasses();
     const staticThemeGradient = getStaticThemeGradient();
 
+    const getLoadingThemeDetails = () => {
+      switch (themeName) {
+        case 'midnight':
+          return {
+            icon: <Radio className="w-7 h-7 text-sky-400" />,
+            labelAr: 'سايبر ميدنايت',
+            labelEn: 'Midnight Cyber',
+            accentRing: 'border-sky-400/60',
+            glow: 'shadow-[0_0_35px_rgba(56,189,248,0.3)]',
+            progressGradient: 'bg-gradient-to-r from-blue-600 via-sky-400 to-indigo-500 shadow-[0_0_12px_rgba(56,189,248,0.6)]',
+            liteCard: 'bg-[#1d2d52] border-blue-400/40 text-sky-50'
+          };
+        case 'forest':
+          return {
+            icon: <Compass className="w-7 h-7 text-emerald-400" />,
+            labelAr: 'غابة الزمرد',
+            labelEn: 'Emerald Forest',
+            accentRing: 'border-emerald-400/60',
+            glow: 'shadow-[0_0_35px_rgba(52,211,153,0.3)]',
+            progressGradient: 'bg-gradient-to-r from-emerald-600 via-teal-400 to-green-500 shadow-[0_0_12px_rgba(52,211,153,0.6)]',
+            liteCard: 'bg-[#1c3e30] border-emerald-400/40 text-emerald-50'
+          };
+        case 'crimson':
+          return {
+            icon: <Flame className="w-7 h-7 text-rose-400" />,
+            labelAr: 'اللهب القرمزي',
+            labelEn: 'Crimson Ember',
+            accentRing: 'border-rose-400/60',
+            glow: 'shadow-[0_0_35px_rgba(251,113,133,0.3)]',
+            progressGradient: 'bg-gradient-to-r from-rose-600 via-pink-500 to-red-500 shadow-[0_0_12px_rgba(251,113,133,0.6)]',
+            liteCard: 'bg-[#401e2e] border-rose-400/40 text-rose-50'
+          };
+        case 'luxury':
+          return {
+            icon: <Crown className="w-7 h-7 text-amber-400" />,
+            labelAr: 'الذهب الفاخر',
+            labelEn: 'Luxury Gold',
+            accentRing: 'border-amber-400/60',
+            glow: 'shadow-[0_0_35px_rgba(251,191,36,0.3)]',
+            progressGradient: 'bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.6)]',
+            liteCard: 'bg-[#34312b] border-amber-400/50 text-amber-50'
+          };
+        case 'egypt':
+          return {
+            icon: <Sun className="w-7 h-7 text-amber-500" />,
+            labelAr: 'مصر الفرعونية',
+            labelEn: 'Pharaonic Egypt',
+            accentRing: 'border-amber-500/60',
+            glow: 'shadow-[0_0_35px_rgba(245,158,11,0.35)]',
+            progressGradient: 'bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.6)]',
+            liteCard: 'bg-[#3e3022] border-amber-500/50 text-amber-50'
+          };
+        case 'vibrant':
+          return {
+            icon: <Sparkles className="w-7 h-7 text-purple-400" />,
+            labelAr: 'الكون الفايبرنت',
+            labelEn: 'Vibrant Cosmos',
+            accentRing: 'border-purple-400/60',
+            glow: 'shadow-[0_0_35px_rgba(192,132,252,0.3)]',
+            progressGradient: 'bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-500 shadow-[0_0_12px_rgba(192,132,252,0.6)]',
+            liteCard: 'bg-[#371f59] border-purple-400/40 text-purple-50'
+          };
+        case 'liquidglass':
+        default:
+          return {
+            icon: <Droplets className="w-7 h-7 text-cyan-400" />,
+            labelAr: 'الزجاج المائي',
+            labelEn: 'Liquid Glass',
+            accentRing: 'border-cyan-400/60',
+            glow: 'shadow-[0_0_35px_rgba(34,211,238,0.3)]',
+            progressGradient: 'bg-gradient-to-r from-cyan-500 via-teal-400 to-sky-400 shadow-[0_0_12px_rgba(34,211,238,0.6)]',
+            liteCard: 'bg-[#20324d] border-cyan-400/40 text-cyan-50'
+          };
+      }
+    };
+
+    const details = getLoadingThemeDetails();
+
     return (
       <div className={cn("h-dvh w-full flex items-center justify-center relative overflow-hidden font-sans", currentTheme.bg)}>
-        {/* Dynamic / Live Matching Background */}
+        {/* Dynamic / Live Matching Cyber Stars Background when active */}
         {isCyberStarsActive && (
           <CyberStarsBackground theme={themeName} speed={starsSpeed} cursorFollow={cursorFollowStars} touchSparkles={touchSparkles} />
         )}
 
-        {/* Animated Atmosphere when active and not stars */}
+        {/* Themed Animated Atmosphere across all themes (Midnight, Forest, Crimson, Luxury, Egypt, Vibrant, Liquid Glass) */}
         {isThemeAnimated && !isCyberStarsActive && (
           <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-            <div className={cn("absolute -top-32 -left-32 w-96 h-96 rounded-full blur-3xl", orbColors.orb1, animClasses.orb1Class, animClasses.orbOpacity)} />
-            <div className={cn("absolute top-1/3 -right-32 w-96 h-96 rounded-full blur-3xl", orbColors.orb2, animClasses.orb2Class, animClasses.orbOpacity)} />
-            <div className={cn("absolute -bottom-32 left-1/3 w-96 h-96 rounded-full blur-3xl", orbColors.orb3, animClasses.orb3Class, animClasses.orbOpacity)} />
+            <div className={cn("absolute -top-32 -left-32 w-96 sm:w-[480px] h-96 sm:h-[480px] rounded-full blur-3xl", orbColors.orb1, animClasses.orb1Class, animClasses.orbOpacity)} />
+            <div className={cn("absolute top-1/4 -right-32 w-96 sm:w-[480px] h-96 sm:h-[480px] rounded-full blur-3xl", orbColors.orb2, animClasses.orb2Class, animClasses.orbOpacity)} />
+            <div className={cn("absolute -bottom-32 left-1/4 w-96 sm:w-[480px] h-96 sm:h-[480px] rounded-full blur-3xl", orbColors.orb3, animClasses.orb3Class, animClasses.orbOpacity)} />
           </div>
         )}
 
-        {/* Pure Color Atmosphere when animations are stopped (no orbs) */}
+        {/* Pure Color Atmosphere when animations are stopped */}
         {!isThemeAnimated && (
           <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
             <div className={cn("absolute inset-0", staticThemeGradient)} />
           </div>
         )}
 
+        {/* Theme Loading Container */}
         <div className={cn(
-          "flex flex-col items-center gap-5 relative z-10 p-8 rounded-3xl backdrop-blur-2xl border transition-all duration-500 max-w-xs text-center shadow-2xl",
-          modalTheme.card
+          "flex flex-col items-center gap-5 relative z-10 p-7 sm:p-8 rounded-3xl border transition-all duration-300 max-w-xs sm:max-w-sm w-full mx-4 text-center shadow-2xl",
+          isLiteMode ? cn("backdrop-blur-none", details.liteCard) : cn("backdrop-blur-2xl", modalTheme.card, details.glow)
         )}>
           <div className="relative flex items-center justify-center">
-            {/* Outer rotating decorative ring matching theme animation and color */}
-            <div className={cn(
-              "w-20 h-20 rounded-full border-2 border-dashed opacity-80",
-              isThemeAnimated ? "animate-[spin_8s_linear_infinite]" : "",
-              modalTheme.accentBorder
-            )} />
+            {/* Outer rotating decorative ring matching theme animation and color (disabled in Lite Mode) */}
+            {!isLiteMode && (
+              <div className={cn(
+                "w-20 h-20 rounded-full border-2 border-dashed",
+                isThemeAnimated ? "animate-[spin_8s_linear_infinite]" : "",
+                details.accentRing
+              )} />
+            )}
             
-            {/* Core theme emblem */}
+            {/* Core theme emblem badge */}
             <div className={cn(
-              "absolute w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl transition-transform duration-700 border",
-              isThemeAnimated ? "animate-pulse" : "",
-              modalTheme.card,
+              "w-14 h-14 rounded-2xl flex items-center justify-center shadow-xl border transition-transform",
+              !isLiteMode && isThemeAnimated ? "animate-pulse" : "",
+              isLiteMode ? "bg-black/30 border-white/20" : modalTheme.card,
               modalTheme.accentBorder
             )}>
-              <Sparkles className={cn("w-7 h-7", modalTheme.accentText)} />
+              {details.icon}
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <h4 className={cn("font-black tracking-tight text-base font-display", modalTheme.headerText)}>
-              Memuer Network
-            </h4>
+          <div className="space-y-1.5 w-full">
+            <div className="flex items-center justify-center gap-2">
+              <h4 className={cn("font-black tracking-tight text-base sm:text-lg font-display", modalTheme.headerText)}>
+                Memuer Network
+              </h4>
+              <span className={cn(
+                "text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border",
+                isLiteMode ? "bg-white/10 border-white/20 text-white" : modalTheme.accentPill
+              )}>
+                {isLiteMode ? "Lite" : (isAr ? details.labelAr : details.labelEn)}
+              </span>
+            </div>
+
             <p className={cn(
-              "font-mono font-bold tracking-widest uppercase text-[10px]",
-              isThemeAnimated ? "animate-pulse" : "",
+              "font-mono font-medium tracking-wide text-[11px]",
+              !isLiteMode && isThemeAnimated ? "animate-pulse" : "",
               modalTheme.subText
             )}>
-              {isAr ? "يتم تهيئة وتشفير الاتصال..." : "Initializing encrypted channel..."}
+              {isAr 
+                ? (isLiteMode ? "تهيئة الوضع الخفيف السريع..." : "يتم تهيئة وتشفير الاتصال...") 
+                : (isLiteMode ? "Initializing fast Lite Mode..." : "Initializing encrypted channel...")}
             </p>
+
+            {/* Theme-colored glowing progress bar */}
+            <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-3 border border-white/10">
+              <div 
+                className={cn("h-full rounded-full transition-all duration-700", details.progressGradient)}
+                style={{ width: '88%' }} 
+              />
+            </div>
+
+            {/* Subtle animated indicator dots */}
+            {!isLiteMode && isThemeAnimated && (
+              <div className="flex items-center justify-center gap-1.5 pt-2">
+                <div className={cn("w-1.5 h-1.5 rounded-full animate-bounce [animation-delay:-0.3s]", details.accentRing.replace('border-', 'bg-'))} />
+                <div className={cn("w-1.5 h-1.5 rounded-full animate-bounce [animation-delay:-0.15s]", details.accentRing.replace('border-', 'bg-'))} />
+                <div className={cn("w-1.5 h-1.5 rounded-full animate-bounce", details.accentRing.replace('border-', 'bg-'))} />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -8836,6 +9106,8 @@ export default function App() {
               }}
               handleLogout={handleLogout}
               monthlyAnnouncement={systemConfig?.monthlyUpdateAnnouncement}
+              isLiteMode={isLiteMode}
+              onToggleLiteMode={toggleLiteMode}
             />
           )}
         </AnimatePresence>
@@ -11842,6 +12114,8 @@ export default function App() {
             contacts={contacts}
             initialRoomId={popcornDeepLinkRoomId}
             isAr={isAr}
+            themeName={themeName}
+            isLiteMode={isLiteMode}
           />
         )}
 
@@ -11854,6 +12128,30 @@ export default function App() {
             path={currentPathname}
             onReturnHome={handleReturnHome}
           />
+        )}
+
+        {/* Lite Mode Activation Banner (from visiting /lite) */}
+        {showLiteModeBanner && (
+          <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[160] px-4 py-3 rounded-2xl bg-zinc-900 border border-amber-400/60 text-white text-xs font-medium shadow-[0_10px_35px_rgba(0,0,0,0.8)] flex items-center gap-3 max-w-md w-[92vw]">
+            <div className="p-2 rounded-xl bg-amber-400/20 text-amber-300 shrink-0">
+              <Zap className="w-4 h-4 fill-current" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="font-bold text-amber-300 text-xs">
+                {isAr ? 'تم تفعيل الوضع الخفيف بنجاح (/lite)' : 'Lite Mode Enabled (/lite)'}
+              </p>
+              <p className="text-[11px] text-zinc-300 truncate">
+                {isAr ? 'تم إيقاف التأثيرات والتغبيش لتوفير الأداء والبطارية.' : 'Animations and blur filters disabled for maximum performance.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowLiteModeBanner(false)}
+              className="p-1.5 rounded-lg hover:bg-white/10 text-zinc-400 hover:text-white transition-colors shrink-0 cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         )}
 
       <style>{`

@@ -19,6 +19,8 @@ interface PopcornHubProps {
   contacts: UserProfile[];
   initialRoomId?: string | null;
   isAr?: boolean;
+  themeName?: string;
+  isLiteMode?: boolean;
 }
 
 export function PopcornHub({
@@ -27,7 +29,9 @@ export function PopcornHub({
   currentUser,
   contacts,
   initialRoomId = null,
-  isAr = false
+  isAr = false,
+  themeName = 'liquidglass',
+  isLiteMode = false
 }: PopcornHubProps) {
   const [rooms, setRooms] = useState<PopcornRoom[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -170,6 +174,8 @@ export function PopcornHub({
           } catch (e) {}
         }}
         isAr={isAr}
+        themeName={themeName}
+        isLiteMode={isLiteMode}
       />
     );
   }
@@ -300,6 +306,8 @@ export function PopcornHub({
       {isLobbyLoading && (
         <PopcornLoadingScreen 
           isAr={isAr} 
+          themeName={themeName}
+          isLiteMode={isLiteMode}
           message={isAr ? 'جاري تحضير ردهة سينما Popcorn...' : 'Popping into Popcorn Cinema Lobby...'} 
         />
       )}

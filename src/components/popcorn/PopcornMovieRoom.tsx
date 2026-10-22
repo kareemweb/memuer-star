@@ -24,6 +24,8 @@ interface PopcornMovieRoomProps {
   contacts?: UserProfile[];
   onExitRoom: () => void;
   isAr?: boolean;
+  themeName?: string;
+  isLiteMode?: boolean;
 }
 
 export function PopcornMovieRoom({
@@ -31,7 +33,9 @@ export function PopcornMovieRoom({
   currentUser,
   contacts = [],
   onExitRoom,
-  isAr = false
+  isAr = false,
+  themeName = 'liquidglass',
+  isLiteMode = false
 }: PopcornMovieRoomProps) {
   const [room, setRoom] = useState<PopcornRoom | null>(null);
   const [messages, setMessages] = useState<PopcornMessage[]>([]);
@@ -456,6 +460,8 @@ export function PopcornMovieRoom({
     return (
       <PopcornLoadingScreen 
         isAr={isAr} 
+        themeName={themeName}
+        isLiteMode={isLiteMode}
         message={isAr ? 'جاري الدخول لغرفة السينما ومزامنة البث...' : 'Entering Popcorn Cinema & synchronizing playback...'} 
       />
     );

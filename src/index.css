@@ -679,6 +679,32 @@ h1, h2, h3, h4, h5, h6, .font-display {
   animation: theater-spotlight 4s ease-in-out infinite;
 }
 
+/* ======================================================== */
+/* LITE MODE - ZERO GPU ANIMATIONS & ZERO BLUR FILTERS      */
+/* ======================================================== */
+body.lite-mode,
+.lite-mode {
+  --lite-active: 1;
+}
+
+body.lite-mode *,
+.lite-mode * {
+  animation: none !important;
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+}
+
+body.lite-mode .popcorn-hub-container,
+.lite-mode .popcorn-hub-container {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: #080212 !important;
+  box-shadow: none !important;
+}
+
 
 
 

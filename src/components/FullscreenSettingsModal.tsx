@@ -38,6 +38,8 @@ interface FullscreenSettingsModalProps {
   onOpenThemeStudio?: () => void;
   initialTab?: string;
   monthlyAnnouncement?: any;
+  isLiteMode?: boolean;
+  onToggleLiteMode?: (val?: boolean) => void;
 }
 
 type TabType = 'identity' | 'sounds' | 'appearance' | 'wallpaper' | 'security' | 'chat' | 'about';
@@ -60,7 +62,9 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   handleLogout,
   onOpenThemeStudio,
   initialTab = 'identity',
-  monthlyAnnouncement
+  monthlyAnnouncement,
+  isLiteMode = false,
+  onToggleLiteMode
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>(initialTab as TabType);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1046,6 +1050,45 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
               <div>
                 <h3 className="text-xl sm:text-2xl font-black tracking-tight">{isAr ? 'المظهر والثيمات والتأثيرات' : 'Appearance & Visual Atmosphere'}</h3>
                 <p className="text-xs text-zinc-400 mt-1">{isAr ? 'اختر النمط البصري للمنصة، حركة نجوم السايبر، ولمعان الشاشة' : 'Select color theme palette, cyber stars speed, and magnetic touch particle effects.'}</p>
+              </div>
+
+              {/* Lite Mode for Low-End Devices (/lite) */}
+              <div className={cn(
+                "p-5 rounded-2xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl",
+                isLiteMode ? "bg-amber-500/15 border-amber-500/60 shadow-[0_0_30px_rgba(245,158,11,0.2)]" : "bg-white/5 border-white/10"
+              )}>
+                <div className="space-y-1 max-w-xl">
+                  <div className="flex items-center gap-2">
+                    <Zap className={cn("w-5 h-5", isLiteMode ? "text-amber-400 fill-current" : "text-zinc-400")} />
+                    <span className="text-sm font-black text-white">
+                      {isAr ? 'الوضع الخفيف للأجهزة الضعيفة (Lite Mode)' : 'Lite Mode for Low-End Devices (/lite)'}
+                    </span>
+                    {isLiteMode && (
+                      <span className="px-2 py-0.5 rounded-full text-[9px] font-black uppercase bg-amber-400 text-black">
+                        {isAr ? 'مفعل' : 'Active'}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-zinc-300 leading-snug">
+                    {isAr 
+                      ? 'تعطيل كافة التأثيرات والرسوم المتحركة وفلاتر التغبيش، وعرض ألوان الثيمات الأساسية بشكل مسطح ونقي، وتقليل طلبات الشبكة لتوفير استهلاك المعالج والبطارية.' 
+                      : 'Disables all animations, backdrop blurs, and particle systems. Renders flat solid theme colors and reduces background API calls to maximize performance on low-end hardware.'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onToggleLiteMode?.()}
+                  className={cn(
+                    "px-4 py-2.5 rounded-xl text-xs font-mono font-black border transition-all shrink-0 shadow-md cursor-pointer active:scale-95",
+                    isLiteMode
+                      ? "bg-amber-500 text-black border-amber-400 hover:bg-amber-400"
+                      : "bg-white/10 border-white/20 text-zinc-300 hover:bg-white/20 hover:text-white"
+                  )}
+                >
+                  {isLiteMode 
+                    ? (isAr ? '✓ مفعل (انقر للتعطيل)' : '✓ LITE MODE ACTIVE') 
+                    : (isAr ? 'تفعيل الوضع الخفيف' : 'ENABLE LITE MODE')}
+                </button>
               </div>
 
               {/* Stop All Animations (Solid Color Only) Switch */}
