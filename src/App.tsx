@@ -625,9 +625,7 @@ export default function App() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('memuer_theme_mode', themeMode);
-      const iconPath = themeMode === 'light'
-        ? '/assets/aistudio/file_0000000059a481f49322eaa4eb683d71_c134677c.png'
-        : '/assets/aistudio/file_000000003e6081f48cde17d0abdb9fd9_17a1638b.png';
+      const iconPath = '/assets/aistudio/file_0000000059a481f49322eaa4eb683d71_c134677c.png';
       
       const links = document.querySelectorAll("link[rel*='icon']");
       links.forEach((link: any) => {
@@ -1267,6 +1265,9 @@ export default function App() {
   const [editingMessage, setEditingMessage] = useState<MessageType | null>(null);
   const [isDisappearingModalOpen, setIsDisappearingModalOpen] = useState(false);
   const [isPollModalOpen, setIsPollModalOpen] = useState(false);
+  const [isChatMenuOpen, setIsChatMenuOpen] = useState(false);
+  const [pendingMedia, setPendingMedia] = useState<{ file: File; previewUrl: string; isVideo: boolean; caption: string; isViewOnce: boolean } | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [isMediaVaultOpen, setIsMediaVaultOpen] = useState(false);
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [isSilentActive, setIsSilentActive] = useState(false);
@@ -4641,6 +4642,91 @@ export default function App() {
     }
   };
 
+
+   const handleSendMediaMessage = async () => {
+     if (!pendingMedia || !activeChat || !user) return;
+     const { file, isVideo, caption, isViewOnce } = pendingMedia;
+     try {
+       setUploading(true);
+       let url = '';
+       let fileData = '';
+       if (isVideo) {
+         url = await uploadVideoToSupabase(file);
+       } else {
+         if (file.type.startsWith('image/')) {
+           try {
+             url = await uploadImageToImgBB(file);
+           } catch {}
+         }
+         if (!url) {
+           try {
+             url = await uploadInChunksWithRetries(file, 3);
+           } catch {
+             fileData = await fileToBase64(file);
+             if (file.size < 1.5 * 1024 * 1024) {
+               url = fileData;
+             } else {
+               url = URL.createObjectURL(file);
+             }
+           }
+         }
+       }
+
+       if (!url) {
+         throw new Error('Could not assemble media URL.');
+       }
+
+       const localKeys = getStoredKeyPair(user.uid);
+       const notice = caption || (isVideo ? '🎬 Video Message' : '📸 Photo Message');
+       let encryptedContent = notice;
+       let nonce = '';
+       let isEncrypted = false;
+
+       if (localKeys && activeChat.type === 'direct') {
+         const recipientId = activeChat.participants.find(id => id !== user.uid);
+         const recipient = contacts.find(c => c.uid === recipientId);
+         if (recipient && recipient.publicKey) {
+           const enc = encryptMessage(notice, recipient.publicKey, localKeys.secretKey);
+           encryptedContent = enc.content;
+           nonce = enc.nonce;
+           isEncrypted = true;
+         }
+       } else if (activeChat.type === 'group' && activeGroupKey) {
+         const enc = encryptSymmetric(notice, activeGroupKey);
+         encryptedContent = enc.content;
+         nonce = enc.nonce;
+         isEncrypted = true;
+       }
+
+       const msgData: any = {
+         chatId: activeChat.id,
+         senderId: user.uid,
+         content: encryptedContent,
+         ...(isEncrypted ? { nonce } : {}),
+         mediaUrl: url,
+         mediaType: isVideo ? 'video' : 'image',
+         isViewOnce: isViewOnce,
+         viewedBy: [],
+         createdAt: new Date().toISOString()
+       };
+
+       await addDoc(collection(db, `chats/${activeChat.id}/messages`), msgData);
+       await updateDoc(doc(db, 'chats', activeChat.id), {
+         lastMessage: caption || (isVideo ? '🎬 Video' : '📸 Photo'),
+         updatedAt: new Date().toISOString()
+       });
+
+       URL.revokeObjectURL(pendingMedia.previewUrl);
+       setPendingMedia(null);
+     } catch (err: any) {
+       console.error('Error sending media message:', err);
+       setErrorMessage(`Media send failed: ${err.message || err}`);
+       setTimeout(() => setErrorMessage(null), 5000);
+     } finally {
+       setUploading(false);
+     }
+   };
+
   const createGroup = async () => {
     if (!user || selectedForGroup.length === 0) return;
     
@@ -5823,12 +5909,6 @@ export default function App() {
               <h4 className={cn("font-black tracking-tight text-base sm:text-lg font-display", modalTheme.headerText)}>
                 Memuer
               </h4>
-              <span className={cn(
-                "text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border",
-                isLiteMode ? "bg-white/10 border-white/20 text-white" : modalTheme.accentPill
-              )}>
-                {isLiteMode ? "Lite" : (isAr ? details.labelAr : details.labelEn)}
-              </span>
             </div>
 
             <p className={cn(
@@ -6365,8 +6445,8 @@ export default function App() {
         <CyberStarsBackground theme={themeName} speed={starsSpeed} cursorFollow={cursorFollowStars} touchSparkles={touchSparkles} />
       )}
 
-      {/* 2. Rich Colored Animated Atmosphere for other theme backgrounds */}
-      {isThemeAnimated && !isCyberStarsActive && themeName !== 'memuermagic' && (
+      {/* 2. Rich Colored Animated Atmosphere for theme background */}
+      {isThemeAnimated && !isCyberStarsActive && (
         <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
           <div className={cn("absolute -top-32 -left-32 w-96 h-96 rounded-full blur-3xl", orbColors.orb1, animClasses.orb1Class, animClasses.orbOpacity)} />
           <div className={cn("absolute top-1/3 -right-32 w-96 h-96 rounded-full blur-3xl", orbColors.orb2, animClasses.orb2Class, animClasses.orbOpacity)} />
@@ -7828,7 +7908,11 @@ export default function App() {
                 >
                   <ArrowLeft className="w-5 h-5" />
                 </button>
-                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg border border-white/10 overflow-hidden">
+                <div 
+                  onClick={() => setIsChatInfoOpen(!isChatInfoOpen)}
+                  title={isAr ? 'عرض معلومات الملف الشخصي' : 'View Profile Info'}
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-tr from-cyan-400 to-blue-600 flex items-center justify-center shadow-lg border border-white/10 overflow-hidden cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+                >
                   {activeChat.id.startsWith('ai_') ? (
                     <div className="w-full h-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center">
                       <span className="text-[10px] sm:text-xs font-bold text-white tracking-widest animate-pulse">AI</span>
@@ -7843,7 +7927,7 @@ export default function App() {
                     <Users className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
                   )}
                 </div>
-                <div className="overflow-hidden">
+                <div onClick={() => setIsChatInfoOpen(!isChatInfoOpen)} title={isAr ? 'عرض معلومات الملف الشخصي' : 'View Profile Info'} className="overflow-hidden cursor-pointer hover:opacity-90 transition-opacity">
                   <div className="flex items-center gap-2">
                     <h1 className={cn("text-sm sm:text-lg truncate", themeName === 'liquidglass' ? "font-light tracking-wide font-sans text-white" : "font-black tracking-tight")}>
                       {activeChat.id.startsWith('ai_') 
@@ -7910,53 +7994,24 @@ export default function App() {
                     </button>
                   )}
                 </div>
-                <div className="flex items-center gap-1 bg-white/5 rounded-full p-1 border border-white/5 shadow-inner">
-                  <button onClick={() => handleStartCall('voice')} title={isAr ? 'مكالمة صوتية' : 'Voice Call'} className="p-2 sm:p-2.5 hover:bg-white/10 rounded-full text-indigo-200 transition-all cursor-pointer">
-                    <Phone className="w-4 h-4 sm:w-5 sm:h-5" />
+                <div className="flex items-center gap-1 sm:gap-2">
+                  <button 
+                    onClick={() => handleStartCall('voice')} 
+                    title={isAr ? 'مكالمة صوتية' : 'Voice Call'} 
+                    className="p-2 sm:p-2.5 rounded-xl bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 transition-all cursor-pointer flex items-center gap-1.5 font-bold text-xs shadow-md shadow-cyan-500/10"
+                  >
+                    <Phone className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                    <span className="hidden sm:inline">{isAr ? 'اتصال' : 'Voice'}</span>
                   </button>
-                  <button onClick={() => handleStartCall('video')} title={isAr ? 'مكالمة فيديو' : 'Video Call'} className="p-2 sm:p-2.5 hover:bg-white/10 rounded-full text-indigo-200 transition-all cursor-pointer">
-                    <Video className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </button>
-                  <button onClick={() => setIsCallHistoryOpen(true)} title={isAr ? 'سجل المكالمات والبحث' : 'Call History & Search'} className="p-2 sm:p-2.5 hover:bg-white/10 rounded-full text-indigo-200 transition-all cursor-pointer">
-                    <PhoneIncoming className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-300" />
+                  <button 
+                    onClick={() => handleStartCall('video')} 
+                    title={isAr ? 'مكالمة فيديو' : 'Video Call'} 
+                    className="p-2 sm:p-2.5 rounded-xl bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/40 transition-all cursor-pointer flex items-center gap-1.5 font-bold text-xs shadow-md shadow-blue-500/10"
+                  >
+                    <Video className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                    <span className="hidden sm:inline">{isAr ? 'فيديو' : 'Video'}</span>
                   </button>
 
-                  {/* Disappearing Messages Timer Button */}
-                  <button 
-                    onClick={() => setIsDisappearingModalOpen(true)} 
-                    title={isAr ? 'الرسائل ذاتية الاختفاء' : 'Disappearing Messages'} 
-                    className={cn(
-                      "p-2 sm:p-2.5 rounded-full transition-all cursor-pointer relative",
-                      activeChat.disappearingDuration && activeChat.disappearingDuration > 0
-                        ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-                        : "hover:bg-white/10 text-indigo-200"
-                    )}
-                  >
-                    <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
-                    {activeChat.disappearingDuration && activeChat.disappearingDuration > 0 && (
-                      <span className="absolute -top-1 -right-1 px-1 rounded-full bg-amber-400 text-black font-black text-[7px] leading-tight">
-                        {activeChat.disappearingDuration === 86400 ? '24h' : activeChat.disappearingDuration === 604800 ? '7d' : '30d'}
-                      </span>
-                    )}
-                  </button>
-
-                  {/* Shared Media & Files Vault Drawer Button */}
-                  <button 
-                    onClick={() => setIsMediaVaultOpen(true)} 
-                    title={isAr ? 'خزينة الوسائط والمستندات والروابط' : 'Chat Media, Files & Link Vault'} 
-                    className="p-2 sm:p-2.5 hover:bg-white/10 rounded-full text-cyan-300 transition-all cursor-pointer"
-                  >
-                    <ImageIcon className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </button>
-
-                  {/* Popcorn Cinema Watch Party with this Chat */}
-                  <button 
-                    onClick={() => openPopcornLobby()} 
-                    title={isAr ? 'بدء سينما Popcorn ومشاهدة فيلم معاً' : 'Start Popcorn Watch Party'} 
-                    className="p-2 sm:p-2.5 hover:bg-amber-500/20 rounded-full text-amber-400 transition-all cursor-pointer hover:scale-105 active:scale-95"
-                  >
-                    <PopcornLogo size={18} variant="vector" showGlow={false} />
-                  </button>
                 </div>
 
                 {/* End Chat with memuer-support Button */}
@@ -7977,19 +8032,7 @@ export default function App() {
                   </button>
                 )}
 
-                <div className="h-8 w-px bg-white/10"></div>
-                <button 
-                  onClick={() => setIsChatInfoOpen(!isChatInfoOpen)}
-                  className={cn(
-                    "flex w-10 h-10 rounded-full items-center justify-center transition-all duration-300 cursor-pointer",
-                    isChatInfoOpen 
-                      ? "bg-indigo-500 text-white shadow-lg shadow-indigo-500/20" 
-                      : "bg-white/5 text-indigo-300 hover:bg-white/10"
-                  )}
-                  title="Chat Info"
-                >
-                  <Info className="w-5 h-5" />
-                </button>
+
                 <div className="relative">
                   <button 
                     onClick={() => setIsHeaderMenuOpen(!isHeaderMenuOpen)}
@@ -8474,7 +8517,15 @@ export default function App() {
                           <span>{isMe ? 'You' : isAI ? 'Memuer AI' : otherUser?.displayName}</span>
                           {!isAI && (isMe ? <UserRoleBadge role={user?.role} email={user?.email} /> : <UserRoleBadge role={otherUser?.role} email={otherUser?.email} />)}
                           <span className="opacity-40">•</span>
-                          <span>{format(new Date(msg.createdAt), 'h:mm a')}</span>
+                          <span>{(() => {
+  if (!msg.createdAt) return '';
+  try {
+    const d = msg.createdAt?.toDate ? msg.createdAt.toDate() : (msg.createdAt.seconds ? new Date(msg.createdAt.seconds * 1000) : new Date(msg.createdAt));
+    return isNaN(d.getTime()) ? '' : format(d, 'h:mm a');
+  } catch {
+    return '';
+  }
+})()}</span>
                           {msg.isEdited && (
                             <span className="text-[8px] text-zinc-400 font-mono lowercase italic">
                               ({isAr ? 'معدلة' : 'edited'})
@@ -8742,56 +8793,106 @@ export default function App() {
                             onChange={handleFileUpload}
                             className="hidden" 
                           />
+                          <input 
+                            type="file" 
+                            ref={photoInputRef} 
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (!file) return;
+                              const isVideoFile = file.type.startsWith("video/") || /\.(mp4|mov|webm)$/i.test(file.name);
+                              const previewUrl = URL.createObjectURL(file);
+                              setPendingMedia({
+                                file,
+                                previewUrl,
+                                isVideo: isVideoFile,
+                                caption: '',
+                                isViewOnce: isViewOnceActive
+                              });
+                              e.target.value = '';
+                            }}
+                            accept="image/*,video/*"
+                            className="hidden" 
+                          />
+
+                          {/* Photo & Video Button */}
                           <button 
                             type="button" 
-                            onClick={() => fileInputRef.current?.click()}
+                            onClick={() => photoInputRef.current?.click()}
                             disabled={uploading}
-                            className={cn(
-                              "p-1.5 sm:p-2.5 rounded-lg sm:rounded-full transition-colors disabled:opacity-50 cursor-pointer shrink-0",
-                              themeName === 'liquidglass' ? 'bg-transparent text-white hover:bg-white/10' : 'bg-white/5 hover:bg-white/10 text-indigo-300'
+                            className="p-1.5 sm:p-2 rounded-lg bg-white/5 hover:bg-white/10 text-cyan-300 transition-colors cursor-pointer shrink-0"
+                            title={isAr ? 'إرسال صورة أو فيديو' : 'Send Photo or Video'}
+                          >
+                            <ImageIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                          </button>
+
+                          {/* Three Dot Chat Options Menu */}
+                          <div className="relative shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setIsChatMenuOpen(!isChatMenuOpen)}
+                              className="p-1.5 sm:p-2 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 transition-colors cursor-pointer shrink-0"
+                              title={isAr ? 'خيارات المحادثة' : 'Chat Options'}
+                            >
+                              <MoreVertical className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                            </button>
+                            {isChatMenuOpen && (
+                              <>
+                                <div className="fixed inset-0 z-40" onClick={() => setIsChatMenuOpen(false)} />
+                                <div className="absolute bottom-full left-0 mb-2 z-50 w-56 bg-slate-900 border border-white/10 rounded-2xl shadow-2xl p-2 flex flex-col gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setIsChatMenuOpen(false);
+                                      fileInputRef.current?.click();
+                                    }}
+                                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-zinc-200 hover:text-white hover:bg-white/10 transition-colors w-full text-left font-semibold cursor-pointer"
+                                  >
+                                    <Paperclip className="w-4 h-4 text-indigo-400" />
+                                    <span>{isAr ? 'إرفاق ملف' : 'Attach File (Paperclip)'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setIsChatMenuOpen(false);
+                                      setIsPollModalOpen(true);
+                                    }}
+                                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-zinc-200 hover:text-white hover:bg-white/10 transition-colors w-full text-left font-semibold cursor-pointer"
+                                  >
+                                    <BarChart2 className="w-4 h-4 text-cyan-400" />
+                                    <span>{isAr ? 'إنشاء استطلاع رأي' : 'Create Poll'}</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setIsViewOnceActive(!isViewOnceActive);
+                                    }}
+                                    className="flex items-center justify-between px-3 py-2 rounded-xl text-xs text-zinc-200 hover:text-white hover:bg-white/10 transition-colors w-full text-left font-semibold cursor-pointer"
+                                  >
+                                    <div className="flex items-center gap-2.5">
+                                      <div className={`w-4 h-4 rounded-full flex items-center justify-center font-black text-[9px] ${isViewOnceActive ? 'bg-rose-500 text-white' : 'bg-white/10 text-zinc-400'}`}>
+                                        1
+                                      </div>
+                                      <span>{isAr ? 'وضع العرض لمرة واحدة' : 'View-Once Mode'}</span>
+                                    </div>
+                                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${isViewOnceActive ? 'bg-rose-500/20 text-rose-300' : 'bg-white/5 text-zinc-400'}`}>
+                                      {isViewOnceActive ? 'ON' : 'OFF'}
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setIsChatMenuOpen(false);
+                                      setIsScheduleModalOpen(true);
+                                    }}
+                                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-zinc-200 hover:text-white hover:bg-white/10 transition-colors w-full text-left font-semibold cursor-pointer"
+                                  >
+                                    <Calendar className="w-4 h-4 text-purple-400" />
+                                    <span>{isAr ? 'جدولة موعد الإرسال' : 'Schedule Message (Calendar)'}</span>
+                                  </button>
+                                </div>
+                              </>
                             )}
-                            title={isAr ? 'إرفاق ملف أو وسائط' : 'Attach File'}
-                          >
-                            <Paperclip className={cn("w-3.5 h-3.5 sm:w-4 sm:h-4", uploading && "animate-spin")} />
-                          </button>
-
-                          {/* HD Quality vs Fast Compression Toggle */}
-                          <button
-                            type="button"
-                            onClick={() => setMediaQuality(mediaQuality === 'standard' ? 'hd' : 'standard')}
-                            className={`px-2 py-1 rounded-lg text-[9px] font-mono font-bold transition-all cursor-pointer shrink-0 border ${
-                              mediaQuality === 'hd'
-                                ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400/50 shadow-[0_0_8px_rgba(6,182,212,0.3)]'
-                                : 'bg-white/5 text-zinc-400 border-white/10 hover:text-white'
-                            }`}
-                            title={mediaQuality === 'hd' ? 'Sending in Original HD Quality' : 'Sending in Fast Compressed Quality'}
-                          >
-                            {mediaQuality === 'hd' ? '💎 HD' : '⚡ Fast'}
-                          </button>
-
-                          {/* Poll Creator Button */}
-                          <button
-                            type="button"
-                            onClick={() => setIsPollModalOpen(true)}
-                            className="p-1.5 text-zinc-400 hover:text-cyan-300 transition-colors cursor-pointer shrink-0"
-                            title={isAr ? 'إنشاء استطلاع رأي مباشر' : 'Create Live In-Chat Poll'}
-                          >
-                            <BarChart2 className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
-                          </button>
-
-                          {/* View Once Toggle Button */}
-                          <button
-                            type="button"
-                            onClick={() => setIsViewOnceActive(!isViewOnceActive)}
-                            className={`w-6 h-6 rounded-full text-xs font-black flex items-center justify-center transition-all cursor-pointer shrink-0 border ${
-                              isViewOnceActive
-                                ? 'bg-rose-500 text-white border-rose-400 shadow-[0_0_10px_rgba(244,63,94,0.4)] scale-110'
-                                : 'bg-white/5 text-zinc-400 border-white/10 hover:text-white'
-                            }`}
-                            title={isAr ? 'رسالة تُعرض لمرة واحدة وتُتلف تلقائياً' : 'View-Once Self-Destruct Message'}
-                          >
-                            1
-                          </button>
+                          </div>
 
                           <input 
                             type="text" 
@@ -8818,54 +8919,11 @@ export default function App() {
                             )}
                           />
                           <div className="flex items-center gap-1 shrink-0">
-                            {/* Silent Message Toggle */}
-                            <button
-                              type="button"
-                              onClick={() => setIsSilentActive(!isSilentActive)}
-                              className={`p-1.5 transition-colors cursor-pointer shrink-0 ${
-                                isSilentActive ? 'text-amber-400 animate-pulse' : 'text-zinc-400 hover:text-white'
-                              }`}
-                              title={isSilentActive ? 'Silent Delivery (No Notification Sound)' : 'Toggle Silent Delivery'}
-                            >
-                              {isSilentActive ? <BellOff className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
-                            </button>
 
-                            {/* Schedule Message Button */}
-                            <button
-                              type="button"
-                              onClick={() => setIsScheduleModalOpen(true)}
-                              disabled={!messageInput.trim()}
-                              className="p-1.5 text-zinc-400 hover:text-purple-300 disabled:opacity-30 transition-colors cursor-pointer shrink-0"
-                              title={isAr ? 'جدولة موعد الإرسال' : 'Schedule Message Delivery'}
-                            >
-                              <Calendar className="w-4 h-4" />
-                            </button>
 
-                            <div className="relative hidden xs:block">
-                              <button 
-                                type="button" 
-                                onClick={() => setIsEmojiPickerOpen(!isEmojiPickerOpen)}
-                                className={cn(
-                                  "p-1.5 transition-colors cursor-pointer",
-                                  themeName === 'liquidglass' ? 'text-white/70 hover:text-white' : 'text-indigo-300 hover:text-white'
-                                )}
-                              >
-                                <Smile className="w-4 h-4 sm:w-5 sm:h-5" />
-                              </button>
-                              {isEmojiPickerOpen && (
-                                <div className="absolute bottom-full right-0 mb-4 z-50">
-                                  <div className="fixed inset-0" onClick={() => setIsEmojiPickerOpen(false)} />
-                                  <div className="relative">
-                                    <EmojiPicker 
-                                      onEmojiClick={onEmojiClick}
-                                      width="min(90vw, 320px)"
-                                      height="400px"
-                                      theme={user?.preferences?.theme === 'midnight' ? EmojiTheme.DARK : EmojiTheme.LIGHT}
-                                    />
-                                  </div>
-                                </div>
-                              )}
-                            </div>
+
+
+
                             <button 
                               type="button" 
                               onClick={startRecording}
@@ -12269,7 +12327,7 @@ export default function App() {
             whileTap={{ scale: 0.9 }}
             onClick={() => setIsCallCenterPanelOpen(prev => !prev)}
             title={isAr ? 'مركز الاتصال (طاقم العمل)' : 'Call Center Workspace (Staff Only)'}
-            className="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-full shadow-2xl backdrop-blur-xl border border-pink-400/40 shadow-pink-600/40 hover:shadow-pink-600/60 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 text-white transition-all cursor-pointer flex items-center justify-center"
+            className="fixed top-20 right-3 sm:top-24 sm:right-6 z-30 w-12 h-12 sm:w-14 sm:h-14 rounded-full shadow-2xl backdrop-blur-xl border border-pink-400/40 shadow-pink-600/40 hover:shadow-pink-600/60 bg-gradient-to-r from-pink-600 via-rose-600 to-purple-600 text-white transition-all cursor-pointer flex items-center justify-center"
           >
             <div className="relative flex items-center justify-center">
               <Headphones className={`w-5 h-5 sm:w-6 sm:h-6 ${incomingCallCount > 0 ? 'animate-bounce text-pink-200' : 'text-white'}`} />
@@ -12280,6 +12338,96 @@ export default function App() {
               )}
             </div>
           </motion.button>
+        )}
+
+
+        
+        {/* Media Preview & Send Modal */}
+        {pendingMedia && (
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+            <div className="bg-slate-900 border border-white/10 rounded-2xl max-w-md w-full p-6 shadow-2xl flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-white font-bold text-sm">
+                  {isAr ? 'معاينة الوسائط وإرسالها' : 'Preview & Send Media'}
+                </h3>
+                <button
+                  onClick={() => {
+                    URL.revokeObjectURL(pendingMedia.previewUrl);
+                    setPendingMedia(null);
+                  }}
+                  className="text-zinc-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="relative rounded-xl overflow-hidden bg-black/40 border border-white/10 max-h-80 flex items-center justify-center">
+                {pendingMedia.isVideo ? (
+                  <video src={pendingMedia.previewUrl} controls className="max-h-72 w-full object-contain" />
+                ) : (
+                  <img src={pendingMedia.previewUrl} alt="Preview" className="max-h-72 w-full object-contain" />
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <label className="text-xs text-zinc-400 font-semibold">
+                  {isAr ? 'أضف رسالة / تعليق' : 'Add a caption / message'}
+                </label>
+                <input
+                  type="text"
+                  value={pendingMedia.caption}
+                  onChange={(e) => setPendingMedia({ ...pendingMedia, caption: e.target.value })}
+                  placeholder={isAr ? "اكتب تعليقاً..." : "Type a caption..."}
+                  className="bg-white/5 border border-white/10 rounded-xl px-4 py-2.5 text-white text-xs sm:text-sm focus:outline-none focus:border-cyan-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-between bg-white/5 border border-white/10 rounded-xl px-4 py-3">
+                <div className="flex items-center gap-2">
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center font-black text-xs ${pendingMedia.isViewOnce ? 'bg-rose-500 text-white shadow-lg' : 'bg-white/10 text-zinc-400'}`}>
+                    1
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-white">{isAr ? 'عرض لمرة واحدة' : 'View Once'}</p>
+                    <p className="text-[10px] text-zinc-400">{isAr ? 'تختفي الصورة بعد مشاهدتها' : 'Disappears after being viewed once'}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPendingMedia({ ...pendingMedia, isViewOnce: !pendingMedia.isViewOnce })}
+                  className={`w-12 h-6 rounded-full transition-colors relative p-0.5 cursor-pointer ${pendingMedia.isViewOnce ? 'bg-rose-500' : 'bg-white/20'}`}
+                >
+                  <div className={`w-5 h-5 rounded-full bg-white transition-transform ${pendingMedia.isViewOnce ? 'translate-x-6' : 'translate-x-0'}`} />
+                </button>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    URL.revokeObjectURL(pendingMedia.previewUrl);
+                    setPendingMedia(null);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  {isAr ? 'إلغاء' : 'Cancel'}
+                </button>
+                <button
+                  type="button"
+                  disabled={uploading}
+                  onClick={handleSendMediaMessage}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white text-xs font-bold shadow-lg hover:opacity-90 transition-opacity flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                >
+                  {uploading ? (
+                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4" />
+                  )}
+                  <span>{isAr ? 'إرسال الوسائط' : 'Send Media'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
 

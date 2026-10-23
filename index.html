@@ -19,9 +19,7 @@
           } else {
             document.documentElement.classList.add('dark');
           }
-          var fav = mode === 'light' 
-            ? '/assets/aistudio/file_0000000059a481f49322eaa4eb683d71_c134677c.png' 
-            : '/assets/aistudio/file_000000003e6081f48cde17d0abdb9fd9_17a1638b.png';
+          var fav = '/assets/aistudio/file_0000000059a481f49322eaa4eb683d71_c134677c.png';
           var links = document.querySelectorAll("link[rel*='icon']");
           links.forEach(function(l) { l.href = fav; });
           var t = localStorage.getItem('memuer_theme') || 'memuermagic';
@@ -42,8 +40,8 @@
         } catch(e) {}
       })();
     </script>
-    <link rel="icon" type="image/png" href="/assets/aistudio/file_000000003e6081f48cde17d0abdb9fd9_17a1638b.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/assets/aistudio/file_000000003e6081f48cde17d0abdb9fd9_17a1638b.png" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/file_0000000059a481f49322eaa4eb683d71_c134677c.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/aistudio/file_0000000059a481f49322eaa4eb683d71_c134677c.png" />
     <link rel="manifest" href="/manifest.json" />
     <title>Memuer | Social+ v4.5 Beta Pop Build</title>
     <meta name="description" content="Ultra-secure encrypted messaging, real-time audio/video calls, synchronized Popcorn cinema rooms, and celestial mesh v4.5 Beta Pop Build." />

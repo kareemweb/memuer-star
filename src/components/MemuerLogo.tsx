@@ -12,20 +12,26 @@ export interface MemuerLogoProps {
   style?: React.CSSProperties;
 }
 
-export const MEMUER_FAVICON_SRC = '/assets/aistudio/file_000000003e6081f48cde17d0abdb9fd9_17a1638b.png';
+export const MEMUER_FAVICON_SRC = '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png';
 export const MEMUER_DARK_ICON_SRC = '/assets/aistudio/file_000000003e6081f48cde17d0abdb9fd9_17a1638b.png';
 export const MEMUER_LIGHT_ICON_SRC = '/assets/aistudio/file_0000000059a481f49322eaa4eb683d71_c134677c.png';
 
 export function getLogoThemeFilter(theme?: string, glow = false): string {
   if (!theme || theme === 'memuermagic') {
-    return 'none';
+    return glow 
+      ? 'drop-shadow(0 0 12px rgba(94, 200, 255, 0.4))'
+      : 'none';
   }
 
   switch (theme) {
     case 'midnight':
       return glow
-        ? 'hue-rotate(-18deg) saturate(1.4) drop-shadow(0 0 12px rgba(56, 189, 248, 0.4))'
-        : 'hue-rotate(-18deg) saturate(1.4)';
+        ? 'hue-rotate(-15deg) saturate(1.5) drop-shadow(0 0 12px rgba(56, 189, 248, 0.4))'
+        : 'hue-rotate(-15deg) saturate(1.5)';
+    case 'liquidglass':
+      return glow
+        ? 'hue-rotate(-10deg) saturate(1.6) drop-shadow(0 0 12px rgba(6, 182, 212, 0.4))'
+        : 'hue-rotate(-10deg) saturate(1.6)';
     case 'forest':
       return glow
         ? 'hue-rotate(75deg) saturate(1.35) drop-shadow(0 0 12px rgba(52, 211, 153, 0.4))'
@@ -46,7 +52,6 @@ export function getLogoThemeFilter(theme?: string, glow = false): string {
       return glow
         ? 'hue-rotate(45deg) saturate(1.6) drop-shadow(0 0 12px rgba(192, 132, 252, 0.4))'
         : 'hue-rotate(45deg) saturate(1.6)';
-    case 'liquidglass':
     default:
       return 'none';
   }
@@ -70,15 +75,15 @@ export function MemuerLogo({
   const getSrc = () => {
     if (variant === 'dark') return MEMUER_DARK_ICON_SRC;
     if (variant === 'light') return MEMUER_LIGHT_ICON_SRC;
-    return isLight ? MEMUER_LIGHT_ICON_SRC : MEMUER_DARK_ICON_SRC;
+    // For app itself across all themes, use the clean transparent logo asset
+    return MEMUER_FAVICON_SRC;
   };
 
-  const themeFilter = getLogoThemeFilter(theme, glow);
+  const themeFilter = 'none';
 
   const combinedStyle: React.CSSProperties = {
     width: pixelSize,
     height: pixelSize,
-    filter: themeFilter !== 'none' ? themeFilter : undefined,
     ...style
   };
 
