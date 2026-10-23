@@ -43,6 +43,7 @@ interface FullscreenSettingsModalProps {
   monthlyAnnouncement?: any;
   isLiteMode?: boolean;
   onToggleLiteMode?: (val?: boolean) => void;
+  onSendTestNotification?: () => void;
 }
 
 type TabType = 'identity' | 'sounds' | 'appearance' | 'wallpaper' | 'security' | 'chat' | 'about';
@@ -69,7 +70,8 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   initialTab = 'identity',
   monthlyAnnouncement,
   isLiteMode = false,
-  onToggleLiteMode
+  onToggleLiteMode,
+  onSendTestNotification
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>(initialTab as TabType);
   const [searchQuery, setSearchQuery] = useState('');
@@ -77,6 +79,21 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   const [statusInput, setStatusInput] = useState(user?.status || '');
   const [isSavingName, setIsSavingName] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+  // System Background Notification Permission State
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission>(() => {
+    return typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'default';
+  });
+
+  const handleRequestNotifPermission = async () => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      const perm = await Notification.requestPermission();
+      setNotifPermission(perm);
+      if (perm === 'granted' && onSendTestNotification) {
+        onSendTestNotification();
+      }
+    }
+  };
 
   // Egypt / Pharaonic secret theme Easter Egg state
   const [isEgyptUnlocked, setIsEgyptUnlocked] = useState<boolean>(() => {
@@ -1044,6 +1061,71 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                       </div>
                     );
                   })}
+                </div>
+              </div>
+
+              {/* SECTION: BACKGROUND & OS SYSTEM NOTIFICATIONS */}
+              <div className={cn("p-6 rounded-3xl border space-y-4 shadow-xl", t.card)}>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <Smartphone className="w-5 h-5 text-emerald-400 animate-pulse" />
+                    <div>
+                      <h4 className="text-base font-black tracking-tight text-white">
+                        {isAr ? 'إشعارات النظام وخلفية الجهاز' : 'System & Background OS Notifications'}
+                      </h4>
+                      <p className="text-xs text-zinc-400">
+                        {isAr 
+                          ? 'استلام تنبيهات الرسائل والمكالمات الفائتة على شاشة القفل ودُرج النظام حتى عند تصغير أو عدم تواجدك بالموقع.'
+                          : 'Receive real-time alerts on your device lockscreen and notification drawer when away or minimized.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span className={cn(
+                    "px-3 py-1 rounded-full text-xs font-mono font-black uppercase tracking-wider border",
+                    notifPermission === 'granted' 
+                      ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" 
+                      : notifPermission === 'denied'
+                        ? "bg-red-500/15 border-red-500/40 text-red-400"
+                        : "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                  )}>
+                    {notifPermission === 'granted' 
+                      ? (isAr ? '● مفعل بالنظام' : '● System Enabled') 
+                      : notifPermission === 'denied'
+                        ? (isAr ? '✕ محظور بالمتصفح' : '✕ Blocked in Browser')
+                        : (isAr ? '! يتطلب الموافقة' : '! Permission Required')}
+                  </span>
+                </div>
+
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/10">
+                  <p className="text-xs text-zinc-300 max-w-md">
+                    {notifPermission === 'granted'
+                      ? (isAr ? 'إشعارات الخلفية مفعلة بنجاح على هذا المتصفح. يمكنك إرسال إشعار تجريبي لاختبار ظهور الإشعارات.' : 'Background alerts are active on this browser. Click below to fire a test notification card.')
+                      : (isAr ? 'اضغط على زر التفعيل أدناه لمنح المتصفح الإذن بإرسال إشعارات النظام عند مغادرة الصفحة.' : 'Click below to allow system notifications so Memuer alerts you when minimized or in background.')}
+                  </p>
+
+                  <div className="flex items-center gap-2">
+                    {notifPermission !== 'granted' && (
+                      <button
+                        type="button"
+                        onClick={handleRequestNotifPermission}
+                        className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white text-xs font-black uppercase tracking-wider shadow-lg hover:scale-105 active:scale-95 transition-all cursor-pointer"
+                      >
+                        {isAr ? 'تفعيل إشعارات النظام الآن' : 'Enable System Notifications'}
+                      </button>
+                    )}
+
+                    {notifPermission === 'granted' && onSendTestNotification && (
+                      <button
+                        type="button"
+                        onClick={onSendTestNotification}
+                        className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold transition-all flex items-center gap-2 cursor-pointer active:scale-95"
+                      >
+                        <Bell className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{isAr ? 'إرسال إشعار تجريبي للنظام' : 'Test Background Alert'}</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

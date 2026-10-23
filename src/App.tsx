@@ -3511,6 +3511,14 @@ export default function App() {
         callObj: incomingCall 
       });
 
+      // Fire OS System Notification for incoming call (works on lockscreen/system tray)
+      sendSystemNotification(`📞 ${isAr ? 'مكالمة واردة من' : 'Incoming Call from'} ${callerProfile.displayName || 'Contact'}`, {
+        body: isAr ? 'انقر للرد على المكالمة في Memuer' : 'Tap to answer call on Memuer',
+        tag: `incoming-call-${incomingCall.peer}`,
+        requireInteraction: true,
+        data: { type: 'incoming_call', callerUid: callerProfile.uid }
+      });
+
       // Set incoming ring timeout (e.g., 45 sec of unanswered ringing)
       if (callTimeoutRef.current) clearTimeout(callTimeoutRef.current);
       callTimeoutRef.current = setTimeout(() => {
@@ -3614,18 +3622,21 @@ export default function App() {
     const unsubscribe = onSnapshot(q, (snap) => {
       const chatData = snap.docs.map(doc => ({ id: doc.id, ...doc.data() } as ChatSession));
       
-      // Check for updates in chats that are not the current one
+      // Check for updates in chats that are not the current one, OR when user is away from tab
       chatData.forEach(chat => {
         const prevChat = prevChatsRef.current.find(pc => pc.id === chat.id);
         const isMuted = user?.preferences?.mutedChats?.includes(chat.id);
         const lastMessageSender = chat.lastMessage?.split(':')[0]?.trim() || '';
         const isSenderBlocked = user?.preferences?.blockedUsers?.includes(lastMessageSender);
 
-        if (prevChat && chat.updatedAt !== prevChat.updatedAt && chat.id !== activeChat?.id && !isMuted && !isSenderBlocked) {
-          // A different chat was updated!
+        const isTabAway = typeof document !== 'undefined' && (document.hidden || document.visibilityState === 'hidden' || !document.hasFocus());
+        const isTargetChat = (chat.id !== activeChat?.id) || isTabAway;
+
+        if (prevChat && chat.updatedAt !== prevChat.updatedAt && isTargetChat && !isMuted && !isSenderBlocked) {
+          // A chat was updated!
           playAppNotification(user?.preferences);
 
-          sendSystemNotification(`💬 New Message in ${chat.name || 'Secure Chat'}`, {
+          sendSystemNotification(`💬 ${isAr ? 'رسالة جديدة في' : 'New Message in'} ${chat.name || 'Memuer'}`, {
             body: chat.lastMessage || "New message received",
             tag: `chat-msg-${chat.id}`,
             data: { type: 'chat_message', chatId: chat.id }
@@ -3657,7 +3668,7 @@ export default function App() {
       }
     });
     return unsubscribe;
-  }, [user?.uid, activeChat?.id]);
+  }, [user?.uid, activeChat?.id, isAr]);
 
 
   // Service Worker Registration for Background System Notifications & PWA
@@ -3683,31 +3694,51 @@ export default function App() {
 
     const iconUrl = options.icon || '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png';
 
-    // 1. Post to Service Worker (works in background / lockscreen)
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.controller.postMessage({
-        type: 'SHOW_NOTIFICATION',
-        title,
-        body: options.body || 'New alert from Memuer',
-        icon: iconUrl,
-        tag: options.tag || 'memuer-notification',
-        requireInteraction: options.requireInteraction,
-        data: options.data || {}
-      });
-    }
-
-    // 2. Direct browser system notification fallback
-    if ('Notification' in window && Notification.permission === 'granted') {
-      try {
-        new Notification(title, {
-          body: options.body || '',
-          icon: iconUrl,
-          tag: options.tag,
-          requireInteraction: options.requireInteraction,
-          data: options.data
+    if ("Notification" in window && Notification.permission === 'granted') {
+      // 1. Primary: Service Worker showNotification (Bypasses browser throttling for OS notification drawer / lockscreen)
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.ready.then((reg) => {
+          reg.showNotification(title, {
+            body: options.body || 'New alert from Memuer',
+            icon: iconUrl,
+            badge: iconUrl,
+            tag: options.tag || 'memuer-notification',
+            requireInteraction: !!options.requireInteraction,
+            data: options.data || {},
+            renotify: true
+          } as any).catch((err) => {
+            console.warn('SW showNotification error:', err);
+            try {
+              new Notification(title, {
+                body: options.body || '',
+                icon: iconUrl,
+                tag: options.tag,
+                requireInteraction: options.requireInteraction,
+                data: options.data
+              });
+            } catch (e) {}
+          });
+        }).catch(() => {
+          try {
+            new Notification(title, {
+              body: options.body || '',
+              icon: iconUrl,
+              tag: options.tag,
+              requireInteraction: options.requireInteraction,
+              data: options.data
+            });
+          } catch (e) {}
         });
-      } catch (e) {
-        console.warn("Direct Notification error:", e);
+      } else {
+        try {
+          new Notification(title, {
+            body: options.body || '',
+            icon: iconUrl,
+            tag: options.tag,
+            requireInteraction: options.requireInteraction,
+            data: options.data
+          });
+        } catch (e) {}
       }
     }
   };
@@ -9491,6 +9522,14 @@ export default function App() {
               onToggleLiteMode={toggleLiteMode}
               themeMode={themeMode}
               onToggleThemeMode={toggleThemeMode}
+              onSendTestNotification={() => {
+                sendSystemNotification(isAr ? '🔔 إشعار اختباري من ميمور' : '🔔 Test Notification from Memuer', {
+                  body: isAr 
+                    ? 'تنبيهات النظام والخلفية تعمل بنجاح! ستتلقى الإشعارات عند تصغير أو عدم تواجدك بالموقع.' 
+                    : 'System & background alerts are working! You will receive notifications when away or minimized.',
+                  tag: 'test-system-notif'
+                });
+              }}
             />
           )}
         </AnimatePresence>
