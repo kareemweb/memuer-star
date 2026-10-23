@@ -625,7 +625,7 @@ export default function App() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('memuer_theme_mode', themeMode);
-      const iconPath = '/assets/aistudio/file_0000000059a481f49322eaa4eb683d71_c134677c.png';
+      const iconPath = '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png';
       
       const links = document.querySelectorAll("link[rel*='icon']");
       links.forEach((link: any) => {
