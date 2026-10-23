@@ -1,114 +1,113 @@
-# Lite Mode for Low-End Devices & Theme-Adaptive Loading Screens
+# Memuer Magic Theme & Universal Light/Dark Design Overhaul
 
-A high-performance Lite Mode engineered specifically for low-end mobile devices and resource-constrained environments. It eliminates heavy GPU-intensive animations, removes backdrop-blur filters, applies clean flat solid theme colors, throttles background network and API calls, and automatically persists user preferences across sessions. The system also introduces the `/lite` direct URL route with a confirmation banner, places a floating quick badge and Settings toggle, and updates the app loading screen to dynamically reflect the selected theme palette in both normal and lite modes without decorative emojis.
+Redesign the entire visual design language of Memuer around the official brand identity: introduce the flagship **Memuer Magic** theme matching the new folded ribbon logo palette (`#5EC8FF`, `#3B82F6`, `#A855F7`, `#0F172A`, `#E5EAF2`), implement a global **Light & Dark mode** engine defaulting to Dark, eliminate heavy glass blur and ambient neon glow in favor of clean solid surfaces with refined borders, and style chat bubbles with smooth rounded sender geometry.
 
-## User Review & Critical Decisions
+---
+
+### User Review & Critical Decisions
 
 > [!IMPORTANT]
-> The design choices confirmed in Phase 1 and follow-up user refinements have been fully implemented and verified:
-> - **Button Placement**: Dedicated toggle switch inside the Settings & Preferences menu only (floating badge removed per user preference).
-> - **Lighter Surface Colors**: In Lite Mode, themes now use elevated, lighter background tones (`#1c2d52`, `#1a3d2e`, `#3d1d2b`, `#332f28`, `#3a2c1f`, `#351d54`, `#1d314e`) with high-contrast borders and bubbles instead of pitch-black surfaces, maintaining zero blur filters for maximum FPS.
-> - **`/lite` Route Behavior**: Directly enables Lite Mode, persists the preference permanently to local storage and user profile, updates URL, and displays a clean confirmation banner.
-> - **Theme-Adaptive Loading Screen (All Themes)**: The loading screen dynamically adapts its background atmosphere, animated orbs, rotating accent rings, center emblems, and glowing progress indicators to match every theme (`Midnight`, `Forest`, `Crimson`, `Luxury`, `Egypt`, `Vibrant`, and `Liquid Glass`) rather than just Liquid Glass or Cyber Stars.
-> - **System Update Log**: Comprehensive changelog entries in both Arabic and English added to the top of the release notes in `UPDATES`.
+> The following design decisions were aligned during Phase 1 interactive clarification:
+> - **Surface Styling**: Clean solid dark and light panels with refined hairline borders, removing heavy glass blur, depth layers, and ambient neon glow.
+> - **Theme Architecture**: "Memuer Magic" becomes the new primary flagship theme directly reflecting the logo brand kit, with seamless Light Mode and Dark Mode support across all theme options.
+> - **Chat Bubbles**: Smooth rounded chat bubbles with solid brand gradients for sent messages, clean solid slate/light containers for received messages, and sender tails.
+> - **Default Posture**: Dark Mode (`#0F172A` deep slate navy base) is enabled by default.
 
 ---
 
-## 1. Overview & Core Concept
+### 1. Overview & Core Concept
 
-- **What It Does**:
-  - Provides a single global toggle for Lite Mode that disables all CSS keyframe animations, Framer Motion springs, cyber star particle fields, and blur scrims.
-  - Switches UI components to solid flat theme surfaces with crisp contrast.
-  - Optimizes network utilization by throttling presence updates, extending debounce thresholds, and reducing non-critical API requests.
-  - Automatically activates whenever a user visits `https://.../lite` or reopens the app after previously enabling Lite Mode.
-- **Target Devices**: Budget smartphones, low-spec tablets, battery-saver modes, and devices on metered or high-latency mobile data.
-- **Key Value**: Delivers 60 FPS fluid touch navigation, near-zero GPU memory usage, reduced thermal throttling, and faster boot times.
+- **What It Does**: Transitions Memuer from the previous neon liquid-glass styling to a clean, modern, production-grade interface rooted in the official brand guide. Introduces a global `themeMode` toggle (`dark` | `light`) and the `memuermagic` theme as the primary default.
+- **Target Audience**: Everyday and power users who need high-legibility messaging, zero eye strain in low-light environments, and a crisp, readable daytime light mode.
+- **Key Value**: Dramatically improved legibility, reduced rendering overhead (no heavy blur filters or glowing canvas loops), and brand harmony with the new folded ribbon logo.
 
 ---
 
-## 2. User Experience & Visual Design
+### 2. User Experience & Visual Design
 
-### Key User Flows
+#### Color Palette & Brand Kit Tokens
+- **Brand Cyan**: `#5EC8FF` (accent highlights, primary action pills, active status)
+- **Vibrant Blue**: `#3B82F6` (core brand accent, primary CTA buttons)
+- **Royal Purple**: `#A855F7` (accent gradient terminator, secondary badges)
+- **Deep Slate Navy (Dark Canvas)**: `#0F172A` (default dark background, sidebars, header)
+- **Dark Structural Panels**: `#1E293B` (message lists, modal cards, input fields)
+- **Clean Slate Light (Light Canvas)**: `#F8FAFC` / `#E5EAF2` (daytime background)
+- **Light Structural Panels**: `#FFFFFF` / `#F1F5F9` (daytime cards and sidebars)
+- **Hairline Borders**: `#334155` (dark mode) / `#E2E8F0` (light mode)
 
-1. **Direct URL Activation (`/lite`)**:
-   - User opens or is directed to `/lite`.
-   - The application instantly flags `isLiteMode = true`, saves `memuer_lite_mode = "true"` in `localStorage`, and updates Firestore user preferences.
-   - A non-intrusive floating confirmation banner appears: *"Lite Mode activated: animations and blur filters disabled for maximum performance."* / *"تم تفعيل الوضع الخفيف: تم إيقاف التأثيرات لتوفير الأداء والبطارية."* with a quick "Dismiss" or "Revert" action.
-   - Smoothly rewrites the browser address bar to `/` via `history.replaceState`.
-
-2. **Quick-Access Floating Badge & Settings Toggle**:
-   - A minimalist, compact floating badge (e.g. `Zap` icon with "Lite" label) anchored in the bottom-right or top control bar (with touch target $\ge 44 \times 44\text{px}$) lets users toggle between Lite and Standard modes instantly.
-   - In **Settings & Preferences**, a dedicated "Performance & Lite Mode" section displays full status details, battery savings summary, and explicit toggles.
-
-3. **Flat Solid Theme Colors (No Blurs)**:
-   - Replaces `.backdrop-blur-*` and `liquid-glass-panel` with solid hex backgrounds matching each theme:
-     - `Liquid Glass`: Solid deep oceanic navy (`#020712`) with flat cyan borders.
-     - `Midnight`: Solid cyber midnight (`#02040b`) with flat sky blue borders.
-     - `Forest`: Solid deep emerald dark (`#020c08`) with flat mint borders.
-     - `Crimson`: Solid dark ruby (`#0e0206`) with flat rose borders.
-     - `Luxury`: Solid pure obsidian (`#050505`) with flat gold hairline borders.
-     - `Egypt`: Solid onyx stone (`#0b0704`) with flat desert gold borders.
-     - `Vibrant`: Solid deep amethyst (`#080212`) with flat purple borders.
-   - Chat bubbles render as solid high-contrast cards with zero shadow blur computations.
-
-4. **Theme-Adaptive Loading Screen (All Modes)**:
-   - Replaces any generic yellow-only loading elements with dynamic styling tied to `themeName`:
-     - Primary accent ring, central emblem, and progress bars adopt the theme's core color token.
-     - In Lite Mode, the loading screen renders with zero spinning particle trails or canvas loops, displaying a clean linear progress indicator.
-     - Zero unnecessary decorative emojis throughout the loading interface.
+#### Visual Hierarchy & Surface Architecture
+- **Elimination of Glass & Glow**:
+  - Replace `.liquid-glass-panel`, `.liquid-glass-input`, and `.sleek-sidebar` backdrop-blur styles with solid, opaque panel surfaces.
+  - Disable heavy floating color orbs and radiant neon glows.
+- **Chat Message Bubbles**:
+  - **User Messages (Me)**: Solid linear gradient (`#5EC8FF` $\to$ `#3B82F6` $\to$ `#A855F7`) with crisp white typography, radius `rounded-2xl rounded-br-sm`.
+  - **Other Messages**: 
+    - *Dark Mode*: Solid `#1E293B` panel with `#E5EAF2` text, radius `rounded-2xl rounded-bl-sm`.
+    - *Light Mode*: Solid `#F1F5F9` panel with `#0F172A` text, radius `rounded-2xl rounded-bl-sm`.
+  - **AI Assistant Messages**: Solid deep indigo/navy card with refined cyan accent border and the official Memuer logo avatar.
+- **Light / Dark Mode Switcher**:
+  - Dedicated sun/moon toggle button in the navigation rail, mobile header, and appearance settings.
+  - Persisted in `localStorage` (`memuer_theme_mode`) and synchronized with user account profile preferences in Firestore.
 
 ---
 
-## 3. Key Product Decisions & Trade-Offs
+### 3. Key Product Decisions & Trade-Offs
 
-- **Decision 1: Persistence Strategy**
-  - *Chosen Approach*: Immediate write to `localStorage.setItem('memuer_lite_mode', 'true')` plus background sync to Firestore `user.preferences.liteMode`.
-  - *Why*: Synchronous `localStorage` read allows the app to boot immediately in Lite Mode on the very first render frame before Firestore auth completes, preventing UI flashes or animation stutter.
-- **Decision 2: API Call Throttling**
-  - *Chosen Approach*: In Lite Mode, increase presence heartbeat intervals from 30s to 90s, suppress non-essential background activity polling, and debounce chat typing status signals.
-  - *Why*: Substantially decreases background thread wakeups, battery drain, and cloud function invocations on low-end hardware.
-- **Decision 3: Single Global State Integration**
-  - *Chosen Approach*: Introduce `isLiteMode` into `App.tsx` and pass down through existing theme objects, automatically setting `stopAllAnimations = true` and `enableCyberStars = false`.
-  - *Why*: Perfectly integrates with existing architecture without refactoring existing subcomponents.
+- **Decision 1: Default Flagship Theme to "Memuer Magic"**
+  - *Chosen Approach*: Replace `liquidglass` as the initial default theme with `memuermagic`.
+  - *Why*: Direct visual consistency with the newly installed ribbon logo, matching its exact hex colors and brand guide.
+  - *Alternative Considered*: Keeping liquidglass and adding an extra color variant would create confusing redundancy.
+- **Decision 2: Dual-Mode Theme Matrix**
+  - *Chosen Approach*: Maintain theme palettes (Memuer Magic, Midnight, Forest, Crimson, Luxury, Egypt, Vibrant) while allowing each to toggle between Dark Mode (deep theme tone) and Light Mode (crisp white/light base with theme accent colors).
+  - *Why*: Accommodates both day-and-night viewing preferences without stripping the personality of individual themes.
+- **Decision 3: Solid Panels Over Translucent Glass**
+  - *Chosen Approach*: Transition from high blur (`backdrop-blur-3xl`, transparent glass) to solid surface cards with refined 1px hairline borders.
+  - *Why*: Eliminates contrast issues, improves mobile performance on low-spec hardware, and satisfies the user's explicit directive.
 
 ---
 
-## 4. Technical Architecture & Component Flow
+### 4. Technical Architecture & Data Strategy
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│             Route & Storage Initialization                  │
-│   (window.location.pathname === '/lite' || localStorage)    │
+│                 Theme & Mode Engine                         │
+│  localStorage('memuer_theme_mode')  ◄──►  User Profile DB   │
+│  Default: 'memuermagic' (Theme) + 'dark' (Mode)             │
 └──────────────────────────────┬──────────────────────────────┘
                                │
-                               ▼
+       ┌───────────────────────┴───────────────────────┐
+       ▼                                               ▼
+┌──────────────────────────────┐        ┌──────────────────────────────┐
+│       Dark Mode Matrix       │        │       Light Mode Matrix      │
+│ Base Canvas: #0F172A         │        │ Base Canvas: #F8FAFC         │
+│ Structural Panels: #1E293B   │        │ Structural Panels: #FFFFFF   │
+│ Borders: #334155 (Subtle)    │        │ Borders: #E2E8F0 (Subtle)    │
+│ Text: #FFFFFF / #E5EAF2      │        │ Text: #0F172A / #334155      │
+└──────────────┬───────────────┘        └──────────────┬───────────────┘
+               │                                       │
+               └───────────────────┬───────────────────┘
+                                   ▼
 ┌─────────────────────────────────────────────────────────────┐
-│                 App State: isLiteMode = true                │
-│                                                             │
-│  ├─ localStorage: 'memuer_lite_mode' = 'true'               │
-│  ├─ Firestore: sync user.preferences.liteMode               │
-│  ├─ Animations: all keyframes & particle meshes disabled    │
-│  ├─ CSS: blur filters stripped, solid theme colors applied  │
-│  └─ Network: heartbeat & typing broadcast intervals reduced │
-└──────────────┬──────────────────────────────┬───────────────┘
-               │                              │
-               ▼                              ▼
-┌──────────────────────────────┐┌──────────────────────────────┐
-│  Theme-Adaptive Loading UI   ││     Interface Handlers       │
-│ • Colors match active theme  ││ • Floating Quick Badge       │
-│ • Zero heavy blur/particles  ││ • Settings Menu Full Toggle  │
-│ • Clean progress indicator   ││ • Banner on /lite activation │
-└──────────────────────────────┘└──────────────────────────────┘
+│                   Active UI Components                      │
+│  • Left Navigation Rail (Solid dark/light + mode toggle)    │
+│  • Conversations Sidebar (Clean solid background + search)  │
+│  • Chat Viewport (Refined rounded bubbles + sender tails)   │
+│  • Welcome Screen & Modals (Solid cards + themed logo)      │
+└─────────────────────────────────────────────────────────────┘
 ```
 
-### Component & File Mapping
-- `src/App.tsx`:
-  - Route listener for `/lite` (enables Lite Mode, displays activation banner, updates URL).
-  - `isLiteMode` state initialized from `localStorage.getItem('memuer_lite_mode') === 'true'` or `/lite` pathname.
-  - Pass `isLiteMode` to `currentTheme` and loading screens.
-  - Floating Lite Mode badge with `Zap` icon and active state indicator.
-  - Themed loading screen color adaptation using `getThemeAccent(themeName)`.
-- `src/components/FullscreenSettingsModal.tsx`:
-  - Add "Performance & Lite Mode" toggle with descriptive low-end device explanation.
-- `src/components/popcorn/PopcornLoadingScreen.tsx`:
-  - Accept `themeName` prop to theme background glows and progress highlights dynamically across all themes, disabling physics tosses when Lite Mode is active.
+#### Component & State Updates
+1. **`src/types.ts` & `useAuth.ts`**:
+   - Add `themeMode?: 'dark' | 'light'` to user preferences.
+2. **`src/App.tsx`**:
+   - Add `themeMode` state (`'dark' | 'light'`, initialized from `localStorage.getItem('memuer_theme_mode') || 'dark'`).
+   - Define `memuermagic` theme token styles in `themeStyles` for both dark and light modes.
+   - Refactor `currentTheme` computation to merge active theme colors with `themeMode` (solid dark backgrounds vs clean light backgrounds).
+   - Add `ThemeModeToggle` button in the navigation rail, mobile header, and settings dialog.
+   - Update main menu welcome card and initial startup loading screen.
+3. **`src/index.css`**:
+   - Replace `.liquid-glass-bubble-me`, `.liquid-glass-bubble-other`, and `.liquid-glass-bubble-ai` with solid, clean, non-blur classes.
+   - Replace `.liquid-glass-panel`, `.liquid-glass-input`, and `.sleek-sidebar` with solid dark/light utility classes.
+4. **`src/components/FullscreenSettingsModal.tsx`**:
+   - Add the Light / Dark mode selector switch in the Appearance tab.
+   - Display `Memuer Magic` as the premier flagship theme with dark and light preview swatches.

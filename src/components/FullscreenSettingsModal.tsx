@@ -5,7 +5,7 @@ import {
   Info, Camera, Play, Square, Upload, Trash2, Check, Sparkles, RefreshCw, 
   Search, Sliders, Music, Bell, BellOff, Lock, Globe, ShieldAlert,
   ChevronRight, VolumeX, Smartphone, Monitor, Eye, Zap, Mail, HelpCircle,
-  Headphones, Key, CheckCircle2, AlertCircle, ShieldCheck
+  Headphones, Key, CheckCircle2, AlertCircle, ShieldCheck, Sun, Moon
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { UserProfile } from '../types';
@@ -18,6 +18,7 @@ import {
   getRingtonePeriod 
 } from '../data/sounds';
 import { LoadingTube } from './MonthlyUpdateManager';
+import { MemuerLogo } from './MemuerLogo';
 
 interface FullscreenSettingsModalProps {
   isOpen: boolean;
@@ -26,6 +27,8 @@ interface FullscreenSettingsModalProps {
   updateProfile: (updates: Partial<UserProfile>) => Promise<void>;
   themeName: string;
   setThemeName: (theme: string) => void;
+  themeMode?: 'dark' | 'light';
+  onToggleThemeMode?: (mode?: 'dark' | 'light') => void;
   isAr: boolean;
   uploading: boolean;
   handleProfilePhotoChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -51,6 +54,8 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   updateProfile,
   themeName,
   setThemeName,
+  themeMode = 'dark',
+  onToggleThemeMode,
   isAr,
   uploading,
   handleProfilePhotoChange,
@@ -1182,9 +1187,47 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                   </div>
                 )}
 
+                {/* Light & Dark Mode Switcher */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+                  <div className="space-y-1">
+                    <p className="text-sm font-black text-white flex items-center gap-2">
+                      {themeMode === 'light' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-400" />}
+                      <span>{isAr ? 'نمط المظهر (داكن / فاتح)' : 'Appearance Mode (Dark / Light)'}</span>
+                    </p>
+                    <p className="text-xs text-zinc-400">
+                      {isAr ? 'التبديل بين النمط الليلي الصلب والنمط النهاري الفاتح مع إطارات دقيقة بدون تشويش' : 'Switch between clean solid dark canvas and crisp daylight white canvas.'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 p-1 bg-black/40 rounded-xl border border-white/10 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onToggleThemeMode ? onToggleThemeMode('dark') : updateProfile({ preferences: { ...prefs, themeMode: 'dark' } })}
+                      className={cn(
+                        "px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer",
+                        themeMode === 'dark' ? "bg-indigo-600 text-white shadow-md scale-105" : "text-zinc-400 hover:text-white"
+                      )}
+                    >
+                      <Moon className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'داكن (الافتراضي)' : 'Dark (Default)'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onToggleThemeMode ? onToggleThemeMode('light') : updateProfile({ preferences: { ...prefs, themeMode: 'light' } })}
+                      className={cn(
+                        "px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer",
+                        themeMode === 'light' ? "bg-amber-500 text-slate-950 shadow-md scale-105" : "text-zinc-400 hover:text-white"
+                      )}
+                    >
+                      <Sun className="w-3.5 h-3.5" />
+                      <span>{isAr ? 'فاتح' : 'Light'}</span>
+                    </button>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
                   {[
-                    { id: 'liquidglass', name: 'Liquid Glass', arName: 'الزجاج السائل', color: 'from-cyan-500 to-indigo-600', border: 'border-cyan-400' },
+                    { id: 'memuermagic', name: 'Memuer Magic', arName: 'ميمور ماجيك ✨', color: 'from-[#5EC8FF] via-[#3B82F6] to-[#A855F7]', border: 'border-[#5EC8FF]' },
+                    { id: 'midnight', name: 'Midnight Cyber', arName: 'أزرق منتصف الليل', color: 'from-blue-600 to-sky-400', border: 'border-blue-400' },
                     { id: 'luxury', name: 'Luxury Gold', arName: 'الذهب الملكي', color: 'from-amber-400 to-yellow-600', border: 'border-amber-400' },
                     ...(isEgyptUnlocked ? [{
                       id: 'egypt',
@@ -1194,10 +1237,10 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                       border: 'border-yellow-500',
                       isSecret: true
                     }] : []),
-                    { id: 'midnight', name: 'Midnight Cyber', arName: 'أزرق منتصف الليل', color: 'from-blue-600 to-sky-400', border: 'border-blue-400' },
                     { id: 'forest', name: 'Emerald Forest', arName: 'زمرد الغابة', color: 'from-emerald-500 to-teal-700', border: 'border-emerald-400' },
                     { id: 'crimson', name: 'Crimson Rose', arName: 'قرمزي ملكي', color: 'from-rose-500 to-pink-600', border: 'border-rose-400' },
-                    { id: 'vibrant', name: 'Vibrant Neon', arName: 'نيون متوهج', color: 'from-fuchsia-500 to-purple-600', border: 'border-fuchsia-400' }
+                    { id: 'vibrant', name: 'Vibrant Neon', arName: 'نيون متوهج', color: 'from-fuchsia-500 to-purple-600', border: 'border-fuchsia-400' },
+                    { id: 'liquidglass', name: 'Liquid Glass', arName: 'الزجاج السائل', color: 'from-cyan-500 to-indigo-600', border: 'border-cyan-400' }
                   ].map((theme) => {
                     const isCurrent = themeName === theme.id;
                     return (
@@ -1853,12 +1896,16 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
               <div className={cn("p-6 rounded-3xl border space-y-4 shadow-xl", t.card)}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="p-3 bg-amber-500/15 border border-amber-500/30 rounded-2xl text-amber-400">
-                      <Zap className="w-6 h-6" />
+                    <div className="p-2 bg-white/5 border border-white/10 rounded-2xl flex items-center justify-center shadow-md">
+                      <MemuerLogo 
+                        variant="favicon" 
+                        theme={themeName} 
+                        size={32} 
+                      />
                     </div>
                     <div>
                       <h4 className="text-sm font-black">Memuer Secure Mesh Platform</h4>
-                      <p className="text-xs text-zinc-400">Version 4.5 Beta (Pop Build 🍿)</p>
+                      <p className="text-xs text-zinc-400">Version 4.5 Beta (Official Logo Edition)</p>
                     </div>
                   </div>
                 </div>

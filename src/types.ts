@@ -12,6 +12,7 @@ export interface UserProfile {
   currentPeerId?: string | null;
   preferences?: {
     theme?: string;
+    themeMode?: 'dark' | 'light';
     stopAllAnimations?: boolean;
     disableAllAnimations?: boolean;
     animatedTheme?: boolean;

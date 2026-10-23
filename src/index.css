@@ -198,108 +198,85 @@
 }
 
 .sleek-sidebar {
-  background: linear-gradient(160deg, rgba(20, 25, 40, 0.75) 0%, rgba(8, 10, 18, 0.85) 100%) !important;
-  backdrop-filter: blur(45px) saturate(210%) !important;
-  -webkit-backdrop-filter: blur(45px) saturate(210%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.22) !important;
-  box-shadow: 
-    0 25px 60px rgba(0, 0, 0, 0.5),
-    inset 0 1px 0 rgba(255, 255, 255, 0.15),
-    inset 0 -1px 20px rgba(0, 0, 0, 0.3) !important;
+  background: #0b1120 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #1e293b !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) !important;
 }
 
 .liquid-glass-panel {
-  background: rgba(255, 255, 255, 0.03) !important;
-  backdrop-filter: blur(40px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(40px) saturate(200%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.08) !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.15) !important;
-  box-shadow: 
-    0 30px 60px rgba(0, 0, 0, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    inset 0 -1px 20px rgba(255, 255, 255, 0.02) !important;
-  border-radius: 32px !important;
+  background: #0f172a !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #1e293b !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25) !important;
+  border-radius: 24px !important;
 }
 
 .liquid-glass-input {
-  background: rgba(255, 255, 255, 0.04) !important;
-  backdrop-filter: blur(20px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.15) !important;
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.1) !important;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1) !important;
-  border-radius: 20px !important;
+  background: #1e293b !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #334155 !important;
+  box-shadow: none !important;
+  border-radius: 14px !important;
+  color: inherit !important;
 }
 
 .liquid-glass-input:focus {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.25) !important;
-  box-shadow: 
-    inset 0 2px 10px rgba(0, 0, 0, 0.05),
-    0 0 20px rgba(255, 255, 255, 0.1) !important;
+  background: #243247 !important;
+  border: 1px solid #3b82f6 !important;
+  box-shadow: 0 0 0 1px #3b82f6 !important;
   outline: none;
 }
 
-/* Next-Gen Chat Bubbles */
+/* Next-Gen Solid Chat Bubbles with Sender Tails */
 @keyframes bubble-slide-up {
   0% {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(6px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
 .liquid-glass-bubble-me {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.15) 0%, rgba(255, 255, 255, 0.03) 100%) !important;
-  backdrop-filter: blur(30px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(30px) saturate(200%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.4) !important;
-  border-left: 1px solid rgba(255, 255, 255, 0.3) !important;
-  box-shadow: 
-    0 15px 35px rgba(0, 0, 0, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  background: linear-gradient(135deg, #5ec8ff 0%, #3b82f6 50%, #a855f7 100%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: 0 2px 10px rgba(59, 130, 246, 0.25) !important;
   color: #ffffff !important;
-  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
-  border-radius: 24px 24px 4px 24px !important;
+  border-radius: 18px 18px 4px 18px !important;
   font-weight: 500 !important;
-  animation: bubble-slide-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: bubble-slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .liquid-glass-bubble-other {
-  background: rgba(0, 0, 0, 0.2) !important;
-  backdrop-filter: blur(25px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(25px) saturate(180%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.05) !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 
-    0 10px 25px rgba(0, 0, 0, 0.1),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
-  color: #f1f5f9 !important;
-  border-radius: 24px 24px 24px 4px !important;
-  font-weight: 400 !important;
-  animation: bubble-slide-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  background: #1e293b !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #334155 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15) !important;
+  color: #e5eaf2 !important;
+  border-radius: 18px 18px 18px 4px !important;
+  font-weight: 450 !important;
+  animation: bubble-slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .liquid-glass-bubble-ai {
-  background: linear-gradient(135deg, rgba(139, 92, 246, 0.15) 0%, rgba(139, 92, 246, 0.03) 100%) !important;
-  backdrop-filter: blur(35px) saturate(220%) !important;
-  -webkit-backdrop-filter: blur(35px) saturate(220%) !important;
-  border: 1px solid rgba(139, 92, 246, 0.3) !important;
-  border-top: 1px solid rgba(167, 139, 250, 0.5) !important;
-  box-shadow: 
-    0 15px 35px rgba(0, 0, 0, 0.15),
-    0 0 20px rgba(139, 92, 246, 0.15),
-    inset 0 1px 0 rgba(255, 255, 255, 0.3) !important;
+  background: #162032 !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(94, 200, 255, 0.35) !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.3) !important;
   color: #ffffff !important;
-  border-radius: 24px !important;
+  border-radius: 18px 18px 18px 4px !important;
   font-weight: 500 !important;
-  animation: bubble-slide-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: bubble-slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Premium Luxury - Total Overhaul */

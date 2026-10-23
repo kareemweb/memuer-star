@@ -78,36 +78,14 @@ export const QUOTE_PRESETS = [
 export function BlueLogoBadge({ className = "w-10 h-10", size = 40 }: { className?: string; size?: number }) {
   return (
     <div 
-      className={`relative rounded-[12px] sm:rounded-[14px] overflow-hidden flex items-center justify-center shrink-0 shadow-lg border border-cyan-400/40 bg-gradient-to-br from-sky-500 via-blue-700 to-slate-950 ${className}`}
+      className={`relative rounded-[12px] sm:rounded-[14px] overflow-hidden flex items-center justify-center shrink-0 shadow-lg border border-cyan-400/40 bg-gradient-to-br from-sky-500/20 via-blue-900/30 to-slate-950 p-1 ${className}`}
       style={{ width: size, height: size }}
     >
-      {/* Specular Sheen */}
-      <div className="absolute top-0 left-0 right-0 h-[45%] bg-gradient-to-b from-white/30 to-transparent pointer-events-none" />
-      
-      {/* Center 4-Point Star Motif */}
-      <svg viewBox="0 0 100 100" className="w-[68%] h-[68%] text-white drop-shadow-[0_0_8px_rgba(56,189,248,0.8)]" fill="none">
-        {/* Hollow 4-Point Star */}
-        <path 
-          d="M 50 14 Q 50 50 86 50 Q 50 50 50 86 Q 50 50 14 50 Q 50 50 50 14 Z" 
-          stroke="white" 
-          strokeWidth="6" 
-          strokeLinejoin="round" 
-          fill="rgba(56, 189, 248, 0.15)"
-        />
-        {/* Inner secondary star */}
-        <path 
-          d="M 50 28 Q 50 50 72 50 Q 50 50 50 72 Q 50 50 28 50 Q 50 50 50 28 Z" 
-          fill="white"
-          opacity="0.8"
-        />
-        {/* Top-Right Sparkle */}
-        <path 
-          d="M 78 22 Q 78 28 84 28 Q 78 28 78 34 Q 78 28 72 28 Q 78 28 78 22 Z" 
-          fill="white" 
-        />
-        {/* Bottom-Left Dot */}
-        <circle cx="24" cy="74" r="3" fill="white" />
-      </svg>
+      <img 
+        src="/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png" 
+        alt="Memuer" 
+        className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(56,189,248,0.5)]"
+      />
     </div>
   );
 }

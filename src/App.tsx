@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply, Film, Zap, Compass, Crown, Sun, Droplets, Flame } from 'lucide-react';
+import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply, Film, Zap, Compass, Crown, Sun, Moon, Droplets, Flame } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from './i18n/LanguageContext';
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
@@ -54,6 +54,7 @@ import { createClient } from '@supabase/supabase-js';
 import { endSupportChatSession, MEMUER_SUPPORT_UID } from './lib/callCenterSupport';
 import { PopcornHub } from './components/popcorn/PopcornHub';
 import { PopcornLogo } from './components/PopcornLogo';
+import { MemuerLogo } from './components/MemuerLogo';
 import { NotFoundPage } from './components/NotFoundPage';
 
 const isKnownAppPath = (pathname: string): boolean => {
@@ -383,109 +384,289 @@ export default function App() {
     bubbleOther: string;
     inputRing: string;
   }> = {
+    memuermagic: {
+      bg: "bg-[#0F172A]",
+      sidebar: "lg:bg-[#131D36] border-r border-slate-800 shadow-lg",
+      sidebarMobile: "bg-[#0F172A] border-r border-slate-800",
+      rail: "bg-[#0B1120] border-r border-slate-800/80",
+      tabChats: "bg-[#3B82F6] text-white font-bold",
+      tabDirectory: "bg-[#5EC8FF] text-slate-950 font-bold",
+      tabSignals: "bg-[#A855F7] text-white font-bold",
+      accentText: "text-[#5EC8FF]",
+      accentBg: "bg-[#3B82F6]/15 border border-[#5EC8FF]/30 text-[#5EC8FF]",
+      bubbleMe: "bg-gradient-to-r from-[#5EC8FF] via-[#3B82F6] to-[#A855F7] text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#1E293B] border border-slate-700/60 text-[#E5EAF2] shadow-sm rounded-2xl rounded-bl-sm font-normal",
+      inputRing: "ring-[#3B82F6]/40"
+    },
+    memuermagic_light: {
+      bg: "bg-[#F8FAFC]",
+      sidebar: "lg:bg-[#F1F5F9] border-r border-slate-300/80 shadow-sm",
+      sidebarMobile: "bg-[#F1F5F9] border-r border-slate-300/80",
+      rail: "bg-[#E2E8F0] border-r border-slate-300/80",
+      tabChats: "bg-[#3B82F6] text-white font-bold shadow-sm",
+      tabDirectory: "bg-[#0284C7] text-white font-bold shadow-sm",
+      tabSignals: "bg-[#9333EA] text-white font-bold shadow-sm",
+      accentText: "text-[#2563EB]",
+      accentBg: "bg-[#3B82F6]/10 border border-[#3B82F6]/25 text-[#2563EB]",
+      bubbleMe: "bg-gradient-to-r from-[#5EC8FF] via-[#3B82F6] to-[#A855F7] text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#E2E8F0] border border-slate-300/80 text-[#1E293B] shadow-sm rounded-2xl rounded-bl-sm font-normal",
+      inputRing: "ring-[#3B82F6]/40"
+    },
     vibrant: {
       bg: "bg-[#080212]",
-      sidebar: "lg:bg-[#120524]/70 border-r border-purple-500/20 backdrop-blur-3xl",
-      sidebarMobile: "bg-[#080212]/98 backdrop-blur-3xl",
-      rail: "bg-black/70 border-r border-purple-500/10",
+      sidebar: "lg:bg-[#120524] border-r border-purple-900/40 shadow-lg",
+      sidebarMobile: "bg-[#080212] border-r border-purple-900/40",
+      rail: "bg-[#04010a] border-r border-purple-950",
       tabChats: "bg-purple-600 text-white font-bold",
       tabDirectory: "bg-fuchsia-600 text-white font-bold",
       tabSignals: "bg-indigo-600 text-white font-bold",
       accentText: "text-purple-400",
       accentBg: "bg-purple-500/15 border border-purple-500/30 text-purple-300",
-      bubbleMe: "bg-gradient-to-r from-purple-600/40 via-fuchsia-600/35 to-indigo-600/40 border border-purple-400/40 text-purple-50 shadow-[0_4px_30px_rgba(168,85,247,0.25)] backdrop-blur-2xl rounded-2xl rounded-br-sm font-medium",
-      bubbleOther: "bg-[#17082e]/70 border border-purple-500/15 text-purple-100 shadow-xl backdrop-blur-2xl rounded-2xl rounded-bl-sm",
+      bubbleMe: "bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#17082e] border border-purple-900/40 text-purple-100 shadow-sm rounded-2xl rounded-bl-sm",
+      inputRing: "ring-purple-500/40"
+    },
+    vibrant_light: {
+      bg: "bg-[#FAF5FF]",
+      sidebar: "lg:bg-[#FFFFFF] border-r border-purple-100 shadow-sm",
+      sidebarMobile: "bg-[#FFFFFF] border-r border-purple-100",
+      rail: "bg-[#F3E8FF] border-r border-purple-100",
+      tabChats: "bg-purple-600 text-white font-bold shadow-sm",
+      tabDirectory: "bg-fuchsia-600 text-white font-bold shadow-sm",
+      tabSignals: "bg-indigo-600 text-white font-bold shadow-sm",
+      accentText: "text-purple-700",
+      accentBg: "bg-purple-50 border border-purple-200 text-purple-800",
+      bubbleMe: "bg-gradient-to-r from-purple-600 to-fuchsia-500 text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#F3E8FF] border border-purple-100 text-slate-900 shadow-sm rounded-2xl rounded-bl-sm",
       inputRing: "ring-purple-500/40"
     },
     midnight: {
       bg: "bg-[#02040b]",
-      sidebar: "lg:bg-[#070b18]/70 border-r border-blue-500/20 backdrop-blur-3xl",
-      sidebarMobile: "bg-[#02040b]/98 backdrop-blur-3xl",
-      rail: "bg-[#010206]/85 border-r border-blue-500/10",
+      sidebar: "lg:bg-[#070b18] border-r border-blue-900/40 shadow-lg",
+      sidebarMobile: "bg-[#02040b] border-r border-blue-900/40",
+      rail: "bg-[#010206] border-r border-blue-950",
       tabChats: "bg-blue-600 text-white font-bold",
       tabDirectory: "bg-sky-600 text-white font-bold",
       tabSignals: "bg-indigo-600 text-white font-bold",
       accentText: "text-sky-400",
       accentBg: "bg-sky-500/15 border border-sky-500/30 text-sky-300",
-      bubbleMe: "bg-gradient-to-r from-blue-600/40 to-sky-600/40 border border-sky-400/40 text-sky-50 shadow-[0_4px_30px_rgba(56,189,248,0.25)] backdrop-blur-2xl rounded-2xl rounded-br-sm font-medium",
-      bubbleOther: "bg-[#0b1124]/70 border border-blue-500/15 text-slate-100 shadow-xl backdrop-blur-2xl rounded-2xl rounded-bl-sm",
+      bubbleMe: "bg-gradient-to-r from-blue-600 to-sky-500 text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#0b1124] border border-blue-900/40 text-slate-100 shadow-sm rounded-2xl rounded-bl-sm",
       inputRing: "ring-sky-500/40"
+    },
+    midnight_light: {
+      bg: "bg-[#F4F7FB]",
+      sidebar: "lg:bg-[#FFFFFF] border-r border-blue-100 shadow-sm",
+      sidebarMobile: "bg-[#FFFFFF] border-r border-blue-100",
+      rail: "bg-[#EBF2F9] border-r border-blue-100",
+      tabChats: "bg-blue-600 text-white font-bold shadow-sm",
+      tabDirectory: "bg-sky-600 text-white font-bold shadow-sm",
+      tabSignals: "bg-indigo-600 text-white font-bold shadow-sm",
+      accentText: "text-blue-600",
+      accentBg: "bg-blue-50 border border-blue-200 text-blue-700",
+      bubbleMe: "bg-gradient-to-r from-blue-600 to-sky-600 text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#EBF2F9] border border-blue-100 text-slate-900 shadow-sm rounded-2xl rounded-bl-sm",
+      inputRing: "ring-blue-500/40"
     },
     forest: {
       bg: "bg-[#020c08]",
-      sidebar: "lg:bg-[#04160f]/70 border-r border-emerald-500/20 backdrop-blur-3xl",
-      sidebarMobile: "bg-[#020c08]/98 backdrop-blur-3xl",
-      rail: "bg-black/70 border-r border-emerald-500/10",
+      sidebar: "lg:bg-[#04160f] border-r border-emerald-900/40 shadow-lg",
+      sidebarMobile: "bg-[#020c08] border-r border-emerald-900/40",
+      rail: "bg-[#010604] border-r border-emerald-950",
       tabChats: "bg-emerald-500 text-emerald-950 font-bold",
       tabDirectory: "bg-teal-500 text-teal-950 font-bold",
       tabSignals: "bg-green-500 text-green-950 font-bold",
       accentText: "text-emerald-400",
       accentBg: "bg-emerald-500/15 border border-emerald-500/30 text-emerald-300",
-      bubbleMe: "bg-gradient-to-r from-emerald-600/40 via-teal-600/35 to-green-600/40 border border-emerald-400/40 text-emerald-50 shadow-[0_4px_30px_rgba(16,185,129,0.25)] backdrop-blur-2xl rounded-2xl rounded-br-sm font-medium",
-      bubbleOther: "bg-[#071d14]/70 border border-emerald-500/15 text-emerald-100 shadow-xl backdrop-blur-2xl rounded-2xl rounded-bl-sm",
+      bubbleMe: "bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#071d14] border border-emerald-900/40 text-emerald-100 shadow-sm rounded-2xl rounded-bl-sm",
+      inputRing: "ring-emerald-500/40"
+    },
+    forest_light: {
+      bg: "bg-[#F3FAF6]",
+      sidebar: "lg:bg-[#FFFFFF] border-r border-emerald-100 shadow-sm",
+      sidebarMobile: "bg-[#FFFFFF] border-r border-emerald-100",
+      rail: "bg-[#E6F5EC] border-r border-emerald-100",
+      tabChats: "bg-emerald-600 text-white font-bold shadow-sm",
+      tabDirectory: "bg-teal-600 text-white font-bold shadow-sm",
+      tabSignals: "bg-green-600 text-white font-bold shadow-sm",
+      accentText: "text-emerald-700",
+      accentBg: "bg-emerald-50 border border-emerald-200 text-emerald-800",
+      bubbleMe: "bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#E6F5EC] border border-emerald-100 text-slate-900 shadow-sm rounded-2xl rounded-bl-sm",
       inputRing: "ring-emerald-500/40"
     },
     crimson: {
       bg: "bg-[#0e0206]",
-      sidebar: "lg:bg-[#1a040d]/70 border-r border-rose-500/20 backdrop-blur-3xl",
-      sidebarMobile: "bg-[#0e0206]/98 backdrop-blur-3xl",
-      rail: "bg-black/70 border-r border-rose-500/10",
+      sidebar: "lg:bg-[#1a040d] border-r border-rose-900/40 shadow-lg",
+      sidebarMobile: "bg-[#0e0206] border-r border-rose-900/40",
+      rail: "bg-[#070103] border-r border-rose-950",
       tabChats: "bg-rose-600 text-white font-bold",
       tabDirectory: "bg-red-600 text-white font-bold",
       tabSignals: "bg-pink-600 text-white font-bold",
       accentText: "text-rose-400",
       accentBg: "bg-rose-500/15 border border-rose-500/30 text-rose-300",
-      bubbleMe: "bg-gradient-to-r from-rose-600/40 via-pink-600/35 to-red-600/40 border border-rose-400/40 text-rose-50 shadow-[0_4px_30px_rgba(244,63,94,0.25)] backdrop-blur-2xl rounded-2xl rounded-br-sm font-medium",
-      bubbleOther: "bg-[#220713]/70 border border-rose-500/15 text-rose-100 shadow-xl backdrop-blur-2xl rounded-2xl rounded-bl-sm",
+      bubbleMe: "bg-gradient-to-r from-rose-600 to-red-500 text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#220713] border border-rose-900/40 text-rose-100 shadow-sm rounded-2xl rounded-bl-sm",
+      inputRing: "ring-rose-500/40"
+    },
+    crimson_light: {
+      bg: "bg-[#FFF5F6]",
+      sidebar: "lg:bg-[#FFFFFF] border-r border-rose-100 shadow-sm",
+      sidebarMobile: "bg-[#FFFFFF] border-r border-rose-100",
+      rail: "bg-[#FEEBF0] border-r border-rose-100",
+      tabChats: "bg-rose-600 text-white font-bold shadow-sm",
+      tabDirectory: "bg-red-600 text-white font-bold shadow-sm",
+      tabSignals: "bg-pink-600 text-white font-bold shadow-sm",
+      accentText: "text-rose-600",
+      accentBg: "bg-rose-50 border border-rose-200 text-rose-700",
+      bubbleMe: "bg-gradient-to-r from-rose-600 to-pink-500 text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#FEEBF0] border border-rose-100 text-slate-900 shadow-sm rounded-2xl rounded-bl-sm",
       inputRing: "ring-rose-500/40"
     },
     liquidglass: {
       bg: "bg-[#020712]",
-      sidebar: "lg:liquid-glass-panel border-r border-cyan-500/15 rounded-none rounded-r-[32px] my-2 mr-2 backdrop-blur-3xl",
-      sidebarMobile: "bg-[#020712]/95 backdrop-blur-3xl",
-      rail: "bg-transparent",
+      sidebar: "lg:bg-[#071326] border-r border-cyan-900/40 shadow-lg",
+      sidebarMobile: "bg-[#020712] border-r border-cyan-900/40",
+      rail: "bg-[#010309] border-r border-cyan-950",
       tabChats: "bg-cyan-500 text-slate-950 font-bold",
       tabDirectory: "bg-teal-500 text-slate-950 font-bold",
       tabSignals: "bg-sky-500 text-slate-950 font-bold",
       accentText: "text-cyan-400",
       accentBg: "bg-cyan-500/15 border border-cyan-500/30 text-cyan-300",
-      bubbleMe: "bg-gradient-to-r from-cyan-600/40 via-teal-600/35 to-sky-600/40 border border-cyan-400/40 text-cyan-50 shadow-[0_4px_30px_rgba(6,182,212,0.25)] backdrop-blur-2xl rounded-2xl rounded-br-sm font-medium",
-      bubbleOther: "bg-slate-900/60 border border-cyan-500/20 text-slate-100 shadow-xl backdrop-blur-2xl rounded-2xl rounded-bl-sm",
+      bubbleMe: "bg-gradient-to-r from-[#5EC8FF] via-[#3B82F6] to-[#A855F7] text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#091830] border border-cyan-900/40 text-slate-100 shadow-sm rounded-2xl rounded-bl-sm",
       inputRing: "ring-cyan-400/40"
     },
+    liquidglass_light: {
+      bg: "bg-[#F0F9FF]",
+      sidebar: "lg:bg-[#FFFFFF] border-r border-sky-100 shadow-sm",
+      sidebarMobile: "bg-[#FFFFFF] border-r border-sky-100",
+      rail: "bg-[#E0F2FE] border-r border-sky-100",
+      tabChats: "bg-cyan-600 text-white font-bold shadow-sm",
+      tabDirectory: "bg-teal-600 text-white font-bold shadow-sm",
+      tabSignals: "bg-sky-600 text-white font-bold shadow-sm",
+      accentText: "text-cyan-700",
+      accentBg: "bg-cyan-50 border border-cyan-200 text-cyan-800",
+      bubbleMe: "bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#E0F2FE] border border-sky-100 text-slate-900 shadow-sm rounded-2xl rounded-bl-sm",
+      inputRing: "ring-cyan-500/40"
+    },
     luxury: {
-      bg: "bg-luxury text-amber-50",
-      sidebar: "lg:luxury-panel border-r-0 rounded-none rounded-r-[36px] my-4 mr-4",
-      sidebarMobile: "bg-[#050505]/98 border-r border-amber-500/20 backdrop-blur-3xl",
-      rail: "bg-transparent",
+      bg: "bg-[#050505]",
+      sidebar: "lg:bg-[#121212] border-r border-amber-500/20 shadow-lg",
+      sidebarMobile: "bg-[#050505] border-r border-amber-500/20",
+      rail: "bg-[#0a0a0a] border-r border-amber-500/15",
       tabChats: "bg-amber-600 text-amber-950 font-bold",
       tabDirectory: "bg-amber-700 text-amber-50 font-bold",
       tabSignals: "bg-yellow-600 text-amber-950 font-bold",
       accentText: "text-amber-400",
       accentBg: "bg-amber-500/10 border border-amber-500/20 text-amber-400",
-      bubbleMe: "bg-gradient-to-br from-amber-600/40 to-yellow-600/40 border border-amber-400/40 text-[#fcfbf8] font-medium shadow-lg shadow-amber-500/10 backdrop-blur-xl rounded-2xl rounded-br-sm",
-      bubbleOther: "bg-[#141414]/90 border border-amber-500/20 text-amber-100 shadow-md backdrop-blur-xl rounded-2xl rounded-bl-sm",
+      bubbleMe: "bg-gradient-to-br from-amber-600 to-yellow-600 text-white font-medium rounded-2xl rounded-br-sm shadow-sm",
+      bubbleOther: "bg-[#141414] border border-amber-500/20 text-amber-100 shadow-sm rounded-2xl rounded-bl-sm",
+      inputRing: "ring-amber-500/40"
+    },
+    luxury_light: {
+      bg: "bg-[#FAF7F0]",
+      sidebar: "lg:bg-[#FFFFFF] border-r border-amber-200/60 shadow-sm",
+      sidebarMobile: "bg-[#FFFFFF] border-r border-amber-200/60",
+      rail: "bg-[#F3EFE6] border-r border-amber-200/60",
+      tabChats: "bg-amber-600 text-white font-bold shadow-sm",
+      tabDirectory: "bg-amber-700 text-white font-bold shadow-sm",
+      tabSignals: "bg-yellow-600 text-amber-950 font-bold shadow-sm",
+      accentText: "text-amber-700",
+      accentBg: "bg-amber-100/70 border border-amber-300/60 text-amber-900",
+      bubbleMe: "bg-gradient-to-r from-amber-600 to-yellow-500 text-white shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#F3EFE6] border border-amber-200/60 text-amber-950 shadow-sm rounded-2xl rounded-bl-sm",
       inputRing: "ring-amber-500/40"
     },
     egypt: {
-      bg: "bg-egypt text-amber-100",
-      sidebar: "lg:egypt-panel border-r-0 rounded-none rounded-r-[32px] my-3 mr-3 backdrop-blur-3xl",
-      sidebarMobile: "bg-[#0b0704]/98 border-r border-amber-500/25 backdrop-blur-3xl",
-      rail: "bg-transparent",
+      bg: "bg-[#0b0704]",
+      sidebar: "lg:bg-[#150e09] border-r border-amber-500/25 shadow-lg",
+      sidebarMobile: "bg-[#0b0704] border-r border-amber-500/25",
+      rail: "bg-[#070402] border-r border-amber-950",
       tabChats: "bg-amber-600 text-stone-950 font-bold",
       tabDirectory: "bg-yellow-600 text-stone-950 font-bold",
       tabSignals: "bg-amber-700 text-stone-100 font-bold",
       accentText: "text-amber-400",
       accentBg: "bg-amber-500/15 border border-amber-500/30 text-amber-300",
-      bubbleMe: "egypt-bubble-me",
-      bubbleOther: "egypt-bubble-other",
+      bubbleMe: "bg-gradient-to-r from-amber-600 to-yellow-600 text-stone-950 font-semibold rounded-2xl rounded-br-sm shadow-sm",
+      bubbleOther: "bg-[#160f07] border border-amber-500/20 text-amber-100 shadow-sm rounded-2xl rounded-bl-sm",
+      inputRing: "ring-amber-500/40"
+    },
+    egypt_light: {
+      bg: "bg-[#FAF5ED]",
+      sidebar: "lg:bg-[#FFFFFF] border-r border-amber-200 shadow-sm",
+      sidebarMobile: "bg-[#FFFFFF] border-r border-amber-200",
+      rail: "bg-[#F2ECE0] border-r border-amber-200",
+      tabChats: "bg-amber-600 text-white font-bold shadow-sm",
+      tabDirectory: "bg-yellow-600 text-stone-950 font-bold shadow-sm",
+      tabSignals: "bg-amber-700 text-white font-bold shadow-sm",
+      accentText: "text-amber-700",
+      accentBg: "bg-amber-100 border border-amber-300 text-amber-900",
+      bubbleMe: "bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-500 text-stone-950 shadow-sm rounded-2xl rounded-br-sm font-medium",
+      bubbleOther: "bg-[#F2ECE0] border border-amber-200 text-stone-900 shadow-sm rounded-2xl rounded-bl-sm",
       inputRing: "ring-amber-500/40"
     }
   };
 
-  const themeName = user?.preferences?.theme || (typeof window !== 'undefined' ? localStorage.getItem('memuer_theme') : null) || 'liquidglass';
+  const rawTheme = user?.preferences?.theme || (typeof window !== 'undefined' ? localStorage.getItem('memuer_theme') : null);
+  const themeName = (rawTheme && rawTheme !== 'liquidglass') ? rawTheme : 'memuermagic';
+
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('memuer_theme_mode') as 'dark' | 'light';
+      if (saved === 'dark' || saved === 'light') return saved;
+    }
+    return (user?.preferences?.themeMode as 'dark' | 'light') || 'dark';
+  });
+  const isLight = themeMode === 'light';
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('memuer_theme_mode', themeMode);
+      const iconPath = themeMode === 'light'
+        ? '/assets/aistudio/file_0000000059a481f49322eaa4eb683d71_c134677c.png'
+        : '/assets/aistudio/file_000000003e6081f48cde17d0abdb9fd9_17a1638b.png';
+      
+      const links = document.querySelectorAll("link[rel*='icon']");
+      links.forEach((link: any) => {
+        link.href = iconPath;
+      });
+
+      if (themeMode === 'light') {
+        document.documentElement.classList.add('light');
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+        document.documentElement.classList.remove('light');
+      }
+    }
+  }, [themeMode]);
+
+  const toggleThemeMode = useCallback((specificMode?: unknown) => {
+    const targetMode = (specificMode === 'dark' || specificMode === 'light') 
+      ? specificMode 
+      : (themeMode === 'dark' ? 'light' : 'dark');
+    setThemeMode(targetMode);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('memuer_theme_mode', targetMode);
+      if (targetMode === 'light') {
+        document.documentElement.classList.add('light');
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+        document.documentElement.classList.remove('light');
+      }
+    }
+    if (user?.uid) {
+      updateDoc(doc(db, 'users', user.uid), { 'preferences.themeMode': targetMode }).catch((err) => {
+        console.warn("Failed to update user themeMode in Firestore:", err);
+      });
+    }
+  }, [themeMode, user]);
+
   const stopAllAnimations = isLiteMode || !!(user?.preferences?.stopAllAnimations || user?.preferences?.disableAllAnimations);
-  // All themes have rich ambient animations unless Lite Mode is active or stopped
   const isThemeAnimated = isLiteMode ? false : (stopAllAnimations ? false : user?.preferences?.animatedTheme !== false);
   const animationLook = user?.preferences?.animationLook || (
     themeName === 'midnight' ? 'cyber' :
@@ -493,16 +674,46 @@ export default function App() {
     themeName === 'crimson' ? 'lava' :
     themeName === 'luxury' ? 'gold' :
     themeName === 'egypt' ? 'pharaoh' :
-    themeName === 'vibrant' ? 'cosmos' : 'aurora'
+    themeName === 'vibrant' ? 'cosmos' : 'magic'
   );
   const starsSpeed = user?.preferences?.starsSpeed || 2;
-  // Cyber stars effect active when choosing Cyber Stars or enabled (disabled in lite mode)
-  const isCyberStarsActive = !isLiteMode && !stopAllAnimations && isThemeAnimated && (themeName === 'liquidglass' || animationLook === 'aurora' || user?.preferences?.enableCyberStars === true);
+  const isCyberStarsActive = !isLiteMode && !stopAllAnimations && isThemeAnimated && user?.preferences?.enableCyberStars === true;
   const cursorFollowStars = user?.preferences?.cursorFollowStars ?? true;
   const touchSparkles = user?.preferences?.touchSparkles ?? true;
 
   const getThemeModalClasses = () => {
     switch (themeName) {
+      case 'memuermagic':
+      default:
+        return isLight ? {
+          overlay: 'bg-slate-900/40',
+          card: 'bg-white border border-slate-200 text-slate-900 shadow-xl',
+          headerText: 'text-slate-900 font-bold font-display',
+          subText: 'text-slate-500',
+          accentPill: 'bg-[#3B82F6]/10 border-[#3B82F6]/30 text-[#2563EB]',
+          primaryBtn: 'bg-gradient-to-r from-[#5EC8FF] via-[#3B82F6] to-[#A855F7] text-white font-black hover:opacity-95 shadow-md',
+          secondaryBtn: 'bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200',
+          inputBg: 'bg-slate-50 border-slate-200 text-slate-900 placeholder-slate-400 focus:ring-2 focus:ring-[#3B82F6]',
+          itemCard: 'bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-900',
+          closeBtn: 'hover:bg-slate-100 text-slate-500 hover:text-slate-900',
+          accentBorder: 'border-[#3B82F6]/40',
+          accentText: 'text-[#2563EB]',
+          accentBg: 'bg-[#3B82F6]/10 text-[#2563EB]'
+        } : {
+          overlay: 'bg-black/75',
+          card: 'bg-[#131D36] border border-slate-700/80 text-white shadow-2xl',
+          headerText: 'text-white font-bold font-display',
+          subText: 'text-slate-400',
+          accentPill: 'bg-[#3B82F6]/20 border-[#5EC8FF]/30 text-[#5EC8FF]',
+          primaryBtn: 'bg-gradient-to-r from-[#5EC8FF] via-[#3B82F6] to-[#A855F7] text-white font-black hover:opacity-95 shadow-md',
+          secondaryBtn: 'bg-slate-800/60 border-slate-700 text-slate-300 hover:bg-slate-800',
+          inputBg: 'bg-[#0B1120] border-slate-700 text-white placeholder-slate-400 focus:ring-2 focus:ring-[#3B82F6]',
+          itemCard: 'bg-[#0B1120] border-slate-800 hover:bg-[#1E293B] text-white',
+          closeBtn: 'hover:bg-white/10 text-slate-400 hover:text-white',
+          accentBorder: 'border-[#5EC8FF]/30',
+          accentText: 'text-[#5EC8FF]',
+          accentBg: 'bg-[#3B82F6]/20 text-[#5EC8FF]'
+        };
       case 'egypt':
         return {
           overlay: 'bg-[#0b0704]/85 backdrop-blur-md',
@@ -600,7 +811,6 @@ export default function App() {
           accentBg: 'bg-purple-500/15 text-purple-300'
         };
       case 'liquidglass':
-      default:
         return {
           overlay: 'bg-[#010612]/85 backdrop-blur-md',
           card: 'liquid-glass-panel bg-[#020712]/95 border border-cyan-500/30 text-cyan-50 shadow-[0_0_50px_rgba(6,182,212,0.25)]',
@@ -683,6 +893,12 @@ export default function App() {
 
   const getOrbColors = () => {
     switch (themeName) {
+      case 'memuermagic':
+        return {
+          orb1: 'bg-[#5EC8FF]',
+          orb2: 'bg-[#3B82F6]',
+          orb3: 'bg-[#A855F7]'
+        };
       case 'liquidglass':
         return {
           orb1: 'bg-teal-400',
@@ -749,20 +965,21 @@ export default function App() {
     }
   };
 
+  const activeStyleKey = themeMode === 'light' ? `${themeName}_light` : themeName;
   const resolvedTheme = isWcThemeActive ? {
-    bg: "bg-gradient-to-br from-indigo-950 via-indigo-900/40 to-indigo-950",
-    sidebar: "lg:bg-indigo-950/45 border-r border-indigo-500/10",
-    sidebarMobile: "bg-indigo-950/98",
-    rail: "bg-black/40",
+    bg: isLight ? "bg-slate-50" : "bg-gradient-to-br from-indigo-950 via-indigo-900/40 to-indigo-950",
+    sidebar: isLight ? "lg:bg-white border-r border-slate-200" : "lg:bg-indigo-950/45 border-r border-indigo-500/10",
+    sidebarMobile: isLight ? "bg-white border-r border-slate-200" : "bg-indigo-950/98",
+    rail: isLight ? "bg-slate-100 border-r border-slate-200" : "bg-black/40",
     tabChats: "bg-indigo-600",
     tabDirectory: "bg-cyan-600",
     tabSignals: "bg-violet-600",
     accentText: "text-indigo-400",
     accentBg: "bg-indigo-500/20",
     bubbleMe: "bg-indigo-600/35 border border-indigo-500/20 text-indigo-50",
-    bubbleOther: "bg-white/5 border border-white/10 text-indigo-100",
+    bubbleOther: isLight ? "bg-slate-100 border border-slate-200 text-slate-800" : "bg-white/5 border border-white/10 text-indigo-100",
     inputRing: "ring-indigo-500/30"
-  } : (themeStyles[themeName] || themeStyles.vibrant);
+  } : (themeStyles[activeStyleKey] || themeStyles[themeName] || (isLight ? themeStyles.memuermagic_light : themeStyles.memuermagic));
 
   const currentTheme = isLiteMode ? {
     bg: themeName === 'midnight' ? 'bg-[#1c2d52]' :
@@ -804,7 +1021,7 @@ export default function App() {
     inputRing: resolvedTheme.inputRing
   } : {
     ...resolvedTheme,
-    bg: isThemeAnimated 
+    bg: (isThemeAnimated && themeName !== 'memuermagic' && !isLight) 
       ? resolvedTheme.bg + " " + getAnimationClasses().bgClass
       : resolvedTheme.bg
   };
@@ -5570,31 +5787,41 @@ export default function App() {
           "flex flex-col items-center gap-5 relative z-10 p-7 sm:p-8 rounded-3xl border transition-all duration-300 max-w-xs sm:max-w-sm w-full mx-4 text-center shadow-2xl",
           isLiteMode ? cn("backdrop-blur-none", details.liteCard) : cn("backdrop-blur-2xl", modalTheme.card, details.glow)
         )}>
-          <div className="relative flex items-center justify-center">
-            {/* Outer rotating decorative ring matching theme animation and color (disabled in Lite Mode) */}
+          <div className="relative flex items-center justify-center w-24 h-24 my-2">
+            {/* Outer spinning loading circle */}
+            <div className={cn(
+              "absolute inset-0 rounded-full border-2 border-t-transparent border-r-transparent animate-spin",
+              details.accentRing
+            )} style={{ animationDuration: '1.2s' }} />
+
+            {/* Subtle outer glowing orbit ring */}
             {!isLiteMode && (
               <div className={cn(
-                "w-20 h-20 rounded-full border-2 border-dashed",
-                isThemeAnimated ? "animate-[spin_8s_linear_infinite]" : "",
+                "absolute -inset-1.5 rounded-full border border-dashed opacity-40",
+                isThemeAnimated ? "animate-[spin_9s_linear_infinite_reverse]" : "",
                 details.accentRing
               )} />
             )}
             
-            {/* Core theme emblem badge */}
+            {/* Core loading badge containing the new logo */}
             <div className={cn(
-              "w-14 h-14 rounded-2xl flex items-center justify-center shadow-xl border transition-transform",
+              "w-16 h-16 rounded-full flex items-center justify-center shadow-2xl border transition-all relative z-10",
               !isLiteMode && isThemeAnimated ? "animate-pulse" : "",
-              isLiteMode ? "bg-black/30 border-white/20" : modalTheme.card,
-              modalTheme.accentBorder
+              isLiteMode ? "bg-black/40 border-white/20" : cn(modalTheme.card, modalTheme.accentBorder, details.glow)
             )}>
-              {details.icon}
+              <MemuerLogo 
+                variant="favicon" 
+                theme={themeName} 
+                size={34} 
+                className="select-none" 
+              />
             </div>
           </div>
 
           <div className="space-y-1.5 w-full">
             <div className="flex items-center justify-center gap-2">
               <h4 className={cn("font-black tracking-tight text-base sm:text-lg font-display", modalTheme.headerText)}>
-                Memuer Network
+                Memuer
               </h4>
               <span className={cn(
                 "text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border",
@@ -5681,7 +5908,7 @@ export default function App() {
 
           <div className="text-center">
             <div className={cn(
-              "w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-[20px] sm:rounded-[24px] flex items-center justify-center mb-4 sm:mb-6",
+              "w-16 h-16 sm:w-20 sm:h-20 mx-auto rounded-[20px] sm:rounded-[24px] flex items-center justify-center mb-4 sm:mb-6 p-2 relative group",
               themeName === 'luxury'
                 ? "bg-[#141414]/95 border border-amber-500/30 shadow-[0_0_30px_rgba(212,175,55,0.25)]"
                 : themeName === 'egypt'
@@ -5690,13 +5917,13 @@ export default function App() {
                 ? "liquid-glass-input shadow-[0_0_40px_rgba(255,255,255,0.15)]"
                 : "bg-white/5 border border-white/10 shadow-2xl backdrop-blur-2xl"
             )}>
-              <Sparkles className={cn("w-8 h-8 sm:w-10 sm:h-10", themeName === 'luxury' || themeName === 'egypt' ? "text-amber-400" : "text-white")} />
+              <MemuerLogo variant="favicon" theme={themeName} size={56} className="group-hover:scale-110 transition-transform duration-300" />
             </div>
             <h2 className="text-3xl sm:text-5xl font-black tracking-tight mb-2 flex items-center justify-center gap-0.5 font-display select-none" dir="ltr">
               <span className={themeName === 'luxury' ? "text-amber-400 font-display" : "text-white"}>Memuer</span>
             </h2>
             <p className="text-xs sm:text-sm text-indigo-200/70 font-medium tracking-wide">
-              {isAr ? 'تطبيق مراسلة آمن، جميل وبسيط للجميع' : 'Simple, Beautiful & Private Messaging'}
+              {isAr ? 'عالمك. خصوصيتك. • Your World. Your Privacy.' : 'YOUR WORLD. YOUR PRIVACY.'}
             </p>
           </div>
           
@@ -6132,14 +6359,14 @@ export default function App() {
   const staticThemeGradient = getStaticThemeGradient();
 
   return (
-    <div className={cn("flex h-dvh h-[100dvh] w-full overflow-hidden font-sans text-white relative", currentTheme.bg)}>
+    <div className={cn("flex h-dvh h-[100dvh] w-full overflow-hidden font-sans relative", isLight ? "text-slate-900" : "text-white", currentTheme.bg)}>
       {/* 1. Cyber Stars Animation when active */}
       {isCyberStarsActive && (
         <CyberStarsBackground theme={themeName} speed={starsSpeed} cursorFollow={cursorFollowStars} touchSparkles={touchSparkles} />
       )}
 
-      {/* 2. Rich Colored Animated Atmosphere for other animation modes */}
-      {isThemeAnimated && !isCyberStarsActive && (
+      {/* 2. Rich Colored Animated Atmosphere for other theme backgrounds */}
+      {isThemeAnimated && !isCyberStarsActive && themeName !== 'memuermagic' && (
         <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
           <div className={cn("absolute -top-32 -left-32 w-96 h-96 rounded-full blur-3xl", orbColors.orb1, animClasses.orb1Class, animClasses.orbOpacity)} />
           <div className={cn("absolute top-1/3 -right-32 w-96 h-96 rounded-full blur-3xl", orbColors.orb2, animClasses.orb2Class, animClasses.orbOpacity)} />
@@ -6235,17 +6462,14 @@ export default function App() {
         (themeName !== 'luxury' && themeName !== 'liquidglass') ? 'border border-white/5 bg-white/5 backdrop-blur-3xl' : ''
       )}>
         <div className={cn(
-          "w-12 h-12 rounded-[16px] flex items-center justify-center cursor-pointer transition-all duration-500",
+          "w-12 h-12 rounded-[16px] flex items-center justify-center cursor-pointer transition-all duration-500 p-2",
           themeName === 'luxury'
             ? "bg-[#141414]/90 border border-amber-500/30 shadow-[0_0_20px_rgba(212,175,55,0.2)] hover:shadow-[0_0_30px_rgba(212,175,55,0.4)] hover:scale-105 hover:border-amber-500/60"
             : themeName === 'liquidglass'
             ? "liquid-glass-input shadow-[0_0_25px_rgba(255,255,255,0.1)] hover:shadow-[0_0_35px_rgba(255,255,255,0.2)] hover:scale-110"
             : "bg-white/5 border border-white/10 backdrop-blur-xl shadow-xl hover:bg-white/10 hover:scale-110"
         )}>
-          <Sparkles className={cn("w-6 h-6", 
-            themeName === 'luxury' ? "text-amber-400" : 
-            themeName === 'liquidglass' ? "text-white" : "text-blue-400"
-          )} />
+          <MemuerLogo variant="favicon" theme={themeName} size={28} className="drop-shadow-[0_0_8px_rgba(56,189,248,0.5)]" />
         </div>
         
         <div className={cn("w-12 h-12 rounded-full flex items-center justify-center cursor-pointer transition-all", currentTheme.accentBg, "hover:opacity-80")} onClick={() => setIsAddConnectionModalOpen(true)}>
@@ -6282,6 +6506,17 @@ export default function App() {
         </button>
 
         <div className="mt-auto flex flex-col gap-3">
+          <button 
+            onClick={toggleThemeMode}
+            title={themeMode === 'dark' ? (isAr ? "التبديل إلى الوضع النهاري" : "Switch to Light Mode") : (isAr ? "التبديل إلى الوضع الليلي" : "Switch to Dark Mode")}
+            className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center hover:bg-white/15 transition-all text-white active:scale-95 shadow-md group cursor-pointer"
+          >
+            {themeMode === 'dark' ? (
+              <Sun className="w-5 h-5 text-amber-400 group-hover:rotate-45 transition-transform" />
+            ) : (
+              <Moon className="w-5 h-5 text-sky-400 group-hover:-rotate-12 transition-transform" />
+            )}
+          </button>
           <button 
             onClick={() => setIsSettingsOpen(true)}
             title={isAr ? "الإعدادات العامة" : "Fullscreen Settings"} 
@@ -6329,14 +6564,17 @@ export default function App() {
         isDesktop ? "translate-x-0" : (isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full")
       )}>
         <div className="px-3 sm:px-4 py-3.5 flex items-center justify-between gap-2 border-b border-white/5">
-          <h2 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-0.5 font-display select-none" dir="ltr">
-            <span className={themeName === 'luxury' ? "text-amber-400 font-serif" : "text-pink-500"}>m</span>
-            <span className={cn(
-              themeName === 'luxury' 
-                ? "text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-yellow-500 font-serif" 
-                : "text-transparent bg-clip-text bg-gradient-to-r from-indigo-200 via-white to-cyan-300"
-            )}>emuer</span>
-          </h2>
+          <div className="flex items-center gap-2 min-w-0">
+            <MemuerLogo variant="favicon" theme={themeName} size={26} className="shrink-0 drop-shadow-[0_0_8px_rgba(56,189,248,0.5)]" />
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-0.5 font-display select-none" dir="ltr">
+              <span className={themeName === 'luxury' ? "text-amber-400 font-serif" : "text-sky-400"}>m</span>
+              <span className={cn(
+                themeName === 'luxury' 
+                  ? "text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-yellow-500 font-serif" 
+                  : "text-transparent bg-clip-text bg-gradient-to-r from-sky-200 via-indigo-100 to-cyan-300"
+              )}>emuer</span>
+            </h2>
+          </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {/* App Lock Button */}
             <button 
@@ -7540,15 +7778,28 @@ export default function App() {
               <Sparkles className="w-2.5 h-2.5 text-white animate-pulse" />
               Social+
             </button>
-            <span className="ml-2 font-black tracking-tight flex items-center gap-1 font-display">
-              <Sparkles className={cn("w-4 h-4", themeName === 'luxury' ? "text-amber-400" : "text-white")} />
-              <span className={themeName === 'luxury' ? "text-amber-400 font-display" : "text-white"}>Memuer</span>
+            <span className="ml-2 font-black tracking-tight flex items-center gap-1.5 font-display">
+              <MemuerLogo variant="favicon" theme={themeName} size={18} />
+              <span className={themeName === 'luxury' ? "text-amber-400 font-display" : isLight ? "text-slate-900 font-display" : "text-white"}>Memuer</span>
             </span>
+            <button
+              onClick={toggleThemeMode}
+              className="ml-auto p-2 rounded-xl hover:bg-white/10 text-zinc-300 hover:text-white transition-colors cursor-pointer"
+              title={themeMode === 'dark' ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {themeMode === 'dark' ? (
+                <Sun className="w-5 h-5 text-amber-400" />
+              ) : (
+                <Moon className="w-5 h-5 text-sky-400" />
+              )}
+            </button>
           </div>
         )}
 
         {/* Chat Background Decoration */}
-        {themeName === 'liquidglass' ? (
+        {themeName === 'memuermagic' || isLight ? (
+          <div className="absolute inset-0 pointer-events-none transition-all duration-700 bg-transparent" />
+        ) : themeName === 'liquidglass' ? (
           <div className="absolute inset-0 pointer-events-none transition-all duration-700 bg-transparent">
             <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(6,182,212,0.15),transparent_65%)] animate-pulse" />
           </div>
@@ -7907,7 +8158,7 @@ export default function App() {
                     >
                       <div className={cn(
                         "w-7.5 h-7.5 sm:w-8 sm:h-8 rounded-full shrink-0 mt-0.5 border border-white/10 shadow-lg overflow-hidden flex items-center justify-center",
-                        isAI ? "bg-gradient-to-tr from-cyan-400 to-blue-600 flex items-center justify-center" : "bg-indigo-500"
+                        isAI ? "bg-[#0F172A] border-[#5EC8FF]/30 flex items-center justify-center p-1" : "bg-indigo-500"
                       )}>
                         {isMe ? (
                           <img 
@@ -7916,7 +8167,7 @@ export default function App() {
                             referrerPolicy="no-referrer"
                           />
                         ) : isAI ? (
-                          <span className="text-[10px] font-black">AI</span>
+                          <MemuerLogo variant="favicon" size={18} />
                         ) : (
                           <img 
                             src={otherUser?.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${otherUser?.uid}`} 
@@ -8999,14 +9250,19 @@ export default function App() {
           <div className="flex-1 flex flex-col items-center justify-start lg:justify-center p-8 text-center space-y-12 relative overflow-y-auto custom-scrollbar pt-12 lg:pt-0">
             <div className="relative mt-8 lg:mt-0">
               <div className={cn(
-                "w-32 h-32 sm:w-48 sm:h-48 rounded-[40px] sm:rounded-[56px] flex items-center justify-center animate-bounce-slow border",
+                "w-32 h-32 sm:w-48 sm:h-48 rounded-[40px] sm:rounded-[56px] flex items-center justify-center animate-bounce-slow border transition-all duration-500",
                 themeName === 'luxury'
                   ? "bg-[#141414]/95 border-amber-500/30 shadow-[0_0_50px_rgba(212,175,55,0.4)]"
                   : themeName === 'liquidglass'
                   ? "liquid-glass-input shadow-[0_0_60px_rgba(255,255,255,0.2)]"
                   : "bg-white/5 shadow-2xl backdrop-blur-2xl border-white/10"
               )}>
-                <Sparkles className={cn("w-12 h-12 sm:w-20 sm:h-20", themeName === 'luxury' ? "text-amber-400" : "text-white")} />
+                <MemuerLogo 
+                  variant="favicon" 
+                  theme={themeName} 
+                  size={76} 
+                  className="sm:w-24 sm:h-24 transition-transform duration-500 hover:scale-110 drop-shadow-2xl" 
+                />
               </div>
             </div>
             
@@ -9108,6 +9364,8 @@ export default function App() {
               monthlyAnnouncement={systemConfig?.monthlyUpdateAnnouncement}
               isLiteMode={isLiteMode}
               onToggleLiteMode={toggleLiteMode}
+              themeMode={themeMode}
+              onToggleThemeMode={toggleThemeMode}
             />
           )}
         </AnimatePresence>

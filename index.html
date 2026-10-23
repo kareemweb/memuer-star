@@ -13,8 +13,20 @@
           if (isLite) {
             document.documentElement.classList.add('lite-mode');
           }
-          var t = localStorage.getItem('memuer_theme') || 'liquidglass';
+          var mode = localStorage.getItem('memuer_theme_mode') || 'dark';
+          if (mode === 'light') {
+            document.documentElement.classList.add('light');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+          var fav = mode === 'light' 
+            ? '/assets/aistudio/file_0000000059a481f49322eaa4eb683d71_c134677c.png' 
+            : '/assets/aistudio/file_000000003e6081f48cde17d0abdb9fd9_17a1638b.png';
+          var links = document.querySelectorAll("link[rel*='icon']");
+          links.forEach(function(l) { l.href = fav; });
+          var t = localStorage.getItem('memuer_theme') || 'memuermagic';
           var colors = {
+            memuermagic: '#0F172A',
             vibrant: '#080212',
             midnight: '#02040b',
             forest: '#020c08',
@@ -23,18 +35,15 @@
             egypt: '#0b0704',
             liquidglass: '#020712'
           };
-          var bg = colors[t] || '#020712';
+          var bg = mode === 'light' ? '#F8FAFC' : (colors[t] || '#0F172A');
           document.documentElement.style.backgroundColor = bg;
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', bg);
         } catch(e) {}
       })();
     </script>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
-    <link rel="icon" href="/favicon.ico" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="/assets/aistudio/file_000000003e6081f48cde17d0abdb9fd9_17a1638b.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/assets/aistudio/file_000000003e6081f48cde17d0abdb9fd9_17a1638b.png" />
     <link rel="manifest" href="/manifest.json" />
     <title>Memuer | Social+ v4.5 Beta Pop Build</title>
     <meta name="description" content="Ultra-secure encrypted messaging, real-time audio/video calls, synchronized Popcorn cinema rooms, and celestial mesh v4.5 Beta Pop Build." />
