@@ -1830,6 +1830,21 @@ export default function App() {
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
+      snapshot.docChanges().forEach((change) => {
+        if (change.type === 'added') {
+          const data = change.doc.data();
+          if (data.isIncoming) {
+            if (data.status === 'missed' || data.status === 'declined' || data.status === 'busy') {
+              sendSystemNotification(`📞 Missed Call from ${data.callerName || 'a contact'}`, {
+                body: `Tap to open Memuer and call back`,
+                tag: `missed-call-${change.doc.id}`,
+                data: { type: 'missed_call', chatId: data.chatId }
+              });
+            }
+          }
+        }
+      });
+
       const logs: CallLog[] = snapshot.docs.map(docSnap => {
         const data = docSnap.data();
         return {
@@ -3275,6 +3290,13 @@ export default function App() {
     if (calling?.isIncoming) {
       startIncomingRingtone(user?.preferences);
       outgoingToneRef.current?.pause();
+
+      sendSystemNotification(`📲 Incoming Call from ${calling.peerName || 'Contact'}`, {
+        body: `Incoming ${calling.callType || 'voice'} call on Memuer. Tap to answer!`,
+        tag: `incoming-call-${calling.callId || Date.now()}`,
+        requireInteraction: true,
+        data: { type: 'incoming_call', callId: calling.callId }
+      });
     } else if (calling && !calling.isIncoming && !calling.isConnecting && !remoteStream) {
       // Outgoing call and not connected yet
       stopIncomingRingtone();
@@ -3603,12 +3625,11 @@ export default function App() {
           // A different chat was updated!
           playAppNotification(user?.preferences);
 
-          if (document.visibilityState === 'hidden' && "Notification" in window && Notification.permission === "granted") {
-            new Notification(`New message in ${chat.name || 'Secure Chat'}`, {
-              body: chat.lastMessage || "Identity payload received.",
-              icon: '/favicon.ico'
-            });
-          }
+          sendSystemNotification(`💬 New Message in ${chat.name || 'Secure Chat'}`, {
+            body: chat.lastMessage || "New message received",
+            tag: `chat-msg-${chat.id}`,
+            data: { type: 'chat_message', chatId: chat.id }
+          });
         }
       });
       
@@ -3638,11 +3659,59 @@ export default function App() {
     return unsubscribe;
   }, [user?.uid, activeChat?.id]);
 
+
+  // Service Worker Registration for Background System Notifications & PWA
   useEffect(() => {
-    if ("Notification" in window) {
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').then((reg) => {
+        console.log('Memuer Service Worker registered:', reg.scope);
+      }).catch((err) => {
+        console.warn('Service Worker registration failed:', err);
+      });
+    }
+    if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
       Notification.requestPermission();
     }
   }, []);
+
+  const sendSystemNotification = (title: string, options: { body?: string; icon?: string; tag?: string; requireInteraction?: boolean; data?: any } = {}) => {
+    if (typeof window === 'undefined') return;
+
+    try {
+      playAppNotification(user?.preferences);
+    } catch (e) {}
+
+    const iconUrl = options.icon || '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png';
+
+    // 1. Post to Service Worker (works in background / lockscreen)
+    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.controller.postMessage({
+        type: 'SHOW_NOTIFICATION',
+        title,
+        body: options.body || 'New alert from Memuer',
+        icon: iconUrl,
+        tag: options.tag || 'memuer-notification',
+        requireInteraction: options.requireInteraction,
+        data: options.data || {}
+      });
+    }
+
+    // 2. Direct browser system notification fallback
+    if ('Notification' in window && Notification.permission === 'granted') {
+      try {
+        new Notification(title, {
+          body: options.body || '',
+          icon: iconUrl,
+          tag: options.tag,
+          requireInteraction: options.requireInteraction,
+          data: options.data
+        });
+      } catch (e) {
+        console.warn("Direct Notification error:", e);
+      }
+    }
+  };
+
 
   // Load Messages for Active Chat
   useEffect(() => {
@@ -3699,12 +3768,11 @@ export default function App() {
             // Play notification sound
             playAppNotification(user?.preferences);
 
-            if (document.visibilityState === 'hidden' && "Notification" in window && Notification.permission === "granted") {
-              new Notification("New Message in Memuer", {
-                body: lastMsg.senderId === 'memuer-ai' ? "Memuer AI replied" : "Secure Message Received",
-                icon: '/favicon.ico'
-              });
-            }
+            sendSystemNotification("💬 New Message in Memuer", {
+              body: lastMsg.senderId === 'memuer-ai' ? "Memuer AI replied" : (lastMsg.content || "Secure Message Received"),
+              tag: `active-msg-${lastMsg.id}`,
+              data: { type: 'chat_message', chatId: activeChat.id }
+            });
           }
         }
       }
@@ -6638,22 +6706,21 @@ export default function App() {
         "flex flex-col transition-all duration-300",
         isDesktop 
           ? "relative w-[320px] shrink-0 h-full rounded-[32px] shadow-2xl overflow-hidden" 
-          : "fixed inset-y-0 left-0 z-[80] w-[85vw] sm:w-72 transition-transform duration-300",
+          : cn(
+              "fixed inset-y-0 z-[80] w-[85vw] sm:w-72 transition-transform duration-300",
+              isAr ? "right-0" : "left-0"
+            ),
         themeName === 'liquidglass' ? 'liquid-glass-panel border-r-0' : themeName === 'luxury' ? 'luxury-panel border-r-0' : 'sleek-sidebar border-r-0',
         isDesktop ? "" : currentTheme.sidebarMobile,
-        isDesktop ? "translate-x-0" : (isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full")
+        isDesktop 
+          ? "translate-x-0" 
+          : (isAr 
+              ? (isMobileSidebarOpen ? "translate-x-0" : "translate-x-full") 
+              : (isMobileSidebarOpen ? "translate-x-0" : "-translate-x-full"))
       )}>
         <div className="px-3 sm:px-4 py-3.5 flex items-center justify-between gap-2 border-b border-white/5">
           <div className="flex items-center gap-2 min-w-0">
-            <MemuerLogo variant="favicon" theme={themeName} size={26} className="shrink-0 drop-shadow-[0_0_8px_rgba(56,189,248,0.5)]" />
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight flex items-center gap-0.5 font-display select-none" dir="ltr">
-              <span className={themeName === 'luxury' ? "text-amber-400 font-serif" : "text-sky-400"}>m</span>
-              <span className={cn(
-                themeName === 'luxury' 
-                  ? "text-transparent bg-clip-text bg-gradient-to-r from-amber-200 to-yellow-500 font-serif" 
-                  : "text-transparent bg-clip-text bg-gradient-to-r from-sky-200 via-indigo-100 to-cyan-300"
-              )}>emuer</span>
-            </h2>
+            <MemuerLogo variant="favicon" theme={themeName} size={28} className="shrink-0 drop-shadow-[0_0_8px_rgba(56,189,248,0.5)]" />
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             {/* App Lock Button */}
