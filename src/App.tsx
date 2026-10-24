@@ -626,7 +626,7 @@ export default function App() {
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('memuer_theme_mode', themeMode);
-      const iconPath = '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png';
+      const iconPath = '/icon-512.png';
       
       const links = document.querySelectorAll("link[rel*='icon']");
       links.forEach((link: any) => {
@@ -3700,7 +3700,7 @@ export default function App() {
       playAppNotification(user?.preferences);
     } catch (e) {}
 
-    const iconUrl = options.icon || '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png';
+    const iconUrl = options.icon || '/icon-512.png';
 
     if ("Notification" in window && Notification.permission === 'granted') {
       // 1. Primary: Service Worker showNotification (Bypasses browser throttling for OS notification drawer / lockscreen)
@@ -4114,6 +4114,7 @@ export default function App() {
       }
     } catch (e) {
       console.error("Error burning view once message:", e);
+      handleFirestoreError(e, OperationType.UPDATE, `chats/${activeChat.id}/messages/${viewingViewOnceMessage.id}`);
     } finally {
       setViewingViewOnceMessage(null);
     }
@@ -4825,13 +4826,33 @@ export default function App() {
          isEncrypted = true;
        }
 
+       // Ensure parent chat document exists before sending message
+       const chatDocRef = doc(db, 'chats', activeChat.id);
+       const chatSnap = await getDoc(chatDocRef);
+       if (!chatSnap.exists()) {
+         await setDoc(chatDocRef, {
+           type: activeChat.type,
+           participants: activeChat.participants,
+           participantKeys: activeChat.participantKeys || { [user.uid]: user.publicKey || 'mock-key' },
+           createdAt: new Date().toISOString(),
+           updatedAt: new Date().toISOString()
+         });
+       }
+
        const msgData: any = {
          chatId: activeChat.id,
          senderId: user.uid,
          content: encryptedContent,
+         type: 'file',
          ...(isEncrypted ? { nonce } : {}),
          mediaUrl: url,
          mediaType: isVideo ? 'video' : 'image',
+         fileMetadata: {
+           name: file.name,
+           size: file.size,
+           mimeType: file.type || (isVideo ? 'video/mp4' : 'image/jpeg'),
+           storagePath: url
+         },
          isViewOnce: isViewOnce,
          viewedBy: [],
          createdAt: new Date().toISOString()
@@ -4849,6 +4870,7 @@ export default function App() {
        console.error('Error sending media message:', err);
        setErrorMessage(`Media send failed: ${err.message || err}`);
        setTimeout(() => setErrorMessage(null), 5000);
+       handleFirestoreError(err, OperationType.WRITE, `chats/${activeChat.id}/messages`);
      } finally {
        setUploading(false);
      }

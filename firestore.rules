@@ -114,13 +114,15 @@ service cloud.firestore {
              data.senderId is string &&
              data.content is string &&
              data.content.size() <= 10000000 && // 10MB limit for audio/files
-             data.type in ['text', 'file', 'call', 'audio', 'admin_notice', 'poll'] &&
+             data.type in ['text', 'file', 'call', 'audio', 'admin_notice', 'poll', 'image', 'video'] &&
              (!('nonce' in data) || data.nonce is string) &&
              (!('isRead' in data) || data.isRead is bool) &&
              (!('duration' in data) || (data.duration is int || data.duration is float)) &&
              (!('reactions' in data) || data.reactions is map) &&
              (!('callMetadata' in data) || data.callMetadata is map) &&
              (!('fileMetadata' in data) || data.fileMetadata is map) &&
+             (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 10000000)) &&
+             (!('mediaType' in data) || (data.mediaType is string && data.mediaType.size() <= 100)) &&
              (!('pollData' in data) || data.pollData is map) &&
              (!('replyTo' in data) || data.replyTo is map) &&
              (!('isSilent' in data) || data.isSilent is bool) &&

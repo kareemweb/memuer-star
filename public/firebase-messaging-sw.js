@@ -20,8 +20,8 @@ messaging.onBackgroundMessage((payload) => {
   const notificationTitle = payload.notification?.title || payload.data?.title || 'Memuer Notification';
   const notificationOptions = {
     body: payload.notification?.body || payload.data?.body || 'New encrypted message or call update',
-    icon: payload.notification?.icon || '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png',
-    badge: '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png',
+    icon: payload.notification?.icon || '/icon-512.png',
+    badge: '/icon-192.png',
     tag: payload.data?.tag || 'memuer-fcm',
     data: payload.data || {},
     requireInteraction: payload.data?.requireInteraction === 'true',
@@ -46,8 +46,8 @@ self.addEventListener('push', (event) => {
 
   const options = {
     body: payload.body || 'You received a new update on Memuer',
-    icon: payload.icon || '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png',
-    badge: payload.badge || '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png',
+    icon: payload.icon || '/icon-512.png',
+    badge: payload.badge || '/icon-192.png',
     tag: payload.tag || 'memuer-push-alert',
     data: payload.data || {},
     requireInteraction: payload.type === 'call' || !!payload.requireInteraction,

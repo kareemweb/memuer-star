@@ -348,8 +348,8 @@ Provide thoughtful, accurate, and concise responses. Support both English and Ar
       const payload = JSON.stringify({
         title: title || "Memuer Notification",
         body: body || "You have a new update on Memuer",
-        icon: icon || "/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png",
-        badge: "/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png",
+        icon: icon || "/icon-512.png",
+        badge: "/icon-192.png",
         tag: tag || "memuer-alert",
         data: data || {},
         requireInteraction: !!requireInteraction
@@ -427,8 +427,8 @@ Provide thoughtful, accurate, and concise responses. Support both English and Ar
       const payload = JSON.stringify({
         title: title || "🤖 Memuer AI",
         body: aiResponse,
-        icon: "/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png",
-        badge: "/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png",
+        icon: "/icon-512.png",
+        badge: "/icon-192.png",
         tag: "memuer-ai-reply",
         data: {
           type: "ai-response",
