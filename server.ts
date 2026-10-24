@@ -3,7 +3,65 @@ import path from "path";
 import fs from "fs";
 import dotenv from "dotenv";
 import { createClient } from "@supabase/supabase-js";
+import webpush from "web-push";
+import { GoogleGenAI } from "@google/genai";
+
 dotenv.config();
+
+// Initialize or load persistent VAPID keys for Web Push / FCM Delivery
+interface VapidKeys {
+  publicKey: string;
+  privateKey: string;
+}
+
+const vapidKeysPath = path.join(process.cwd(), "vapid.json");
+let vapidKeys: VapidKeys;
+
+if (fs.existsSync(vapidKeysPath)) {
+  try {
+    vapidKeys = JSON.parse(fs.readFileSync(vapidKeysPath, "utf-8"));
+  } catch {
+    vapidKeys = webpush.generateVAPIDKeys();
+    fs.writeFileSync(vapidKeysPath, JSON.stringify(vapidKeys, null, 2));
+  }
+} else {
+  vapidKeys = webpush.generateVAPIDKeys();
+  fs.writeFileSync(vapidKeysPath, JSON.stringify(vapidKeys, null, 2));
+}
+
+webpush.setVapidDetails(
+  "mailto:support@memuer.app",
+  vapidKeys.publicKey,
+  vapidKeys.privateKey
+);
+
+// Map of user subscriptions (userId -> PushSubscription[])
+const subscriptionsMap = new Map<string, any[]>();
+const subscriptionsFilePath = path.join(process.cwd(), "subscriptions.json");
+
+if (fs.existsSync(subscriptionsFilePath)) {
+  try {
+    const raw = JSON.parse(fs.readFileSync(subscriptionsFilePath, "utf-8"));
+    for (const [k, v] of Object.entries(raw)) {
+      subscriptionsMap.set(k, v as any[]);
+    }
+  } catch (e) {
+    console.warn("Could not parse subscriptions file:", e);
+  }
+}
+
+function persistSubscriptions() {
+  try {
+    const obj: Record<string, any[]> = {};
+    for (const [k, v] of subscriptionsMap.entries()) {
+      obj[k] = v;
+    }
+    fs.writeFileSync(subscriptionsFilePath, JSON.stringify(obj, null, 2));
+  } catch (e) {
+    console.warn("Could not save subscriptions file:", e);
+  }
+}
+
 if (!process.env.ZHIPU_API_KEY && fs.existsSync('.env.example')) {
   try {
     const envExample = dotenv.parse(fs.readFileSync('.env.example'));
@@ -218,11 +276,213 @@ async function startServer() {
 </html>`);
   });
 
+  const ai = new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      }
+    }
+  });
+
+  async function generateGeminiAIResponse(prompt: string, history?: string): Promise<string> {
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return generateSmartFallbackAI(prompt);
+    }
+    try {
+      const systemInstruction = `You are Memuer AI, a secure, fast, and helpful AI assistant embedded in Memuer, an end-to-end encrypted messaging, video, and social platform.
+Provide thoughtful, accurate, and concise responses. Support both English and Arabic naturally.`;
+
+      const contents = history 
+        ? `Conversation History:\n${history}\n\nUser: ${prompt}`
+        : prompt;
+
+      const response = await ai.models.generateContent({
+        model: "gemini-3.8-flash",
+        contents,
+        config: {
+          systemInstruction,
+          temperature: 0.7,
+        }
+      });
+
+      return response.text || "No response received from Gemini.";
+    } catch (err: any) {
+      console.error("Gemini API call failed, falling back to smart responder:", err?.message || err);
+      return generateSmartFallbackAI(prompt);
+    }
+  }
+
+  // Push notifications: provide VAPID public key to client Service Worker
+  app.get("/api/push/vapid-public-key", (req, res) => {
+    res.json({ publicKey: vapidKeys.publicKey });
+  });
+
+  // Push notifications: register a client device subscription
+  app.post("/api/push/subscribe", (req, res) => {
+    try {
+      const { userId = "anonymous", subscription } = req.body;
+      if (!subscription || !subscription.endpoint) {
+        return res.status(400).json({ error: "Invalid subscription payload." });
+      }
+
+      const existing = subscriptionsMap.get(userId) || [];
+      const filtered = existing.filter((s: any) => s.endpoint !== subscription.endpoint);
+      filtered.push(subscription);
+      subscriptionsMap.set(userId, filtered);
+      persistSubscriptions();
+
+      console.log(`Registered push subscription for user [${userId}], total devices: ${filtered.length}`);
+      res.json({ success: true, count: filtered.length });
+    } catch (err: any) {
+      console.error("Error storing push subscription:", err);
+      res.status(500).json({ error: "Failed to save push subscription." });
+    }
+  });
+
+  // Push notifications: dispatch push message to user's registered devices
+  app.post("/api/push/send", async (req, res) => {
+    try {
+      const { userId, title, body, icon, tag, data, requireInteraction } = req.body;
+      const payload = JSON.stringify({
+        title: title || "Memuer Notification",
+        body: body || "You have a new update on Memuer",
+        icon: icon || "/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png",
+        badge: "/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png",
+        tag: tag || "memuer-alert",
+        data: data || {},
+        requireInteraction: !!requireInteraction
+      });
+
+      let targetSubscriptions: Array<{ userId: string; sub: any }> = [];
+
+      if (userId && subscriptionsMap.has(userId)) {
+        const subs = subscriptionsMap.get(userId) || [];
+        targetSubscriptions = subs.map((sub: any) => ({ userId, sub }));
+      } else if (!userId) {
+        // Send to all registered subscribers if no userId is targeted
+        for (const [uId, subs] of subscriptionsMap.entries()) {
+          for (const sub of subs) {
+            targetSubscriptions.push({ userId: uId, sub });
+          }
+        }
+      }
+
+      if (targetSubscriptions.length === 0) {
+        return res.json({ success: true, deliveredCount: 0, message: "No registered device subscriptions found." });
+      }
+
+      let delivered = 0;
+      const staleSubscriptions: Array<{ userId: string; endpoint: string }> = [];
+
+      await Promise.all(
+        targetSubscriptions.map(async ({ userId: uId, sub }) => {
+          try {
+            await webpush.sendNotification(sub, payload);
+            delivered++;
+          } catch (pushErr: any) {
+            console.warn(`Web push delivery error for user [${uId}]:`, pushErr?.statusCode || pushErr?.message);
+            // 404 or 410 Gone indicates the push token expired or user revoked it
+            if (pushErr?.statusCode === 404 || pushErr?.statusCode === 410) {
+              staleSubscriptions.push({ userId: uId, endpoint: sub.endpoint });
+            }
+          }
+        })
+      );
+
+      // Clean up stale subscriptions
+      if (staleSubscriptions.length > 0) {
+        for (const stale of staleSubscriptions) {
+          const subs = subscriptionsMap.get(stale.userId) || [];
+          const updated = subs.filter((s: any) => s.endpoint !== stale.endpoint);
+          if (updated.length > 0) {
+            subscriptionsMap.set(stale.userId, updated);
+          } else {
+            subscriptionsMap.delete(stale.userId);
+          }
+        }
+        persistSubscriptions();
+      }
+
+      res.json({ success: true, deliveredCount: delivered });
+    } catch (err: any) {
+      console.error("Push delivery route error:", err);
+      res.status(500).json({ error: err?.message || "Failed to dispatch push notification." });
+    }
+  });
+
+  // Automated AI generation via Gemini API and direct Push Delivery to device
+  app.post("/api/trigger-ai-push", async (req, res) => {
+    try {
+      const { userId = "anonymous", prompt, history, title } = req.body;
+      if (!prompt) {
+        return res.status(400).json({ error: "Missing required 'prompt' parameter." });
+      }
+
+      // Generate response using Google GenAI Gemini model
+      const aiResponse = await generateGeminiAIResponse(prompt, history);
+
+      // Deliver via Web Push / FCM
+      const payload = JSON.stringify({
+        title: title || "🤖 Memuer AI",
+        body: aiResponse,
+        icon: "/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png",
+        badge: "/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png",
+        tag: "memuer-ai-reply",
+        data: {
+          type: "ai-response",
+          prompt
+        },
+        requireInteraction: false
+      });
+
+      let targetSubscriptions: Array<{ userId: string; sub: any }> = [];
+      if (userId && subscriptionsMap.has(userId)) {
+        const subs = subscriptionsMap.get(userId) || [];
+        targetSubscriptions = subs.map((sub: any) => ({ userId, sub }));
+      } else {
+        for (const [uId, subs] of subscriptionsMap.entries()) {
+          for (const sub of subs) {
+            targetSubscriptions.push({ userId: uId, sub });
+          }
+        }
+      }
+
+      let delivered = 0;
+      await Promise.all(
+        targetSubscriptions.map(async ({ sub }) => {
+          try {
+            await webpush.sendNotification(sub, payload);
+            delivered++;
+          } catch (e: any) {
+            console.warn("AI push delivery error:", e?.statusCode || e?.message);
+          }
+        })
+      );
+
+      res.json({
+        success: true,
+        reply: aiResponse,
+        deliveredCount: delivered
+      });
+    } catch (err: any) {
+      console.error("Error generating and sending AI push:", err);
+      res.status(500).json({ error: err?.message || "Failed to generate AI push." });
+    }
+  });
+
   // Secure API endpoint for AI responses
   app.post("/api/ask-ai", async (req, res) => {
     try {
       const { prompt, history } = req.body;
-      const responseText = await askAIServer(prompt, history);
+      // Use Gemini AI by default with graceful fallback
+      let responseText = "";
+      if (process.env.GEMINI_API_KEY) {
+        responseText = await generateGeminiAIResponse(prompt, history);
+      } else {
+        responseText = await askAIServer(prompt, history);
+      }
       res.json({ response: responseText });
     } catch (err: any) {
       console.error("Server API handler error:", err);

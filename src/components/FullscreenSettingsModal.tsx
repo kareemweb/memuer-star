@@ -44,6 +44,7 @@ interface FullscreenSettingsModalProps {
   isLiteMode?: boolean;
   onToggleLiteMode?: (val?: boolean) => void;
   onSendTestNotification?: () => void;
+  onTriggerAIPush?: () => void;
 }
 
 type TabType = 'identity' | 'sounds' | 'appearance' | 'wallpaper' | 'security' | 'chat' | 'about';
@@ -71,7 +72,8 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   monthlyAnnouncement,
   isLiteMode = false,
   onToggleLiteMode,
-  onSendTestNotification
+  onSendTestNotification,
+  onTriggerAIPush
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>(initialTab as TabType);
   const [searchQuery, setSearchQuery] = useState('');
@@ -1123,6 +1125,17 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                       >
                         <Bell className="w-3.5 h-3.5 text-emerald-400" />
                         <span>{isAr ? 'إرسال إشعار تجريبي للنظام' : 'Test Background Alert'}</span>
+                      </button>
+                    )}
+
+                    {notifPermission === 'granted' && onTriggerAIPush && (
+                      <button
+                        type="button"
+                        onClick={onTriggerAIPush}
+                        className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500/20 to-blue-500/20 hover:from-cyan-500/30 hover:to-blue-500/30 border border-cyan-400/40 text-cyan-200 text-xs font-bold transition-all flex items-center gap-2 cursor-pointer active:scale-95 shadow-md"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                        <span>{isAr ? 'اختبار إشعار الذكاء الاصطناعي (Gemini)' : 'Test Gemini AI Push'}</span>
                       </button>
                     )}
                   </div>

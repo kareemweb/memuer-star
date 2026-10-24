@@ -1,5 +1,5 @@
-// Memuer PWA Service Worker for Background System Notifications & Push Events
-const CACHE_NAME = 'memuer-pwa-v1';
+// Memuer PWA Service Worker for Background System Notifications & Web Push Events
+const CACHE_NAME = 'memuer-pwa-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -22,7 +22,8 @@ self.addEventListener('message', (event) => {
       tag: tag || 'memuer-notification',
       data: data || {},
       requireInteraction: !!requireInteraction,
-      actions: actions || []
+      actions: actions || [],
+      vibrate: [200, 100, 200]
     };
 
     self.registration.showNotification(title || 'Memuer Alert', options);
@@ -43,15 +44,16 @@ self.addEventListener('notificationclick', (event) => {
         }
       }
       if (self.clients.openWindow) {
-        return self.clients.openWindow('/');
+        const targetUrl = clickData.chatId ? `/?chatId=${encodeURIComponent(clickData.chatId)}` : '/';
+        return self.clients.openWindow(targetUrl);
       }
     })
   );
 });
 
-// Handle incoming background push notifications
+// Handle incoming background push notifications (works when browser/app tab is completely closed)
 self.addEventListener('push', (event) => {
-  let payload = { title: 'Memuer Notification', body: 'New update received' };
+  let payload = { title: 'Memuer Notification', body: 'New encrypted message or call update' };
   try {
     if (event.data) {
       payload = event.data.json();
@@ -63,13 +65,14 @@ self.addEventListener('push', (event) => {
   }
 
   const options = {
-    body: payload.body,
+    body: payload.body || 'You have received a secure update.',
     icon: payload.icon || '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png',
-    badge: '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png',
-    tag: payload.tag || 'memuer-push',
+    badge: payload.badge || '/assets/aistudio/file_000000008a5081f58e7ab2a49c1bcff7_f45f32dc.png',
+    tag: payload.tag || 'memuer-push-alert',
     data: payload.data || {},
-    requireInteraction: payload.type === 'call'
+    requireInteraction: payload.type === 'call' || !!payload.requireInteraction,
+    vibrate: [300, 150, 300]
   };
 
-  event.waitUntil(self.registration.showNotification(payload.title, options));
+  event.waitUntil(self.registration.showNotification(payload.title || 'Memuer Alert', options));
 });

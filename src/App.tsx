@@ -56,6 +56,7 @@ import { PopcornHub } from './components/popcorn/PopcornHub';
 import { PopcornLogo } from './components/PopcornLogo';
 import { MemuerLogo } from './components/MemuerLogo';
 import { NotFoundPage } from './components/NotFoundPage';
+import { registerPushSubscription, triggerTestPush, triggerAIGeneratedPush } from './lib/pushNotifications';
 
 const isKnownAppPath = (pathname: string): boolean => {
   const clean = pathname.toLowerCase().split('?')[0].split('#')[0];
@@ -3676,14 +3677,21 @@ export default function App() {
     if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').then((reg) => {
         console.log('Memuer Service Worker registered:', reg.scope);
+        if (Notification.permission === 'granted') {
+          registerPushSubscription(user?.uid).catch((err) => console.warn('Background push subscription error:', err));
+        }
       }).catch((err) => {
         console.warn('Service Worker registration failed:', err);
       });
     }
     if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission();
+      Notification.requestPermission().then((perm) => {
+        if (perm === 'granted') {
+          registerPushSubscription(user?.uid).catch((err) => console.warn('Background push subscription error:', err));
+        }
+      });
     }
-  }, []);
+  }, [user?.uid]);
 
   const sendSystemNotification = (title: string, options: { body?: string; icon?: string; tag?: string; requireInteraction?: boolean; data?: any } = {}) => {
     if (typeof window === 'undefined') return;
@@ -3739,6 +3747,26 @@ export default function App() {
             data: options.data
           });
         } catch (e) {}
+      }
+
+      // 2. Also dispatch Web Push via backend so that even if the app or browser tab is fully closed right now,
+      // the push message is delivered through the FCM / Web Push push service!
+      if (user?.uid) {
+        fetch('/api/push/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: user.uid,
+            title,
+            body: options.body || 'You have an encrypted update on Memuer',
+            icon: iconUrl,
+            tag: options.tag || 'memuer-alert',
+            data: options.data || {},
+            requireInteraction: !!options.requireInteraction
+          })
+        }).catch((err) => {
+          console.warn('Background push delivery trigger skipped:', err);
+        });
       }
     }
   };
@@ -9525,10 +9553,23 @@ export default function App() {
               onSendTestNotification={() => {
                 sendSystemNotification(isAr ? '🔔 إشعار اختباري من ميمور' : '🔔 Test Notification from Memuer', {
                   body: isAr 
-                    ? 'تنبيهات النظام والخلفية تعمل بنجاح! ستتلقى الإشعارات عند تصغير أو عدم تواجدك بالموقع.' 
-                    : 'System & background alerts are working! You will receive notifications when away or minimized.',
+                    ? 'تنبيهات النظام والخلفية تعمل بنجاح! ستتلقى الإشعارات حتى لو تم إغلاق الموقع.' 
+                    : 'System & background alerts active! You will receive notifications even when closed.',
                   tag: 'test-system-notif'
                 });
+                triggerTestPush(user?.uid, isAr ? '🔔 إشعار دفع خلفي (الموقع مغلق)' : '🔔 Background Push (Closed-App Tested)', isAr ? 'تم استلام هذا الإشعار من خادم الدفع بنجاح!' : 'Delivered via Web Push / Cloud Messaging successfully!').catch(() => {});
+              }}
+              onTriggerAIPush={async () => {
+                const prompt = isAr 
+                  ? 'أرسل تحية سريعة واشرح كيف تعمل إشعارات ميمور في الخلفية حتى عند إغلاق التطبيق.' 
+                  : 'Send a quick friendly briefing explaining how Memuer delivers push notifications in the background even when closed.';
+                const res = await triggerAIGeneratedPush(user?.uid || 'anonymous', prompt);
+                if (res.success) {
+                  setErrorMessage(isAr ? '✨ تم توليد الإشعار بالذكاء الاصطناعي وإرساله لجهازك!' : '✨ AI push generated via Gemini and delivered to your device!');
+                } else {
+                  setErrorMessage(isAr ? `خطأ: ${res.error}` : `Error: ${res.error}`);
+                }
+                setTimeout(() => setErrorMessage(null), 4000);
               }}
             />
           )}
