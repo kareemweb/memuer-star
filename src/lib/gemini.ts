@@ -1,6 +1,7 @@
 /**
- * Memuer Gemini AI Interface
- * Communicates with the server-side Gemini API proxy to ensure security and privacy.
+ * Memuer AI Interface
+ * Communicates with the server-side AI proxy powered primarily by NVIDIA NIM (and Gemini fallback)
+ * to ensure maximum security, privacy, and performance.
  */
 export async function askAI(prompt: string, history?: string): Promise<string> {
   try {
@@ -24,9 +25,9 @@ export async function askAI(prompt: string, history?: string): Promise<string> {
 
     const errText = await rawResponse.text();
     console.warn(`Server proxy returned non-OK status ${rawResponse.status}: ${errText}`);
-    return `⚠️ Could not reach Memuer Gemini service (Status ${rawResponse.status}). Please verify that your server is running and GEMINI_API_KEY is configured in Settings.`;
+    return `⚠️ Could not reach Memuer AI service (Status ${rawResponse.status}). Please verify that your server is running and NVIDIA_API_KEY is configured.`;
   } catch (err: any) {
-    console.error("Gemini server proxy request failed:", err);
-    return `⚠️ Connection error: Failed to reach the Memuer Gemini AI backend. (${err?.message || err})`;
+    console.error("AI server proxy request failed:", err);
+    return `⚠️ Connection error: Failed to reach the Memuer AI backend. (${err?.message || err})`;
   }
 }

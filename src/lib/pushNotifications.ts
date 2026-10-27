@@ -53,8 +53,30 @@ export async function registerPushSubscription(userId?: string): Promise<{ succe
       return { success: false, error: 'VAPID public key unavailable from push server.' };
     }
 
+    const convertedKey = urlBase64ToUint8Array(vapidKey);
+
+    // If a subscription already exists, ensure its applicationServerKey matches the current server VAPID key
+    if (subscription) {
+      const currentRawKey = subscription.options?.applicationServerKey;
+      let keyMismatch = false;
+      if (currentRawKey) {
+        const currentBytes = new Uint8Array(currentRawKey);
+        if (currentBytes.length !== convertedKey.length || !currentBytes.every((b, i) => b === convertedKey[i])) {
+          keyMismatch = true;
+        }
+      }
+      if (keyMismatch) {
+        console.log('Push subscription key mismatch detected. Unsubscribing stale subscription...');
+        try {
+          await subscription.unsubscribe();
+          subscription = null;
+        } catch (unsubErr) {
+          console.warn('Failed to unsubscribe stale push subscription:', unsubErr);
+        }
+      }
+    }
+
     if (!subscription) {
-      const convertedKey = urlBase64ToUint8Array(vapidKey);
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: convertedKey

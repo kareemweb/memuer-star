@@ -24,7 +24,19 @@
           }
         },
         "isHiddenFromDirectory": { "type": "boolean" },
-        "canMessageAnyone": { "type": "boolean" }
+        "canMessageAnyone": { "type": "boolean" },
+        "email": { "type": "string" },
+        "role": { "type": "string" },
+        "bannedUntil": { "type": "string" },
+        "currentPeerId": { "type": "string" },
+        "pushEndpoint": { "type": "string" },
+        "pushEnabled": { "type": "boolean" },
+        "pushUpdatedAt": { "type": "string", "format": "date-time" },
+        "bannerURL": { "type": "string" },
+        "bio": { "type": "string" },
+        "followers": { "type": "array", "items": { "type": "string" } },
+        "following": { "type": "array", "items": { "type": "string" } },
+        "postsCount": { "type": "number" }
       },
       "required": ["uid", "displayName"]
     },

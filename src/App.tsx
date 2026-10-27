@@ -4828,41 +4828,54 @@ export default function App() {
 
        // Ensure parent chat document exists before sending message
        const chatDocRef = doc(db, 'chats', activeChat.id);
-       const chatSnap = await getDoc(chatDocRef);
-       if (!chatSnap.exists()) {
-         await setDoc(chatDocRef, {
-           type: activeChat.type,
-           participants: activeChat.participants,
-           participantKeys: activeChat.participantKeys || { [user.uid]: user.publicKey || 'mock-key' },
-           createdAt: new Date().toISOString(),
-           updatedAt: new Date().toISOString()
-         });
+       try {
+         const chatSnap = await getDoc(chatDocRef);
+         if (!chatSnap.exists()) {
+           await setDoc(chatDocRef, {
+             type: activeChat.type || 'direct',
+             participants: activeChat.participants || [user.uid],
+             participantKeys: activeChat.participantKeys || { [user.uid]: user.publicKey || 'mock-key' },
+             createdAt: new Date().toISOString(),
+             updatedAt: new Date().toISOString()
+           });
+         }
+       } catch (chatDocErr) {
+         console.warn('Could not verify/create parent chat doc:', chatDocErr);
        }
 
+       const effectiveSenderId = auth.currentUser?.uid || user.uid;
        const msgData: any = {
          chatId: activeChat.id,
-         senderId: user.uid,
-         content: encryptedContent,
+         senderId: effectiveSenderId,
+         content: encryptedContent || 'Media message',
          type: 'file',
-         ...(isEncrypted ? { nonce } : {}),
          mediaUrl: url,
          mediaType: isVideo ? 'video' : 'image',
          fileMetadata: {
-           name: file.name,
-           size: file.size,
+           name: file.name || 'file',
+           size: typeof file.size === 'number' ? file.size : 0,
            mimeType: file.type || (isVideo ? 'video/mp4' : 'image/jpeg'),
            storagePath: url
          },
-         isViewOnce: isViewOnce,
+         isViewOnce: !!isViewOnce,
          viewedBy: [],
          createdAt: new Date().toISOString()
        };
 
+       if (isEncrypted && nonce) {
+         msgData.nonce = nonce;
+       }
+
        await addDoc(collection(db, `chats/${activeChat.id}/messages`), msgData);
-       await updateDoc(doc(db, 'chats', activeChat.id), {
-         lastMessage: caption || (isVideo ? '🎬 Video' : '📸 Photo'),
-         updatedAt: new Date().toISOString()
-       });
+       
+       try {
+         await updateDoc(doc(db, 'chats', activeChat.id), {
+           lastMessage: caption || (isVideo ? '🎬 Video' : '📸 Photo'),
+           updatedAt: new Date().toISOString()
+         });
+       } catch (updateErr) {
+         console.warn('Could not update parent chat lastMessage:', updateErr);
+       }
 
        URL.revokeObjectURL(pendingMedia.previewUrl);
        setPendingMedia(null);
@@ -8371,7 +8384,7 @@ export default function App() {
                       <div className={cn("space-y-1 sm:space-y-1.5 flex flex-col", isMe ? "items-end" : "items-start")}>
                         <div className="relative group/bubble flex items-center">
                           <div className={cn(
-                            "p-3 sm:p-4 transition-all text-[13px] sm:text-sm leading-relaxed relative z-10 break-all break-words overflow-hidden",
+                            "p-3 sm:p-4 transition-all text-[13px] sm:text-sm leading-relaxed relative z-10 break-words [overflow-wrap:anywhere] [word-break:normal] overflow-hidden chat-message-bubble",
                             msg.type === 'call'
                               ? "p-0 bg-transparent border-0 shadow-none backdrop-blur-none"
                               : themeName === 'liquidglass'
@@ -8450,7 +8463,7 @@ export default function App() {
                                     
                                     return (
                                       <div className="space-y-3">
-                                        <p className="break-all break-words whitespace-pre-wrap">{cleanText}</p>
+                                        <p className="break-words [overflow-wrap:anywhere] [word-break:normal] whitespace-pre-wrap">{cleanText}</p>
                                         {shortId && (
                                           <button
                                             onClick={() => {
@@ -8469,7 +8482,7 @@ export default function App() {
                                   if (decryptedContent && (decryptedContent.includes('⭐ تقييم') || decryptedContent.includes('⭐ Staff Performance Rating') || decryptedContent.includes('⭐⭐⭐⭐⭐'))) {
                                     return (
                                       <div className="space-y-2">
-                                        <p className="break-all break-words whitespace-pre-wrap font-medium">{decryptedContent}</p>
+                                        <p className="break-words [overflow-wrap:anywhere] [word-break:normal] whitespace-pre-wrap font-medium">{decryptedContent}</p>
                                         <div className="pt-2 border-t border-white/10 flex items-center gap-1.5 flex-wrap">
                                           <span className="text-[10px] text-amber-300 font-bold">
                                             {isAr ? 'اضغط لتقييم الطاقم:' : 'Tap to rate staff:'}
@@ -8498,14 +8511,14 @@ export default function App() {
                                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
                                           <span>{isAr ? 'إشعار رسمي من مركز الاتصال' : 'Official Call Center Notice'}</span>
                                         </div>
-                                        <p className="break-all break-words whitespace-pre-wrap text-xs leading-relaxed text-indigo-200/90">
+                                        <p className="break-words [overflow-wrap:anywhere] [word-break:normal] whitespace-pre-wrap text-xs leading-relaxed text-indigo-200/90">
                                           {decryptedContent}
                                         </p>
                                       </div>
                                     );
                                   }
 
-                                  return <p className="break-all break-words whitespace-pre-wrap">{decryptedContent}</p>;
+                                  return <p className="break-words [overflow-wrap:anywhere] [word-break:normal] whitespace-pre-wrap">{decryptedContent}</p>;
                                 })()}
                               </div>
                             )}
@@ -10849,145 +10862,377 @@ export default function App() {
                   </button>
                 </div>
 
-                {/* Main Body */}
-                <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
-                  {/* Left Navigation Rails - now also horizontal on mobile select */}
-                  <div className="w-full md:w-64 border-b md:border-b-0 md:border-r border-white/5 bg-black/10 flex flex-row md:flex-col p-2.5 md:p-4 gap-2 shrink-0 overflow-x-auto whitespace-nowrap md:overflow-visible">
-                    <button
-                      onClick={() => setAdminActiveTab('users')}
-                      className={cn(
-                        "flex items-center gap-3 transition-all rounded-xl py-2 px-3 sm:py-3.5 sm:px-4 text-left shrink-0",
-                        adminActiveTab === 'users' 
-                          ? "bg-white/10 text-white font-bold shadow-lg" 
-                          : "text-zinc-400 hover:text-white hover:bg-white/5"
-                      )}
-                    >
-                      <Users className="w-4 h-4 text-cyan-400 shrink-0" />
-                      <div className="text-left">
-                        <p className="text-[10px] sm:text-xs font-black uppercase tracking-wider">Account Directory</p>
-                        <p className="text-[8px] opacity-60 font-mono hidden md:block">Manage Active Users ({adminAllUsers.length})</p>
+                {/* Main Body - Robust Grid Structure */}
+                <div className="flex-1 grid grid-cols-1 md:grid-cols-[280px_1fr] min-h-0 overflow-hidden divide-y md:divide-y-0 md:divide-x divide-white/10 bg-zinc-950/60">
+                  {/* Left Column / Mobile Header Navigation */}
+                  <aside className="w-full flex flex-col min-h-0 bg-black/25">
+                    {/* Mobile View: High-Visibility, Easy-Tap Tab Deck */}
+                    <div className="block md:hidden border-b border-white/10 bg-black/40">
+                      {/* Active Tab Subtitle Indicator */}
+                      <div className="px-3.5 pt-2 pb-1 flex items-center justify-between text-[11px] font-mono">
+                        <span className="text-zinc-400 uppercase tracking-widest text-[9px] font-bold">
+                          {isAr ? 'القسم الإداري النشط' : 'Active Admin Console'}
+                        </span>
+                        <span className="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/10 text-white font-bold text-[10px]">
+                          <span className={cn(
+                            "w-1.5 h-1.5 rounded-full animate-pulse",
+                            adminActiveTab === 'users' ? 'bg-cyan-400' :
+                            adminActiveTab === 'support' ? 'bg-pink-400' :
+                            adminActiveTab === 'social' ? 'bg-amber-400' :
+                            adminActiveTab === 'audit' ? 'bg-emerald-400' :
+                            adminActiveTab === 'callcenter' ? 'bg-rose-400' :
+                            adminActiveTab === 'testers' ? 'bg-cyan-300' : 'bg-purple-400'
+                          )} />
+                          {adminActiveTab === 'users' ? (isAr ? 'دليل الحسابات' : 'Accounts') :
+                           adminActiveTab === 'support' ? (isAr ? 'تذاكر الدعم' : 'Support Tickets') :
+                           adminActiveTab === 'social' ? (isAr ? 'إشراف المحتوى' : 'Social+ Moderation') :
+                           adminActiveTab === 'audit' ? (isAr ? 'سجل المحذوفات' : 'Audit Log') :
+                           adminActiveTab === 'callcenter' ? (isAr ? 'مركز الاتصال' : 'Call Center') :
+                           adminActiveTab === 'maintenance' ? (isAr ? 'محرك السياسات' : 'Policy Engine') :
+                           (isAr ? 'مركز المختبرين' : 'Beta Testers')}
+                        </span>
                       </div>
-                    </button>
 
-                    <button
-                      onClick={() => setAdminActiveTab('support')}
-                      className={cn(
-                        "flex items-center gap-3 transition-all rounded-xl py-2 px-3 sm:py-3.5 sm:px-4 text-left shrink-0",
-                        adminActiveTab === 'support' 
-                          ? "bg-white/10 text-white font-bold shadow-lg" 
-                          : "text-zinc-400 hover:text-white hover:bg-white/5"
-                      )}
-                    >
-                      <Mail className="w-4 h-4 text-pink-400 shrink-0" />
-                      <div className="text-left">
-                        <p className="text-[10px] sm:text-xs font-black uppercase tracking-wider">Support Directory</p>
-                        <p className="text-[8px] opacity-60 font-mono hidden md:block">In-App Contact Tickets ({adminContactMessages.length})</p>
-                      </div>
-                    </button>
+                      {/* Touch-Friendly Horizontal Carousel with Solid Elevated Cards */}
+                      <div className="flex items-center gap-2 p-2.5 overflow-x-auto scroll-smooth snap-x snap-mandatory no-scrollbar">
+                        <button
+                          type="button"
+                          onClick={() => setAdminActiveTab('users')}
+                          className={cn(
+                            "min-h-[48px] px-3 py-2 rounded-xl flex items-center gap-2.5 shrink-0 snap-start border text-left transition-all active:scale-95 cursor-pointer select-none",
+                            adminActiveTab === 'users'
+                              ? "bg-gradient-to-r from-cyan-500/25 to-blue-600/35 border-cyan-400/80 text-white shadow-lg shadow-cyan-500/20 ring-1 ring-cyan-400/50"
+                              : "bg-zinc-900/90 hover:bg-zinc-800 border-white/15 text-zinc-300"
+                          )}
+                        >
+                          <div className={cn(
+                            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                            adminActiveTab === 'users' ? "bg-cyan-500/30 border-cyan-400/50 text-cyan-300" : "bg-white/5 border-white/10 text-cyan-400"
+                          )}>
+                            <Users className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black uppercase tracking-wider leading-tight">{isAr ? 'الحسابات' : 'Accounts'}</p>
+                            <span className="text-[9px] font-mono opacity-70">({adminAllUsers.length})</span>
+                          </div>
+                        </button>
 
-                    <button
-                      onClick={() => setAdminActiveTab('social')}
-                      className={cn(
-                        "flex items-center gap-3 transition-all rounded-xl py-2 px-3 sm:py-3.5 sm:px-4 text-left shrink-0",
-                        adminActiveTab === 'social' 
-                          ? "bg-amber-500/10 text-white font-bold shadow-lg border border-amber-500/20" 
-                          : "text-zinc-400 hover:text-white hover:bg-white/5"
-                      )}
-                    >
-                      <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 animate-pulse" />
-                      <div className="text-left">
-                        <p className="text-[10px] sm:text-xs font-black uppercase tracking-wider">Social+ Moderation</p>
-                        <p className="text-[8px] opacity-60 font-mono hidden md:block">Active Posts & m shorts</p>
-                      </div>
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => setAdminActiveTab('support')}
+                          className={cn(
+                            "min-h-[48px] px-3 py-2 rounded-xl flex items-center gap-2.5 shrink-0 snap-start border text-left transition-all active:scale-95 cursor-pointer select-none",
+                            adminActiveTab === 'support'
+                              ? "bg-gradient-to-r from-pink-500/25 to-rose-600/35 border-pink-400/80 text-white shadow-lg shadow-pink-500/20 ring-1 ring-pink-400/50"
+                              : "bg-zinc-900/90 hover:bg-zinc-800 border-white/15 text-zinc-300"
+                          )}
+                        >
+                          <div className={cn(
+                            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                            adminActiveTab === 'support' ? "bg-pink-500/30 border-pink-400/50 text-pink-300" : "bg-white/5 border-white/10 text-pink-400"
+                          )}>
+                            <Mail className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black uppercase tracking-wider leading-tight">{isAr ? 'الدعم' : 'Support'}</p>
+                            <span className="text-[9px] font-mono opacity-70">({adminContactMessages.length})</span>
+                          </div>
+                        </button>
 
-                    <button
-                      onClick={() => setAdminActiveTab('audit')}
-                      className={cn(
-                        "flex items-center gap-3 transition-all rounded-xl py-2 px-3 sm:py-3.5 sm:px-4 text-left shrink-0",
-                        adminActiveTab === 'audit' 
-                          ? "bg-emerald-500/10 text-white font-bold shadow-lg border border-emerald-500/20" 
-                          : "text-zinc-400 hover:text-white hover:bg-white/5"
-                      )}
-                    >
-                      <History className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <div className="text-left">
-                        <p className="text-[10px] sm:text-xs font-black uppercase tracking-wider">Moderation Log</p>
-                        <p className="text-[8px] opacity-60 font-mono hidden md:block">Removed items history ({adminAuditLogs.length})</p>
-                      </div>
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => setAdminActiveTab('social')}
+                          className={cn(
+                            "min-h-[48px] px-3 py-2 rounded-xl flex items-center gap-2.5 shrink-0 snap-start border text-left transition-all active:scale-95 cursor-pointer select-none",
+                            adminActiveTab === 'social'
+                              ? "bg-gradient-to-r from-amber-500/25 to-orange-600/35 border-amber-400/80 text-white shadow-lg shadow-amber-500/20 ring-1 ring-amber-400/50"
+                              : "bg-zinc-900/90 hover:bg-zinc-800 border-white/15 text-zinc-300"
+                          )}
+                        >
+                          <div className={cn(
+                            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                            adminActiveTab === 'social' ? "bg-amber-500/30 border-amber-400/50 text-amber-300" : "bg-white/5 border-white/10 text-amber-400"
+                          )}>
+                            <ShieldAlert className="w-4 h-4 animate-pulse" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black uppercase tracking-wider leading-tight">Social+</p>
+                            <span className="text-[9px] font-mono opacity-70">{isAr ? 'إشراف' : 'Mod'}</span>
+                          </div>
+                        </button>
 
-                    <button
-                      onClick={() => setAdminActiveTab('callcenter')}
-                      className={cn(
-                        "flex items-center gap-3 transition-all rounded-xl py-2 px-3 sm:py-3.5 sm:px-4 text-left shrink-0",
-                        adminActiveTab === 'callcenter' 
-                          ? "bg-rose-500/20 text-white font-bold shadow-lg border border-rose-500/30" 
-                          : "text-zinc-400 hover:text-white hover:bg-white/5"
-                      )}
-                    >
-                      <Headphones className="w-4 h-4 text-rose-400 shrink-0 animate-pulse" />
-                      <div className="text-left">
-                        <p className="text-[10px] sm:text-xs font-black uppercase tracking-wider">Call Center</p>
-                        <p className="text-[8px] opacity-60 font-mono hidden md:block">memuer-call center Line</p>
-                      </div>
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => setAdminActiveTab('audit')}
+                          className={cn(
+                            "min-h-[48px] px-3 py-2 rounded-xl flex items-center gap-2.5 shrink-0 snap-start border text-left transition-all active:scale-95 cursor-pointer select-none",
+                            adminActiveTab === 'audit'
+                              ? "bg-gradient-to-r from-emerald-500/25 to-teal-600/35 border-emerald-400/80 text-white shadow-lg shadow-emerald-500/20 ring-1 ring-emerald-400/50"
+                              : "bg-zinc-900/90 hover:bg-zinc-800 border-white/15 text-zinc-300"
+                          )}
+                        >
+                          <div className={cn(
+                            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                            adminActiveTab === 'audit' ? "bg-emerald-500/30 border-emerald-400/50 text-emerald-300" : "bg-white/5 border-white/10 text-emerald-400"
+                          )}>
+                            <History className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black uppercase tracking-wider leading-tight">{isAr ? 'سجل الإشراف' : 'Audit Log'}</p>
+                            <span className="text-[9px] font-mono opacity-70">({adminAuditLogs.length})</span>
+                          </div>
+                        </button>
 
-                    {isUserOwnerMe && (
-                      <button
-                        onClick={() => setAdminActiveTab('maintenance')}
-                        className={cn(
-                          "flex items-center gap-3 transition-all rounded-xl py-2 px-3 sm:py-3.5 sm:px-4 text-left shrink-0",
-                          adminActiveTab === 'maintenance' 
-                            ? "bg-white/10 text-white font-bold shadow-lg" 
-                            : "text-zinc-400 hover:text-white hover:bg-white/5"
+                        <button
+                          type="button"
+                          onClick={() => setAdminActiveTab('callcenter')}
+                          className={cn(
+                            "min-h-[48px] px-3 py-2 rounded-xl flex items-center gap-2.5 shrink-0 snap-start border text-left transition-all active:scale-95 cursor-pointer select-none",
+                            adminActiveTab === 'callcenter'
+                              ? "bg-gradient-to-r from-rose-500/25 to-red-600/35 border-rose-400/80 text-white shadow-lg shadow-rose-500/20 ring-1 ring-rose-400/50"
+                              : "bg-zinc-900/90 hover:bg-zinc-800 border-white/15 text-zinc-300"
+                          )}
+                        >
+                          <div className={cn(
+                            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                            adminActiveTab === 'callcenter' ? "bg-rose-500/30 border-rose-400/50 text-rose-300" : "bg-white/5 border-white/10 text-rose-400"
+                          )}>
+                            <Headphones className="w-4 h-4 animate-pulse" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-black uppercase tracking-wider leading-tight">{isAr ? 'مركز الاتصال' : 'Call Center'}</p>
+                            <span className="text-[9px] font-mono text-rose-400 font-bold">Line</span>
+                          </div>
+                        </button>
+
+                        {isUserOwnerMe && (
+                          <button
+                            type="button"
+                            onClick={() => setAdminActiveTab('maintenance')}
+                            className={cn(
+                              "min-h-[48px] px-3 py-2 rounded-xl flex items-center gap-2.5 shrink-0 snap-start border text-left transition-all active:scale-95 cursor-pointer select-none",
+                              adminActiveTab === 'maintenance'
+                                ? "bg-gradient-to-r from-purple-500/25 to-fuchsia-600/35 border-purple-400/80 text-white shadow-lg shadow-purple-500/20 ring-1 ring-purple-400/50"
+                                : "bg-zinc-900/90 hover:bg-zinc-800 border-white/15 text-zinc-300"
+                            )}
+                          >
+                            <div className={cn(
+                              "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                              adminActiveTab === 'maintenance' ? "bg-purple-500/30 border-purple-400/50 text-purple-300" : "bg-white/5 border-white/10 text-purple-400"
+                            )}>
+                              <Wrench className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <p className="text-xs font-black uppercase tracking-wider leading-tight">{isAr ? 'السياسات' : 'Policy Engine'}</p>
+                              <span className="text-[9px] font-mono opacity-70">Ops</span>
+                            </div>
+                          </button>
                         )}
-                      >
-                        <Wrench className="w-4 h-4 text-pink-400 shrink-0" />
-                        <div className="text-left">
-                          <p className="text-[10px] sm:text-xs font-black uppercase tracking-wider">Policy Engine</p>
-                          <p className="text-[8px] opacity-60 font-mono hidden md:block">Maintenance & AI Controls</p>
-                        </div>
-                      </button>
-                    )}
 
-                    {isHeadOwnerMe && (
-                      <button
-                        onClick={() => setAdminActiveTab('testers')}
-                        className={cn(
-                          "flex items-center gap-3 transition-all rounded-xl py-2 px-3 sm:py-3.5 sm:px-4 text-left shrink-0",
-                          adminActiveTab === 'testers' 
-                            ? "bg-cyan-500/20 text-white font-bold shadow-lg border border-cyan-400/40" 
-                            : "text-zinc-400 hover:text-white hover:bg-white/5"
+                        {isHeadOwnerMe && (
+                          <button
+                            type="button"
+                            onClick={() => setAdminActiveTab('testers')}
+                            className={cn(
+                              "min-h-[48px] px-3 py-2 rounded-xl flex items-center gap-2.5 shrink-0 snap-start border text-left transition-all active:scale-95 cursor-pointer select-none",
+                              adminActiveTab === 'testers'
+                                ? "bg-gradient-to-r from-cyan-500/25 to-sky-600/35 border-cyan-400/80 text-white shadow-lg shadow-cyan-500/20 ring-1 ring-cyan-400/50"
+                                : "bg-zinc-900/90 hover:bg-zinc-800 border-white/15 text-zinc-300"
+                            )}
+                          >
+                            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0">
+                              <BlueLogoBadge size={22} className="rounded-md" />
+                            </div>
+                            <div>
+                              <p className="text-xs font-black uppercase tracking-wider text-cyan-300 leading-tight">Beta Hub</p>
+                              <span className="text-[9px] font-mono opacity-70">VIP</span>
+                            </div>
+                          </button>
                         )}
-                      >
-                        <BlueLogoBadge size={20} className="rounded-[6px]" />
-                        <div className="text-left">
-                          <p className="text-[10px] sm:text-xs font-black uppercase tracking-wider text-cyan-300">Beta Testers Hub</p>
-                          <p className="text-[8px] opacity-60 font-mono hidden md:block">Update Messages & Feedback</p>
-                        </div>
-                      </button>
-                    )}
-
-                    {/* Meta stats display */}
-                    <div className="hidden md:block mt-auto bg-black/20 border border-white/5 p-4 rounded-2xl space-y-3 font-mono text-[9px] text-zinc-500">
-                      <div>
-                        <p className="font-extrabold uppercase text-zinc-400">Security State</p>
-                        <p className="text-green-400">AES-256 E2EE Active</p>
-                      </div>
-                      <div>
-                        <p className="font-extrabold uppercase text-zinc-400">Database Engine</p>
-                        <p>Google Cloud Firestore</p>
-                      </div>
-                      <div>
-                        <p className="font-extrabold uppercase text-zinc-400">Operator Identity</p>
-                        <p className="text-zinc-300 truncate">{user?.displayName}</p>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Right Tab Content View */}
-                  <div className="flex-1 flex flex-col p-3 sm:p-6 overflow-hidden">
+                    {/* Desktop View: Left Vertical Navigation Rail */}
+                    <div className="hidden md:flex flex-col p-4 gap-2 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                      <div className="text-[9px] font-mono uppercase tracking-widest text-zinc-500 px-3 py-1 font-bold">
+                        {isAr ? 'العمليات الأساسية' : 'Core Modules'}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => setAdminActiveTab('users')}
+                        className={cn(
+                          "flex items-center gap-3 transition-all rounded-xl py-3 px-3.5 text-left shrink-0 cursor-pointer border select-none",
+                          adminActiveTab === 'users' 
+                            ? "bg-gradient-to-r from-cyan-500/20 to-blue-600/25 border-cyan-400/50 text-white font-bold shadow-lg shadow-cyan-500/10" 
+                            : "bg-white/[0.02] border-transparent text-zinc-400 hover:text-white hover:bg-white/5"
+                        )}
+                      >
+                        <div className={cn(
+                          "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                          adminActiveTab === 'users' ? "bg-cyan-500/20 border-cyan-400/40 text-cyan-300" : "bg-white/5 border-white/10 text-cyan-400"
+                        )}>
+                          <Users className="w-4 h-4" />
+                        </div>
+                        <div className="text-left min-w-0 flex-1">
+                          <p className="text-xs font-black uppercase tracking-wider truncate">Account Directory</p>
+                          <p className="text-[9px] opacity-60 font-mono truncate">Manage Active Users ({adminAllUsers.length})</p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setAdminActiveTab('support')}
+                        className={cn(
+                          "flex items-center gap-3 transition-all rounded-xl py-3 px-3.5 text-left shrink-0 cursor-pointer border select-none",
+                          adminActiveTab === 'support' 
+                            ? "bg-gradient-to-r from-pink-500/20 to-rose-600/25 border-pink-400/50 text-white font-bold shadow-lg shadow-pink-500/10" 
+                            : "bg-white/[0.02] border-transparent text-zinc-400 hover:text-white hover:bg-white/5"
+                        )}
+                      >
+                        <div className={cn(
+                          "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                          adminActiveTab === 'support' ? "bg-pink-500/20 border-pink-400/40 text-pink-300" : "bg-white/5 border-white/10 text-pink-400"
+                        )}>
+                          <Mail className="w-4 h-4" />
+                        </div>
+                        <div className="text-left min-w-0 flex-1">
+                          <p className="text-xs font-black uppercase tracking-wider truncate">Support Directory</p>
+                          <p className="text-[9px] opacity-60 font-mono truncate">Contact Tickets ({adminContactMessages.length})</p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setAdminActiveTab('social')}
+                        className={cn(
+                          "flex items-center gap-3 transition-all rounded-xl py-3 px-3.5 text-left shrink-0 cursor-pointer border select-none",
+                          adminActiveTab === 'social' 
+                            ? "bg-gradient-to-r from-amber-500/20 to-orange-600/25 border-amber-400/50 text-white font-bold shadow-lg shadow-amber-500/10" 
+                            : "bg-white/[0.02] border-transparent text-zinc-400 hover:text-white hover:bg-white/5"
+                        )}
+                      >
+                        <div className={cn(
+                          "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                          adminActiveTab === 'social' ? "bg-amber-500/20 border-amber-400/40 text-amber-300" : "bg-white/5 border-white/10 text-amber-400"
+                        )}>
+                          <ShieldAlert className="w-4 h-4 animate-pulse" />
+                        </div>
+                        <div className="text-left min-w-0 flex-1">
+                          <p className="text-xs font-black uppercase tracking-wider truncate">Social+ Moderation</p>
+                          <p className="text-[9px] opacity-60 font-mono truncate">Active Posts & m shorts</p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setAdminActiveTab('audit')}
+                        className={cn(
+                          "flex items-center gap-3 transition-all rounded-xl py-3 px-3.5 text-left shrink-0 cursor-pointer border select-none",
+                          adminActiveTab === 'audit' 
+                            ? "bg-gradient-to-r from-emerald-500/20 to-teal-600/25 border-emerald-400/50 text-white font-bold shadow-lg shadow-emerald-500/10" 
+                            : "bg-white/[0.02] border-transparent text-zinc-400 hover:text-white hover:bg-white/5"
+                        )}
+                      >
+                        <div className={cn(
+                          "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                          adminActiveTab === 'audit' ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-300" : "bg-white/5 border-white/10 text-emerald-400"
+                        )}>
+                          <History className="w-4 h-4" />
+                        </div>
+                        <div className="text-left min-w-0 flex-1">
+                          <p className="text-xs font-black uppercase tracking-wider truncate">Moderation Log</p>
+                          <p className="text-[9px] opacity-60 font-mono truncate">Audit history ({adminAuditLogs.length})</p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setAdminActiveTab('callcenter')}
+                        className={cn(
+                          "flex items-center gap-3 transition-all rounded-xl py-3 px-3.5 text-left shrink-0 cursor-pointer border select-none",
+                          adminActiveTab === 'callcenter' 
+                            ? "bg-gradient-to-r from-rose-500/20 to-red-600/25 border-rose-400/50 text-white font-bold shadow-lg shadow-rose-500/10" 
+                            : "bg-white/[0.02] border-transparent text-zinc-400 hover:text-white hover:bg-white/5"
+                        )}
+                      >
+                        <div className={cn(
+                          "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                          adminActiveTab === 'callcenter' ? "bg-rose-500/20 border-rose-400/40 text-rose-300" : "bg-white/5 border-white/10 text-rose-400"
+                        )}>
+                          <Headphones className="w-4 h-4 animate-pulse" />
+                        </div>
+                        <div className="text-left min-w-0 flex-1">
+                          <p className="text-xs font-black uppercase tracking-wider truncate">Call Center</p>
+                          <p className="text-[9px] opacity-60 font-mono truncate">memuer-call center Line</p>
+                        </div>
+                      </button>
+
+                      {isUserOwnerMe && (
+                        <button
+                          type="button"
+                          onClick={() => setAdminActiveTab('maintenance')}
+                          className={cn(
+                            "flex items-center gap-3 transition-all rounded-xl py-3 px-3.5 text-left shrink-0 cursor-pointer border select-none",
+                            adminActiveTab === 'maintenance' 
+                              ? "bg-gradient-to-r from-purple-500/20 to-fuchsia-600/25 border-purple-400/50 text-white font-bold shadow-lg shadow-purple-500/10" 
+                              : "bg-white/[0.02] border-transparent text-zinc-400 hover:text-white hover:bg-white/5"
+                          )}
+                        >
+                          <div className={cn(
+                            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
+                            adminActiveTab === 'maintenance' ? "bg-purple-500/20 border-purple-400/40 text-purple-300" : "bg-white/5 border-white/10 text-purple-400"
+                          )}>
+                            <Wrench className="w-4 h-4" />
+                          </div>
+                          <div className="text-left min-w-0 flex-1">
+                            <p className="text-xs font-black uppercase tracking-wider truncate">Policy Engine</p>
+                            <p className="text-[9px] opacity-60 font-mono truncate">Maintenance & AI Controls</p>
+                          </div>
+                        </button>
+                      )}
+
+                      {isHeadOwnerMe && (
+                        <button
+                          type="button"
+                          onClick={() => setAdminActiveTab('testers')}
+                          className={cn(
+                            "flex items-center gap-3 transition-all rounded-xl py-3 px-3.5 text-left shrink-0 cursor-pointer border select-none",
+                            adminActiveTab === 'testers' 
+                              ? "bg-gradient-to-r from-cyan-500/20 to-sky-600/25 border-cyan-400/50 text-white font-bold shadow-lg shadow-cyan-500/10" 
+                              : "bg-white/[0.02] border-transparent text-zinc-400 hover:text-white hover:bg-white/5"
+                          )}
+                        >
+                          <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0">
+                            <BlueLogoBadge size={22} className="rounded-md" />
+                          </div>
+                          <div className="text-left min-w-0 flex-1">
+                            <p className="text-xs font-black uppercase tracking-wider text-cyan-300 truncate">Beta Testers Hub</p>
+                            <p className="text-[9px] opacity-60 font-mono truncate">Update Messages & Feedback</p>
+                          </div>
+                        </button>
+                      )}
+
+                      {/* Meta stats display */}
+                      <div className="mt-auto bg-black/30 border border-white/5 p-3.5 rounded-2xl space-y-2.5 font-mono text-[9px] text-zinc-500">
+                        <div>
+                          <p className="font-extrabold uppercase text-zinc-400">Security State</p>
+                          <p className="text-emerald-400 font-bold">AES-256 E2EE Active</p>
+                        </div>
+                        <div>
+                          <p className="font-extrabold uppercase text-zinc-400">Database Engine</p>
+                          <p>Google Cloud Firestore</p>
+                        </div>
+                        <div>
+                          <p className="font-extrabold uppercase text-zinc-400">Operator Identity</p>
+                          <p className="text-zinc-300 truncate">{user?.displayName}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </aside>
+
+                  {/* Right Tab Content View (Grid Col 2) */}
+                  <main className="flex-1 min-h-0 flex flex-col p-3 sm:p-6 overflow-hidden bg-zinc-900/40">
                     {adminActiveTab === 'testers' ? (
                       <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
                         <TesterAdminSection
@@ -12408,7 +12653,7 @@ export default function App() {
                         </div>
                       </div>
                     )}
-                  </div>
+                  </main>
                 </div>
               </motion.div>
             </motion.div>

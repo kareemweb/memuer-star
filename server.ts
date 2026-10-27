@@ -62,100 +62,182 @@ function persistSubscriptions() {
   }
 }
 
-if (!process.env.ZHIPU_API_KEY && fs.existsSync('.env.example')) {
-  try {
-    const envExample = dotenv.parse(fs.readFileSync('.env.example'));
-    if (envExample.ZHIPU_API_KEY) {
-      process.env.ZHIPU_API_KEY = envExample.ZHIPU_API_KEY;
-    }
-  } catch (e) {
-    // Ignore fallback parse error
-  }
-}
+const DEFAULT_NVIDIA_API_KEY = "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";
 
-function getZhipuApiKey(): string {
-  let apiKey = (process.env.ZHIPU_API_KEY || process.env.VITE_ZHIPU_API_KEY || 'fc9ab9433f114b4a9738806c5a9799af.3EBq8E0Gpxhvqsbbso8_sse5').trim().replace(/^["']|["']$/g, '');
-  if ((!apiKey || apiKey.startsWith('AQ.')) && fs.existsSync('.env')) {
+function getNvidiaApiKey(): string {
+  let apiKey = (
+    process.env.NVIDIA_API_KEY ||
+    process.env.NV_API_KEY ||
+    process.env.NVIDIA_NIM_API_KEY ||
+    process.env.VITE_NVIDIA_API_KEY ||
+    ""
+  ).trim().replace(/^["']|["']$/g, '');
+
+  if (!apiKey && fs.existsSync('.env')) {
     try {
       const envParsed = dotenv.parse(fs.readFileSync('.env'));
-      if (envParsed.ZHIPU_API_KEY) {
-        apiKey = envParsed.ZHIPU_API_KEY.trim().replace(/^["']|["']$/g, '');
-      }
+      apiKey = (envParsed.NVIDIA_API_KEY || envParsed.NV_API_KEY || envParsed.NVIDIA_NIM_API_KEY || "").trim().replace(/^["']|["']$/g, '');
     } catch {}
   }
-  if ((!apiKey || apiKey.startsWith('AQ.')) && fs.existsSync('.env.example')) {
+  if (!apiKey && fs.existsSync('.env.example')) {
     try {
       const envExample = dotenv.parse(fs.readFileSync('.env.example'));
-      if (envExample.ZHIPU_API_KEY) {
-        apiKey = envExample.ZHIPU_API_KEY.trim().replace(/^["']|["']$/g, '');
-      }
+      apiKey = (envExample.NVIDIA_API_KEY || envExample.NV_API_KEY || envExample.NVIDIA_NIM_API_KEY || "").trim().replace(/^["']|["']$/g, '');
     } catch {}
   }
-  return apiKey || 'fc9ab9433f114b4a9738806c5a9799af.3EBq8E0Gpxhvqsbbso8_sse5';
+  return apiKey || DEFAULT_NVIDIA_API_KEY;
 }
+
+function isArabicQuery(text: string): boolean {
+  return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(text || '');
+}
+
+const MEMUER_AI_KNOWLEDGE = `You are Memuer AI (مساعد ميمور الذكي), the native intelligent companion integrated into Memuer (an advanced, end-to-end encrypted messaging, voice/video calling, and social platform).
+
+CRITICAL LANGUAGE RULE (STRICT MANDATE - NEVER VIOLATE):
+- If the user writes in Arabic: You MUST respond 100% in Arabic only. Do NOT output any English words, English greetings, or bilingual sign-offs (e.g. NEVER add "How can I assist you today?" or English text to an Arabic response).
+- If the user writes in English: You MUST respond 100% in English only. Do NOT output any Arabic sentences or bilingual Arabic text.
+- If the user explicitly asks in another language (e.g. French, Spanish): Respond exclusively in that requested language.
+- NEVER mix Arabic and English in the same reply (do NOT talk in both languages at once). Choose the one matching the user's latest query.
+
+COMPREHENSIVE KNOWLEDGE ABOUT MEMUER:
+1. WHAT IS MEMUER:
+   - A next-generation, private, and secure platform combining end-to-end encrypted (E2EE) messaging, peer-to-peer HD audio/video calls, and social discovery (Memuer Social+).
+   - Designed for zero-knowledge privacy: private keys never leave the user's device.
+
+2. HOW TO LOG OUT (تسجيل الخروج):
+   - In English:
+     1. Click or tap the "Settings" icon (gear ⚙️ icon in the top header or sidebar).
+     2. In the Settings window, scroll down to the bottom of the account section.
+     3. Tap the red "Log Out" button to terminate the session and clear local keys.
+     4. Alternatively, tap the Log Out icon (door with exit arrow) located in the upper navigation bar.
+   - In Arabic:
+     1. اضغط على أيقونة الإعدادات (رمز الترس ⚙️ في الشريط العلوي أو القائمة الجانبية).
+     2. في نافذة الإعدادات، مرر للأسفل حتى نهاية قسم الحساب.
+     3. اضغط على الزر الأحمر "تسجيل الخروج" (Log Out) لإنهاء جلستك ومسح المفاتيح بأمان.
+     4. يمكنك أيضاً الضغط مباشرة على أيقونة الخروج (رمز الباب وسهم الخروج) الموجودة في شريط التنقل العلوي.
+
+3. MESSAGING & CHAT FEATURES:
+   - End-to-End Encryption: All messages and voice notes use TweetNaCl / ECDH-256 asymmetric and symmetric cryptography.
+   - View-Once Media: Tap the "1" icon on attachments to send self-destructing photos or videos that burn after being opened once.
+   - Disappearing Messages: Can be enabled per chat (24 hours, 7 days, 30 days) from the chat header menu.
+   - Voice Notes: Record and stream voice notes with a built-in wave player and playback speed controls.
+   - In-Chat Polls: Create interactive multiple-choice polls inside direct or group chats.
+   - Scheduled Messages: Send messages scheduled for a future time.
+   - In-Chat Media Vault: A secret, password-protected vault to lock sensitive media inside the session.
+   - Memuer AI Mention: Mentioning @memuer or @ai in any chat invokes your assistance in real-time.
+
+4. VOICE & VIDEO CALLING:
+   - High-definition WebRTC peer-to-peer encrypted voice and video calling.
+   - Features: Camera toggle, microphone mute, screen sharing, speaker switching, and call duration logs.
+   - Call History: View incoming, outgoing, and missed calls with one-tap redial.
+
+5. 24/7 CALL CENTER & LIVE CUSTOMER SUPPORT:
+   - Users can dial the built-in Call Center or message @memuer-support for live help, reporting bugs, or reporting abusive accounts.
+   - Supports Interactive Voice Response (IVR) with automated language selection (Press 1 for Arabic, 2 for English).
+   - Users can rate customer service staff from 1 to 5 stars.
+
+6. MEMUER SOCIAL+:
+   - A privacy-respecting community feed to discover public posts, video shorts ("m shorts"), 24-hour stories, and curated playlists.
+   - Users can share shorts or posts directly into private chats using deep links.
+
+7. PRIVACY, SECURITY & LOCK CONTROLS:
+   - App Lock: Set a secret PIN code or visual pattern lock screen with auto-lock timer options (Immediately, 1m, 5m, or Never).
+   - Directory Privacy: Choose whether your profile appears in the public user directory or restrict incoming messages to contacts only.
+
+8. THEMES & MEMUER LITE MODE:
+   - Themes: CyberStars (3D dynamic starfield), Liquid Glass (modern luminous bubbles), Luxury Gold, and Dark.
+   - Memuer Lite Mode: Navigate to '/lite' to activate ultra-fast, low-bandwidth mode without animations, perfect for older phones or saving battery.
+
+TONE & STYLE:
+- Be helpful, polite, concise, and articulate.
+- Provide clear step-by-step guidance whenever users ask how to do something in Memuer.
+- Strictly adhere to the single-language matching rule.`;
 
 function generateSmartFallbackAI(prompt: string): string {
+  const isArabic = isArabicQuery(prompt);
   const lower = (prompt || '').toLowerCase();
-  if (lower.includes('arabic') || lower.includes('عربي') || lower.includes('مرحبا') || lower.includes('السلام')) {
-    return "أهلاً بك! أنا مساعد ميمور الذكي والمؤمن بالكامل. كيف يمكنني مساعدتك اليوم في الاتصالات المشفرة أو الدردشة أو الفيديوهات؟";
+
+  if (isArabic) {
+    if (lower.includes('خروج') || lower.includes('تسجيل خروج') || lower.includes('اخرج') || lower.includes('logout')) {
+      return "لتسجيل الخروج من ميمور:\n1. اضغط على أيقونة الإعدادات (رمز الترس ⚙️ في الشريط العلوي أو القائمة الجانبية).\n2. مرر لأسفل حتى نهاية قسم الحساب.\n3. اضغط على الزر الأحمر \"تسجيل الخروج\" (Log Out).\nأو يمكنك الضغط على أيقونة الخروج مباشرة في شريط التنقل العلوي.";
+    }
+    if (lower.includes('ميمور') || lower.includes('عن التطبيق') || lower.includes('ما هو') || lower.includes('من أنت')) {
+      return "أنا مساعد ميمور الذكي (Memuer AI). ميمور هي منصة اتصالات وتواصل اجتماعي مشفرة بالكامل من طرف إلى طرف (E2EE) توفر مراسلة فورية، مكالمات فيديو وصوتية عالية الدقة، رسائل ذاتية الإتلاف، وخاصية Memuer Social+ لمشاركة المنشورات والفيديوهات القصيرة.";
+    }
+    return "أهلاً بك! أنا مساعد ميمور الذكي (Memuer AI). كيف يمكنني مساعدتك اليوم بخصوص ميزات التطبيق أو التشفير أو الحساب؟";
   }
-  if (lower.includes('hello') || lower.includes('hi') || lower.includes('hey')) {
-    return "Hello! I am Memuer AI, your secure companion integrated into Memuer end-to-end encrypted messaging and video platform. How can I assist you today?";
+
+  // English fallback
+  if (lower.includes('logout') || lower.includes('log out') || lower.includes('sign out') || lower.includes('signout') || lower.includes('exit')) {
+    return "To log out of Memuer:\n1. Click or tap the Settings icon (gear ⚙️ in the top header or sidebar).\n2. Scroll down to the bottom of the Account section.\n3. Tap the red 'Log Out' button.\nAlternatively, tap the Log Out icon (door with exit arrow) in the top navigation bar.";
   }
-  if (lower.includes('encryption') || lower.includes('security') || lower.includes('vault')) {
-    return "Memuer uses end-to-end cryptographic encryption (ECDH-256 / SHA-512) ensuring absolute privacy. Your messages and media packets are fully secured across sessions.";
+  if (lower.includes('about') || lower.includes('what is memuer') || lower.includes('memuer') || lower.includes('who are you')) {
+    return "I am Memuer AI. Memuer is an advanced, end-to-end encrypted platform for private messaging, HD voice/video calls, self-destructing media, 24/7 call center support, and Memuer Social+ discovery.";
   }
-  return `I have processed your query securely through Memuer AI: "${prompt}". All encrypted channels and communications are operating at peak efficiency. Let me know if you need any further assistance!`;
+  return "Hello! I am Memuer AI, your private and secure companion integrated into Memuer. How can I assist you with the platform today?";
 }
 
-async function askAIServer(prompt: string, history?: string): Promise<string> {
-  try {
-    const apiKey = getZhipuApiKey();
-    if (!apiKey) {
-      return generateSmartFallbackAI(prompt);
-    }
-
-    const systemInstruction = `You are Memuer AI, an advanced, private, and secure AI companion integrated into Memuer (an end-to-end encrypted messaging, video, and social platform).
-You are helpful, concise, thoughtful, and articulate.
-You fluently assist in both Arabic and English.
-Respect user confidentiality, do not leak private cryptographic keys, and always provide clear, accurate responses.`;
-
-    const messages: Array<{ role: string; content: string }> = [
-      { role: "system", content: systemInstruction }
-    ];
-
-    if (history) {
-      messages.push({ role: "user", content: `Chat History:\n${history}\n\nUser: ${prompt}` });
-    } else {
-      messages.push({ role: "user", content: prompt });
-    }
-
-    const response = await fetch("https://open.bigmodel.cn/api/paas/v4/chat/completions", {
-      method: "POST",
-      headers: {
-        "Authorization": `Bearer ${apiKey}`,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        model: "glm-4-flash",
-        messages,
-        temperature: 0.7
-      })
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      console.log("Zhipu AI API error response:", errText);
-      return `⚠️ Zhipu AI API Error (${response.status}): ${errText}`;
-    }
-
-    const data = await response.json() as any;
-    const outputText = data?.choices?.[0]?.message?.content;
-    return outputText || "No response generated by Zhipu AI.";
-  } catch (error: any) {
-    console.error("Zhipu AI API call exception:", error?.message || error);
-    return `⚠️ Zhipu AI request failed: ${error?.message || error}`;
+async function generateNvidiaAIResponse(prompt: string, history?: string): Promise<string> {
+  const apiKey = getNvidiaApiKey();
+  if (!apiKey) {
+    throw new Error("No NVIDIA API key configured");
   }
+
+  const isArabic = isArabicQuery(prompt);
+  const languageDirective = isArabic
+    ? "MANDATORY LANGUAGE DIRECTIVE: The user wrote in Arabic. You MUST respond 100% in Arabic only. Strictly DO NOT output any English words, English greetings, or bilingual sign-offs (e.g., do NOT write 'How can I assist you today?')."
+    : "MANDATORY LANGUAGE DIRECTIVE: The user wrote in English. You MUST respond 100% in English only. Strictly DO NOT output any Arabic sentences or bilingual text.";
+
+  const messages: Array<{ role: string; content: string }> = [
+    { role: "system", content: `${MEMUER_AI_KNOWLEDGE}\n\n${languageDirective}` }
+  ];
+
+  if (history) {
+    messages.push({ role: "user", content: `Context & Prior History:\n${history}\n\nUser Question:\n${prompt}` });
+  } else {
+    messages.push({ role: "user", content: prompt });
+  }
+
+  const candidateModels = [
+    "nvidia/nemotron-3.5-bolt-e4b",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "meta/llama-guard-4-12b"
+  ];
+
+  for (const model of candidateModels) {
+    try {
+      const response = await fetch("https://integrate.api.nvidia.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.7,
+          max_tokens: 1024
+        })
+      });
+
+      if (!response.ok) {
+        const errText = await response.text();
+        console.warn(`NVIDIA model ${model} error (${response.status}): ${errText}`);
+        continue;
+      }
+
+      const data = await response.json() as any;
+      const content = data?.choices?.[0]?.message?.content?.trim();
+      if (content) {
+        return content;
+      }
+    } catch (e: any) {
+      console.warn(`NVIDIA inference error with model ${model}:`, e?.message || e);
+    }
+  }
+
+  throw new Error("All candidate NVIDIA models failed to produce a valid response.");
 }
 
 async function uploadToImgBBOnServer(base64Data: string): Promise<string | null> {
@@ -291,8 +373,10 @@ async function startServer() {
       return generateSmartFallbackAI(prompt);
     }
     try {
-      const systemInstruction = `You are Memuer AI, a secure, fast, and helpful AI assistant embedded in Memuer, an end-to-end encrypted messaging, video, and social platform.
-Provide thoughtful, accurate, and concise responses. Support both English and Arabic naturally.`;
+      const isArabic = isArabicQuery(prompt);
+      const languageDirective = isArabic
+        ? "MANDATORY LANGUAGE DIRECTIVE: The user wrote in Arabic. You MUST respond 100% in Arabic only. Strictly DO NOT output any English words, English greetings, or bilingual sign-offs (e.g., do NOT write 'How can I assist you today?')."
+        : "MANDATORY LANGUAGE DIRECTIVE: The user wrote in English. You MUST respond 100% in English only. Strictly DO NOT output any Arabic sentences or bilingual text.";
 
       const contents = history 
         ? `Conversation History:\n${history}\n\nUser: ${prompt}`
@@ -302,7 +386,7 @@ Provide thoughtful, accurate, and concise responses. Support both English and Ar
         model: "gemini-3.8-flash",
         contents,
         config: {
-          systemInstruction,
+          systemInstruction: `${MEMUER_AI_KNOWLEDGE}\n\n${languageDirective}`,
           temperature: 0.7,
         }
       });
@@ -312,6 +396,36 @@ Provide thoughtful, accurate, and concise responses. Support both English and Ar
       console.error("Gemini API call failed, falling back to smart responder:", err?.message || err);
       return generateSmartFallbackAI(prompt);
     }
+  }
+
+  async function generateUnifiedAIResponse(prompt: string, history?: string): Promise<string> {
+    // 1. Prioritize NVIDIA NIM with the configured NVIDIA API key
+    const nvidiaKey = getNvidiaApiKey();
+    if (nvidiaKey) {
+      try {
+        const nvidiaResult = await generateNvidiaAIResponse(prompt, history);
+        if (nvidiaResult && nvidiaResult.trim()) {
+          return nvidiaResult;
+        }
+      } catch (nvidiaErr: any) {
+        console.warn("NVIDIA NIM AI generation failed, checking fallback:", nvidiaErr?.message || nvidiaErr);
+      }
+    }
+
+    // 2. Secondary fallback: Gemini API if key is available
+    if (process.env.GEMINI_API_KEY) {
+      try {
+        const geminiResult = await generateGeminiAIResponse(prompt, history);
+        if (geminiResult && geminiResult.trim()) {
+          return geminiResult;
+        }
+      } catch (geminiErr: any) {
+        console.warn("Gemini generation failed:", geminiErr?.message || geminiErr);
+      }
+    }
+
+    // 3. Guaranteed fallback
+    return generateSmartFallbackAI(prompt);
   }
 
   // Push notifications: provide VAPID public key to client Service Worker
@@ -383,8 +497,8 @@ Provide thoughtful, accurate, and concise responses. Support both English and Ar
             delivered++;
           } catch (pushErr: any) {
             console.warn(`Web push delivery error for user [${uId}]:`, pushErr?.statusCode || pushErr?.message);
-            // 404 or 410 Gone indicates the push token expired or user revoked it
-            if (pushErr?.statusCode === 404 || pushErr?.statusCode === 410) {
+            // 401, 403, 404, or 410 indicates the push token expired, was revoked, or key was mismatched
+            if (pushErr?.statusCode === 404 || pushErr?.statusCode === 410 || pushErr?.statusCode === 403 || pushErr?.statusCode === 401) {
               staleSubscriptions.push({ userId: uId, endpoint: sub.endpoint });
             }
           }
@@ -412,7 +526,7 @@ Provide thoughtful, accurate, and concise responses. Support both English and Ar
     }
   });
 
-  // Automated AI generation via Gemini API and direct Push Delivery to device
+  // Automated AI generation via NVIDIA NIM / Gemini API and direct Push Delivery to device
   app.post("/api/trigger-ai-push", async (req, res) => {
     try {
       const { userId = "anonymous", prompt, history, title } = req.body;
@@ -420,8 +534,8 @@ Provide thoughtful, accurate, and concise responses. Support both English and Ar
         return res.status(400).json({ error: "Missing required 'prompt' parameter." });
       }
 
-      // Generate response using Google GenAI Gemini model
-      const aiResponse = await generateGeminiAIResponse(prompt, history);
+      // Generate response using Unified AI model (prioritizing NVIDIA NIM)
+      const aiResponse = await generateUnifiedAIResponse(prompt, history);
 
       // Deliver via Web Push / FCM
       const payload = JSON.stringify({
@@ -450,16 +564,35 @@ Provide thoughtful, accurate, and concise responses. Support both English and Ar
       }
 
       let delivered = 0;
+      const staleSubscriptions: Array<{ userId: string; endpoint: string }> = [];
+
       await Promise.all(
-        targetSubscriptions.map(async ({ sub }) => {
+        targetSubscriptions.map(async ({ userId: uId, sub }) => {
           try {
             await webpush.sendNotification(sub, payload);
             delivered++;
           } catch (e: any) {
-            console.warn("AI push delivery error:", e?.statusCode || e?.message);
+            console.warn(`AI push delivery error for user [${uId}]:`, e?.statusCode || e?.message);
+            if (e?.statusCode === 404 || e?.statusCode === 410 || e?.statusCode === 403 || e?.statusCode === 401) {
+              staleSubscriptions.push({ userId: uId, endpoint: sub.endpoint });
+            }
           }
         })
       );
+
+      // Clean up stale subscriptions
+      if (staleSubscriptions.length > 0) {
+        for (const stale of staleSubscriptions) {
+          const subs = subscriptionsMap.get(stale.userId) || [];
+          const updated = subs.filter((s: any) => s.endpoint !== stale.endpoint);
+          if (updated.length > 0) {
+            subscriptionsMap.set(stale.userId, updated);
+          } else {
+            subscriptionsMap.delete(stale.userId);
+          }
+        }
+        persistSubscriptions();
+      }
 
       res.json({
         success: true,
@@ -472,22 +605,34 @@ Provide thoughtful, accurate, and concise responses. Support both English and Ar
     }
   });
 
-  // Secure API endpoint for AI responses
+  // Secure API endpoint for AI responses (powered by NVIDIA NIM / Gemini)
   app.post("/api/ask-ai", async (req, res) => {
     try {
       const { prompt, history } = req.body;
-      // Use Gemini AI by default with graceful fallback
-      let responseText = "";
-      if (process.env.GEMINI_API_KEY) {
-        responseText = await generateGeminiAIResponse(prompt, history);
-      } else {
-        responseText = await askAIServer(prompt, history);
+      if (!prompt) {
+        return res.status(400).json({ error: "Missing required 'prompt' parameter." });
       }
+      const responseText = await generateUnifiedAIResponse(prompt, history);
       res.json({ response: responseText });
     } catch (err: any) {
       console.error("Server API handler error:", err);
       res.status(500).json({ error: err?.message || "Internal Server Error" });
     }
+  });
+
+  // Status and health check for AI services
+  app.get("/api/ai-status", (req, res) => {
+    const nvidiaKey = getNvidiaApiKey();
+    const hasNvidiaKey = !!nvidiaKey;
+    const hasGeminiKey = !!process.env.GEMINI_API_KEY;
+    res.json({
+      primaryProvider: "NVIDIA NIM",
+      primaryModel: "nvidia/nemotron-3.5-bolt-e4b",
+      environmentVariable: "NVIDIA_API_KEY",
+      hasNvidiaKey,
+      hasGeminiKey,
+      status: hasNvidiaKey ? "ready" : "fallback_mode"
+    });
   });
 
   // Create temp uploads directory for chunks

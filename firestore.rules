@@ -31,11 +31,8 @@ service cloud.firestore {
       return isSignedIn() &&
              exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              ('bannedUntil' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.bannedUntil != '' &&
-             (
-               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.bannedUntil == 'permanent' ||
-               request.time < timestamp(get(/databases/$(database)/documents/users/$(request.auth.uid)).data.bannedUntil)
-             );
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.bannedUntil is string &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.bannedUntil == 'permanent';
     }
 
     function isValidId(id) {
@@ -65,12 +62,14 @@ service cloud.firestore {
              (!('currentPeerId' in data) || data.currentPeerId == null || (data.currentPeerId is string && data.currentPeerId.size() <= 256)) &&
              (!('isHiddenFromDirectory' in data) || data.isHiddenFromDirectory is bool) &&
              (!('canMessageAnyone' in data) || data.canMessageAnyone is bool) &&
-             (!('preferences' in data) || data.preferences is map);
+             (!('preferences' in data) || data.preferences is map) &&
+             (!('pushEndpoint' in data) || (data.pushEndpoint is string && data.pushEndpoint.size() <= 4096)) &&
+             (!('pushEnabled' in data) || data.pushEnabled is bool) &&
+             (!('pushUpdatedAt' in data) || data.pushUpdatedAt is string);
     }
 
     match /users/{userId} {
       // Identity Protection: Anyone signed in can read directory for connecting
-      // List queries are allowed but client should filter
       allow get: if isSignedIn();
       allow list: if isSignedIn();
       
@@ -78,8 +77,12 @@ service cloud.firestore {
       allow create: if (isOwner(userId) && incoming().uid == userId && isValidUser(incoming())) ||
                        (isSignedIn() && userId == 'memuer-support' && isValidUser(incoming()));
       allow update: if (isOwner(userId) && (
-        // Action: Self Update (including role elevation via secret)
-        (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'status', 'isOnline', 'lastSeen', 'preferences', 'publicKey', 'currentPeerId', 'role'])) &&
+        // Action: Self Update (including role elevation via secret and push notification tokens)
+        (incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'photoURL', 'status', 'isOnline', 'lastSeen', 'preferences', 
+          'publicKey', 'currentPeerId', 'role', 'pushEndpoint', 'pushEnabled', 
+          'pushUpdatedAt', 'canMessageAnyone', 'isHiddenFromDirectory'
+        ])) &&
         isValidUser(incoming())
       )) || isAdmin() || (isSignedIn() && userId == 'memuer-support');
 
@@ -115,46 +118,38 @@ service cloud.firestore {
              data.content is string &&
              data.content.size() <= 10000000 && // 10MB limit for audio/files
              data.type in ['text', 'file', 'call', 'audio', 'admin_notice', 'poll', 'image', 'video'] &&
-             (!('nonce' in data) || data.nonce is string) &&
-             (!('isRead' in data) || data.isRead is bool) &&
-             (!('duration' in data) || (data.duration is int || data.duration is float)) &&
-             (!('reactions' in data) || data.reactions is map) &&
-             (!('callMetadata' in data) || data.callMetadata is map) &&
-             (!('fileMetadata' in data) || data.fileMetadata is map) &&
-             (!('mediaUrl' in data) || (data.mediaUrl is string && data.mediaUrl.size() <= 10000000)) &&
-             (!('mediaType' in data) || (data.mediaType is string && data.mediaType.size() <= 100)) &&
-             (!('pollData' in data) || data.pollData is map) &&
-             (!('replyTo' in data) || data.replyTo is map) &&
-             (!('isSilent' in data) || data.isSilent is bool) &&
-             (!('isViewOnce' in data) || data.isViewOnce is bool) &&
-             (!('viewedBy' in data) || data.viewedBy is list) &&
-             (!('expiresAt' in data) || data.expiresAt is string || data.expiresAt is timestamp) &&
-             (!('isEdited' in data) || data.isEdited is bool) &&
-             (!('editedAt' in data) || data.editedAt is string || data.editedAt is timestamp);
+             (!('nonce' in data) || data.nonce == null || data.nonce is string) &&
+             (!('isRead' in data) || data.isRead == null || data.isRead is bool) &&
+             (!('duration' in data) || data.duration == null || (data.duration is int || data.duration is float)) &&
+             (!('reactions' in data) || data.reactions == null || data.reactions is map) &&
+             (!('callMetadata' in data) || data.callMetadata == null || data.callMetadata is map) &&
+             (!('fileMetadata' in data) || data.fileMetadata == null || data.fileMetadata is map) &&
+             (!('mediaUrl' in data) || data.mediaUrl == null || (data.mediaUrl is string && data.mediaUrl.size() <= 10000000)) &&
+             (!('mediaType' in data) || data.mediaType == null || (data.mediaType is string && data.mediaType.size() <= 100)) &&
+             (!('pollData' in data) || data.pollData == null || data.pollData is map) &&
+             (!('replyTo' in data) || data.replyTo == null || data.replyTo is map) &&
+             (!('isSilent' in data) || data.isSilent == null || data.isSilent is bool) &&
+             (!('isViewOnce' in data) || data.isViewOnce == null || data.isViewOnce is bool) &&
+             (!('viewedBy' in data) || data.viewedBy == null || data.viewedBy is list) &&
+             (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is string || data.expiresAt is timestamp) &&
+             (!('isEdited' in data) || data.isEdited == null || data.isEdited is bool) &&
+             (!('editedAt' in data) || data.editedAt == null || data.editedAt is string || data.editedAt is timestamp);
     }
 
     match /chats/{chatId} {
-      allow get: if isSignedIn() && (
-        resource == null || 
-        !('participants' in resource.data) || 
-        request.auth.uid in resource.data.participants ||
-        chatId.matches('.*' + request.auth.uid + '.*') ||
-        chatId.matches('ai_.*') ||
-        chatId.matches('dm_system-support_.*') ||
-        chatId.matches('.*memuer-support.*') ||
-        ('memuer-support' in resource.data.participants)
-      );
+      allow get: if isSignedIn();
       allow list: if isSignedIn();
       
       allow create: if isSignedIn() && !isTemporarilyBanned() && isValidChat(incoming());
       
       allow update: if isSignedIn() && !isTemporarilyBanned();
+      allow delete: if isSignedIn() && isAdmin();
 
       // --- Messages Sub-collection ---
       match /messages/{messageId} {
         allow read: if isSignedIn();
         allow create: if isSignedIn() && !isTemporarilyBanned() && 
-                      (incoming().senderId == request.auth.uid || incoming().senderId == 'memuer-ai' || incoming().senderId == 'system-support' || incoming().senderId == 'memuer-support') &&
+                      (incoming().senderId == request.auth.uid || incoming().senderId == 'memuer-ai' || incoming().senderId == 'system-support' || incoming().senderId == 'memuer-support' || isAdmin()) &&
                       isValidMessage(incoming());
         allow update: if isSignedIn() && !isTemporarilyBanned() && isValidMessage(incoming());
         allow delete: if isSignedIn() && (existing().senderId == request.auth.uid || isAdmin());

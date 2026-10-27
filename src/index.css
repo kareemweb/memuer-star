@@ -279,6 +279,20 @@
   animation: bubble-slide-up 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* Prevent breaking individual words across lines in chat bubbles */
+.chat-message-bubble,
+.chat-message-bubble p,
+.liquid-glass-bubble-me,
+.liquid-glass-bubble-me p,
+.liquid-glass-bubble-other,
+.liquid-glass-bubble-other p,
+.liquid-glass-bubble-ai,
+.liquid-glass-bubble-ai p {
+  word-break: normal !important;
+  overflow-wrap: anywhere !important;
+  word-wrap: break-word !important;
+}
+
 /* Premium Luxury - Total Overhaul */
 .bg-luxury {
   background-color: #050505 !important;
