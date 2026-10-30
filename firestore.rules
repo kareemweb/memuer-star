@@ -133,7 +133,13 @@ service cloud.firestore {
              (!('viewedBy' in data) || data.viewedBy == null || data.viewedBy is list) &&
              (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is string || data.expiresAt is timestamp) &&
              (!('isEdited' in data) || data.isEdited == null || data.isEdited is bool) &&
-             (!('editedAt' in data) || data.editedAt == null || data.editedAt is string || data.editedAt is timestamp);
+             (!('editedAt' in data) || data.editedAt == null || data.editedAt is string || data.editedAt is timestamp) &&
+             (!('isPinned' in data) || data.isPinned == null || data.isPinned is bool) &&
+             (!('pinnedAt' in data) || data.pinnedAt == null || data.pinnedAt is string || data.pinnedAt is timestamp) &&
+             (!('pinnedBy' in data) || data.pinnedBy == null || data.pinnedBy is string) &&
+             (!('isDeleted' in data) || data.isDeleted == null || data.isDeleted is bool) &&
+             (!('deletedAt' in data) || data.deletedAt == null || data.deletedAt is string || data.deletedAt is timestamp) &&
+             (!('deletedFor' in data) || data.deletedFor == null || data.deletedFor is list);
     }
 
     match /chats/{chatId} {

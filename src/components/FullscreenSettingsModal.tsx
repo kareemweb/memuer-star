@@ -1214,9 +1214,7 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                   </p>
                 </div>
                 <button
-                  disabled={themeName === 'liquidglass'}
                   onClick={() => {
-                    if (themeName === 'liquidglass') return;
                     const nextVal = !stopAllAnimations;
                     updateProfile({
                       preferences: {
@@ -1228,20 +1226,15 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                     });
                   }}
                   className={cn(
-                    "px-4 py-2.5 rounded-xl text-xs font-mono font-black border transition-all shrink-0 shadow-md",
-                    themeName === 'liquidglass'
-                      ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40 cursor-not-allowed opacity-90"
-                      : stopAllAnimations 
-                        ? "bg-amber-500 text-black border-amber-400 hover:bg-amber-400 cursor-pointer" 
-                        : "bg-white/10 border-white/20 text-zinc-300 hover:bg-white/20 hover:text-white cursor-pointer"
+                    "px-4 py-2.5 rounded-xl text-xs font-mono font-black border transition-all shrink-0 shadow-md cursor-pointer",
+                    stopAllAnimations 
+                      ? "bg-amber-500 text-black border-amber-400 hover:bg-amber-400" 
+                      : "bg-white/10 border-white/20 text-zinc-300 hover:bg-white/20 hover:text-white"
                   )}
-                  title={themeName === 'liquidglass' ? (isAr ? 'لا يمكن تعطيل حركات ثيم الزجاج السائل' : 'Animations cannot be disabled for Liquid Glass') : undefined}
                 >
-                  {themeName === 'liquidglass'
-                    ? (isAr ? 'الحركات دائمة (زجاج سائل)' : 'PERMANENT (LIQUID GLASS)')
-                    : stopAllAnimations 
-                      ? (isAr ? '✓ تم إيقاف الحركات' : '✓ ANIMATIONS STOPPED') 
-                      : (isAr ? 'إيقاف جميع الحركات' : 'STOP ALL ANIMATIONS')}
+                  {stopAllAnimations 
+                    ? (isAr ? '✓ تم إيقاف الحركات' : '✓ ANIMATIONS STOPPED') 
+                    : (isAr ? 'إيقاف جميع الحركات' : 'STOP ALL ANIMATIONS')}
                 </button>
               </div>
 

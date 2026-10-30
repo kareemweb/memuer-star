@@ -65,7 +65,10 @@
           "type": "array",
           "items": { "type": "string" },
           "description": "List of user IDs who have archived this chat"
-        }
+        },
+        "pinnedMessageId": { "type": "string" },
+        "pinnedMessageText": { "type": "string" },
+        "pinnedMessageSender": { "type": "string" }
       },
       "required": ["type", "participants"]
     },
@@ -104,6 +107,12 @@
           "description": "Emoji reactions mapping emoji to list of user IDs: { '👍': ['uid1', 'uid2'] }"
         },
         "isRead": { "type": "boolean" },
+        "isPinned": { "type": "boolean" },
+        "pinnedAt": { "type": "string" },
+        "pinnedBy": { "type": "string" },
+        "isDeleted": { "type": "boolean" },
+        "deletedAt": { "type": "string" },
+        "deletedFor": { "type": "array", "items": { "type": "string" } },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["chatId", "senderId", "content", "nonce"]

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply, Film, Zap, Compass, Crown, Sun, Moon, Droplets, Flame } from 'lucide-react';
+import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, CheckCheck, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp, Maximize2, Minimize2, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply, Film, Zap, Compass, Crown, Sun, Moon, Droplets, Flame } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from './i18n/LanguageContext';
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
@@ -612,7 +612,7 @@ export default function App() {
   };
 
   const rawTheme = user?.preferences?.theme || (typeof window !== 'undefined' ? localStorage.getItem('memuer_theme') : null);
-  const themeName = (rawTheme && rawTheme !== 'liquidglass') ? rawTheme : 'memuermagic';
+  const themeName = rawTheme || 'memuermagic';
 
   const [themeMode, setThemeMode] = useState<'dark' | 'light'>(() => {
     if (typeof window !== 'undefined') {
@@ -828,6 +828,116 @@ export default function App() {
     }
   };
 
+  const getCallingThemeStyles = () => {
+    switch (themeName) {
+      case 'liquidglass':
+        return {
+          overlay: 'bg-[#010714]/85 backdrop-blur-2xl',
+          card: 'liquid-glass-call-window border border-cyan-400/40 shadow-[0_0_80px_rgba(6,182,212,0.35)]',
+          headerText: 'text-cyan-300 font-bold',
+          accentRing: 'border-cyan-400 ring-cyan-500/20',
+          accentDot: 'bg-cyan-400',
+          ctrlBg: 'bg-cyan-500/10 border-cyan-400/25 hover:bg-cyan-500/20 text-cyan-200',
+          activeBtn: 'bg-cyan-500 text-slate-950 font-black',
+          pill: 'bg-cyan-950/70 text-cyan-300 border-cyan-500/30',
+          glowAura: 'bg-cyan-500/10',
+          controlsPanel: 'bg-black/60 border border-cyan-400/30 shadow-[0_0_30px_rgba(6,182,212,0.2)]'
+        };
+      case 'midnight':
+        return {
+          overlay: 'bg-[#020512]/92 backdrop-blur-2xl',
+          card: 'bg-[#070e24]/95 border border-blue-500/40 shadow-[0_0_80px_rgba(37,99,235,0.3)]',
+          headerText: 'text-sky-300 font-bold',
+          accentRing: 'border-blue-400 ring-blue-500/20',
+          accentDot: 'bg-sky-400',
+          ctrlBg: 'bg-blue-500/15 border-blue-400/25 hover:bg-blue-500/25 text-sky-200',
+          activeBtn: 'bg-gradient-to-r from-blue-600 to-sky-500 text-white font-black',
+          pill: 'bg-blue-950/70 text-sky-300 border-blue-500/30',
+          glowAura: 'bg-blue-600/10',
+          controlsPanel: 'bg-[#060c1e]/90 border border-blue-500/30 shadow-[0_0_30px_rgba(37,99,235,0.2)]'
+        };
+      case 'forest':
+        return {
+          overlay: 'bg-[#010e08]/92 backdrop-blur-2xl',
+          card: 'bg-[#041911]/95 border border-emerald-500/40 shadow-[0_0_80px_rgba(16,185,129,0.3)]',
+          headerText: 'text-emerald-300 font-bold',
+          accentRing: 'border-emerald-400 ring-emerald-500/20',
+          accentDot: 'bg-emerald-400',
+          ctrlBg: 'bg-emerald-500/15 border-emerald-400/25 hover:bg-emerald-500/25 text-emerald-200',
+          activeBtn: 'bg-gradient-to-r from-emerald-600 to-teal-500 text-white font-black',
+          pill: 'bg-emerald-950/70 text-emerald-300 border-emerald-500/30',
+          glowAura: 'bg-emerald-600/10',
+          controlsPanel: 'bg-[#03150e]/90 border border-emerald-500/30 shadow-[0_0_30px_rgba(16,185,129,0.2)]'
+        };
+      case 'crimson':
+        return {
+          overlay: 'bg-[#0f0108]/92 backdrop-blur-2xl',
+          card: 'bg-[#1e0510]/95 border border-rose-500/40 shadow-[0_0_80px_rgba(244,63,94,0.3)]',
+          headerText: 'text-rose-300 font-bold',
+          accentRing: 'border-rose-400 ring-rose-500/20',
+          accentDot: 'bg-rose-400',
+          ctrlBg: 'bg-rose-500/15 border-rose-400/25 hover:bg-rose-500/25 text-rose-200',
+          activeBtn: 'bg-gradient-to-r from-rose-600 to-pink-500 text-white font-black',
+          pill: 'bg-rose-950/70 text-rose-300 border-rose-500/30',
+          glowAura: 'bg-rose-600/10',
+          controlsPanel: 'bg-[#18030c]/90 border border-rose-500/30 shadow-[0_0_30px_rgba(244,63,94,0.2)]'
+        };
+      case 'luxury':
+        return {
+          overlay: 'bg-black/95 backdrop-blur-2xl',
+          card: 'bg-[#101010]/98 border border-amber-500/40 shadow-[0_0_80px_rgba(212,175,55,0.3)]',
+          headerText: 'text-amber-300 font-bold',
+          accentRing: 'border-amber-400 ring-amber-500/20',
+          accentDot: 'bg-amber-400',
+          ctrlBg: 'bg-amber-500/15 border-amber-400/25 hover:bg-amber-500/25 text-amber-200',
+          activeBtn: 'bg-gradient-to-r from-amber-500 to-yellow-600 text-black font-black',
+          pill: 'bg-amber-950/70 text-amber-300 border-amber-500/30',
+          glowAura: 'bg-amber-600/10',
+          controlsPanel: 'bg-[#121212]/90 border border-amber-500/30 shadow-[0_0_30px_rgba(212,175,55,0.2)]'
+        };
+      case 'egypt':
+        return {
+          overlay: 'bg-[#0b0704]/95 backdrop-blur-2xl',
+          card: 'bg-[#160f08]/98 border border-yellow-500/40 shadow-[0_0_80px_rgba(234,179,8,0.3)]',
+          headerText: 'text-yellow-400 font-bold',
+          accentRing: 'border-yellow-500 ring-amber-500/25',
+          accentDot: 'bg-yellow-400',
+          ctrlBg: 'bg-amber-500/15 border-amber-400/25 hover:bg-amber-500/25 text-amber-200',
+          activeBtn: 'bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-500 text-stone-950 font-black',
+          pill: 'bg-amber-950/70 text-yellow-300 border-yellow-500/30',
+          glowAura: 'bg-amber-600/15',
+          controlsPanel: 'bg-[#140c06]/90 border border-yellow-500/30 shadow-[0_0_30px_rgba(234,179,8,0.2)]'
+        };
+      case 'vibrant':
+        return {
+          overlay: 'bg-[#090117]/92 backdrop-blur-2xl',
+          card: 'bg-[#16062b]/95 border border-purple-500/40 shadow-[0_0_80px_rgba(168,85,247,0.3)]',
+          headerText: 'text-fuchsia-300 font-bold',
+          accentRing: 'border-fuchsia-400 ring-purple-500/20',
+          accentDot: 'bg-fuchsia-400',
+          ctrlBg: 'bg-purple-500/15 border-purple-400/25 hover:bg-purple-500/25 text-purple-200',
+          activeBtn: 'bg-gradient-to-r from-purple-600 to-fuchsia-500 text-white font-black',
+          pill: 'bg-purple-950/70 text-purple-300 border-purple-500/30',
+          glowAura: 'bg-purple-600/10',
+          controlsPanel: 'bg-[#130324]/90 border border-purple-500/30 shadow-[0_0_30px_rgba(168,85,247,0.2)]'
+        };
+      case 'memuermagic':
+      default:
+        return {
+          overlay: 'bg-[#060a17]/92 backdrop-blur-2xl',
+          card: 'bg-[#0c142c]/95 border border-[#5EC8FF]/35 shadow-[0_0_80px_rgba(94,200,255,0.25)]',
+          headerText: 'text-[#5EC8FF] font-bold',
+          accentRing: 'border-[#5EC8FF] ring-[#3B82F6]/20',
+          accentDot: 'bg-[#5EC8FF]',
+          ctrlBg: 'bg-[#3B82F6]/15 border-[#5EC8FF]/25 hover:bg-[#3B82F6]/25 text-sky-200',
+          activeBtn: 'bg-gradient-to-r from-[#5EC8FF] via-[#3B82F6] to-[#A855F7] text-white font-black',
+          pill: 'bg-[#0B1120] text-[#5EC8FF] border-[#5EC8FF]/30',
+          glowAura: 'bg-[#3B82F6]/10',
+          controlsPanel: 'bg-[#080f22]/90 border border-cyan-400/30 shadow-[0_0_30px_rgba(94,200,255,0.2)]'
+        };
+    }
+  };
+
   const getAnimationClasses = () => {
     switch (animationLook) {
       case 'cyber':
@@ -980,13 +1090,15 @@ export default function App() {
     inputRing: "ring-indigo-500/30"
   } : (themeStyles[activeStyleKey] || themeStyles[themeName] || (isLight ? themeStyles.memuermagic_light : themeStyles.memuermagic));
 
+  const solidThemeBg = themeName === 'midnight' ? 'bg-[#1c2d52]' :
+                       themeName === 'forest' ? 'bg-[#1a3d2e]' :
+                       themeName === 'crimson' ? 'bg-[#3d1d2b]' :
+                       themeName === 'luxury' ? 'bg-[#332f28]' :
+                       themeName === 'egypt' ? 'bg-[#3a2c1f]' :
+                       themeName === 'vibrant' ? 'bg-[#351d54]' : 'bg-[#1d314e]';
+
   const currentTheme = isLiteMode ? {
-    bg: themeName === 'midnight' ? 'bg-[#1c2d52]' :
-        themeName === 'forest' ? 'bg-[#1a3d2e]' :
-        themeName === 'crimson' ? 'bg-[#3d1d2b]' :
-        themeName === 'luxury' ? 'bg-[#332f28]' :
-        themeName === 'egypt' ? 'bg-[#3a2c1f]' :
-        themeName === 'vibrant' ? 'bg-[#351d54]' : 'bg-[#1d314e]',
+    bg: solidThemeBg,
     sidebar: themeName === 'midnight' ? 'lg:bg-[#253b6a] border-r border-blue-400/40' :
              themeName === 'forest' ? 'lg:bg-[#24523e] border-r border-emerald-400/40' :
              themeName === 'crimson' ? 'lg:bg-[#52273a] border-r border-rose-400/40' :
@@ -1020,9 +1132,11 @@ export default function App() {
     inputRing: resolvedTheme.inputRing
   } : {
     ...resolvedTheme,
-    bg: (isThemeAnimated && themeName !== 'memuermagic' && !isLight) 
-      ? resolvedTheme.bg + " " + getAnimationClasses().bgClass
-      : resolvedTheme.bg
+    bg: (!isThemeAnimated && !isLight)
+      ? solidThemeBg
+      : (isThemeAnimated && themeName !== 'memuermagic' && !isLight) 
+        ? resolvedTheme.bg + " " + getAnimationClasses().bgClass
+        : resolvedTheme.bg
   };
 
   const [activeChat, setActiveChat] = useState<ChatSession | null>(null);
@@ -1158,6 +1272,26 @@ export default function App() {
   const [activeCallStream, setActiveCallStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
 
+  useEffect(() => {
+    let timer: any = null;
+    if (calling && (remoteStream || !calling.isIncoming)) {
+      timer = setInterval(() => {
+        setCallDurationSec(prev => prev + 1);
+      }, 1000);
+    } else {
+      setCallDurationSec(0);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [!!calling, !!remoteStream, calling?.isIncoming]);
+
+  const formatCallDuration = (sec: number) => {
+    const mins = Math.floor(sec / 60);
+    const secs = sec % 60;
+    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+  };
+
   // Non-image file preview states
   const [previewingFile, setPreviewingFile] = useState<{
     name: string;
@@ -1264,6 +1398,10 @@ export default function App() {
   const [searchMediaType, setSearchMediaType] = useState<'all' | 'media' | 'files' | 'links' | 'voice'>('all');
   const [replyingToMessage, setReplyingToMessage] = useState<MessageType | null>(null);
   const [editingMessage, setEditingMessage] = useState<MessageType | null>(null);
+  const [selectedMsgMenu, setSelectedMsgMenu] = useState<{ msg: MessageType; decryptedContent: string } | null>(null);
+  const [callDurationSec, setCallDurationSec] = useState<number>(0);
+  const longPressTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const longPressTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [isDisappearingModalOpen, setIsDisappearingModalOpen] = useState(false);
   const [isPollModalOpen, setIsPollModalOpen] = useState(false);
   const [isChatMenuOpen, setIsChatMenuOpen] = useState(false);
@@ -2157,6 +2295,44 @@ export default function App() {
 
   const [isMessageSearchOpen, setIsMessageSearchOpen] = useState(false);
   const [msgSearchQuery, setMsgSearchQuery] = useState('');
+  const [activeSearchMatchIndex, setActiveSearchMatchIndex] = useState(0);
+  const [isCallFullScreen, setIsCallFullScreen] = useState(false);
+
+  // Local message search matches within the active chat
+  const activeSearchMatches = React.useMemo(() => {
+    if (!msgSearchQuery.trim()) return [];
+    const q = msgSearchQuery.toLowerCase().trim();
+    return messages.filter(m => {
+      const c = (m.content || '').toLowerCase();
+      return c.includes(q);
+    });
+  }, [messages, msgSearchQuery]);
+
+  const scrollToSearchMatch = useCallback((index: number) => {
+    if (activeSearchMatches.length === 0) return;
+    const clampedIndex = (index + activeSearchMatches.length) % activeSearchMatches.length;
+    setActiveSearchMatchIndex(clampedIndex);
+    const targetMsg = activeSearchMatches[clampedIndex];
+    if (targetMsg) {
+      const el = document.getElementById(`msg-${targetMsg.id}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('ring-2', 'ring-cyan-400', 'bg-cyan-500/20');
+        setTimeout(() => {
+          el.classList.remove('ring-2', 'ring-cyan-400', 'bg-cyan-500/20');
+        }, 2200);
+      }
+    }
+  }, [activeSearchMatches]);
+
+  const handleSearchNext = useCallback(() => {
+    scrollToSearchMatch(activeSearchMatchIndex + 1);
+  }, [activeSearchMatchIndex, scrollToSearchMatch]);
+
+  const handleSearchPrev = useCallback(() => {
+    scrollToSearchMatch(activeSearchMatchIndex - 1);
+  }, [activeSearchMatchIndex, scrollToSearchMatch]);
+
   const [directorySearchQuery, setDirectorySearchQuery] = useState('');
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [sidebarTab, setSidebarTab] = useState<'chats' | 'contacts' | 'calls' | 'requests'>('chats');
@@ -3803,9 +3979,10 @@ export default function App() {
       // Mark unread messages as read when active chat is open
       if (user?.uid) {
         msgData.forEach(async (msg) => {
-          if (msg.senderId !== user.uid && !msg.isRead) {
+          if (msg.senderId !== user.uid && (!msg.read || !msg.isRead)) {
             try {
               await updateDoc(doc(db, `chats/${activeChat.id}/messages`, msg.id), {
+                read: true,
                 isRead: true
               });
             } catch (e) {
@@ -4162,7 +4339,7 @@ export default function App() {
     const isDMWithAI = activeChat.type === 'direct' && recipientId === 'memuer-ai';
 
     if (isAIChat) {
-      encryptedData = encryptMessage(currentInput, '', '');
+      encryptedData = { content: currentInput, nonce: 'plain' };
       isEncrypted = true;
     } else if (activeChat.type === 'direct') {
       const recipient = contacts.find(c => c.uid === recipientId);
@@ -4310,7 +4487,9 @@ export default function App() {
         }).join('\n');
 
         // Clean user prompt (strip out AI mention tags)
-        const cleanPrompt = currentInput.replace(/@memuer/gi, '').replace(/@ai/gi, '').trim();
+        const cleanPrompt = isAIChat 
+          ? currentInput.trim() 
+          : currentInput.replace(/@memuer/gi, '').replace(/@ai/gi, '').trim();
 
         const isAIShutDownObj = systemConfig?.disableAI && 
           (!systemConfig.disableAIUntil || new Date(systemConfig.disableAIUntil) > new Date()) &&
@@ -4324,7 +4503,7 @@ export default function App() {
           chatId: activeChat.id,
           senderId: 'memuer-ai',
           content: aiResponse,
-          nonce: '',
+          nonce: 'plain',
           type: 'text',
           createdAt: new Date().toISOString()
         });
@@ -5011,6 +5190,84 @@ export default function App() {
     }
   };
 
+  const handleTogglePinMessage = async (msg: MessageType, previewText: string) => {
+    if (!activeChat || !user?.uid) return;
+    const newPinned = !msg.isPinned;
+    try {
+      const msgRef = doc(db, `chats/${activeChat.id}/messages`, msg.id);
+      await updateDoc(msgRef, {
+        isPinned: newPinned,
+        pinnedAt: newPinned ? new Date().toISOString() : null,
+        pinnedBy: newPinned ? user.uid : null
+      });
+
+      const chatRef = doc(db, 'chats', activeChat.id);
+      if (newPinned) {
+        const textSummary = previewText || (msg.type === 'file' ? (msg.fileMetadata?.name || 'File') : msg.type === 'audio' ? 'Voice Message' : 'Message');
+        await updateDoc(chatRef, {
+          pinnedMessageId: msg.id,
+          pinnedMessageText: textSummary.slice(0, 100),
+          pinnedMessageSender: msg.senderId
+        });
+        setErrorMessage(isAr ? "📌 تم تثبيت الرسالة في المحادثة" : "📌 Message pinned to chat");
+      } else {
+        if (activeChat.pinnedMessageId === msg.id) {
+          await updateDoc(chatRef, {
+            pinnedMessageId: null,
+            pinnedMessageText: null,
+            pinnedMessageSender: null
+          });
+        }
+        setErrorMessage(isAr ? "تم إلغاء تثبيت الرسالة" : "Message unpinned");
+      }
+      setTimeout(() => setErrorMessage(null), 2500);
+    } catch (err: any) {
+      console.error("Pin message error:", err);
+      setErrorMessage(err?.message || "Failed to pin message");
+      setTimeout(() => setErrorMessage(null), 3000);
+    }
+  };
+
+  const handleDeleteForMe = async (msg: MessageType) => {
+    if (!activeChat || !user?.uid) return;
+    try {
+      const msgRef = doc(db, `chats/${activeChat.id}/messages`, msg.id);
+      const currentDeletedFor = msg.deletedFor || [];
+      if (!currentDeletedFor.includes(user.uid)) {
+        await updateDoc(msgRef, {
+          deletedFor: [...currentDeletedFor, user.uid]
+        });
+      }
+      setErrorMessage(isAr ? "تم حذف الرسالة لديك فقط" : "Message deleted for you");
+      setTimeout(() => setErrorMessage(null), 2500);
+    } catch (err: any) {
+      console.error("Delete for me error:", err);
+      setErrorMessage(err?.message || "Failed to delete message");
+      setTimeout(() => setErrorMessage(null), 3000);
+    }
+  };
+
+  const handleDeleteForEveryone = async (msg: MessageType) => {
+    if (!activeChat || !user?.uid) return;
+    try {
+      const msgRef = doc(db, `chats/${activeChat.id}/messages`, msg.id);
+      await deleteDoc(msgRef);
+      if (activeChat.pinnedMessageId === msg.id) {
+        await updateDoc(doc(db, 'chats', activeChat.id), {
+          pinnedMessageId: null,
+          pinnedMessageText: null,
+          pinnedMessageSender: null
+        });
+      }
+      setErrorMessage(isAr ? "تم حذف الرسالة لدى الجميع" : "Message deleted for everyone");
+      setTimeout(() => setErrorMessage(null), 2500);
+    } catch (err: any) {
+      console.error("Delete for everyone error:", err);
+      setErrorMessage(err?.message || "Failed to delete message");
+      setTimeout(() => setErrorMessage(null), 3000);
+    }
+  };
+
   // --- Admin Console Operations ---
   const handleAdminBanUser = async (uid: string, durationMinutes: number | 'perm', targetRole?: string, targetEmail?: string) => {
     if (!isUserAdminMe) {
@@ -5670,9 +5927,13 @@ export default function App() {
         setIsMobileSidebarOpen(false);
         return;
       }
+      const initialGreeting = isAr 
+        ? "أهلاً بك! أنا مساعد ميمور الذكي الخاص بك. كيف يمكنني مساعدتك اليوم؟" 
+        : "Hello! I am your private Memuer AI assistant. How can I assist you today?";
+
       const chatData = {
         type: 'direct',
-        name: 'Memuer Private AI',
+        name: isAr ? 'مساعد ميمور الذكي' : 'Memuer Private AI',
         participants: [user.uid, 'memuer-ai'],
         participantKeys: {
           [user.uid]: user.publicKey || 'local-vault-key',
@@ -5681,15 +5942,26 @@ export default function App() {
         layer: 'vault',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-        lastMessage: 'SECURE NEURAL LINK ESTABLISHED'
+        lastMessage: initialGreeting.slice(0, 50)
       };
       await setDoc(doc(db, 'chats', aiId), chatData);
+
+      // Seed initial welcome message so user has an immediate conversation started
+      await addDoc(collection(db, `chats/${aiId}/messages`), {
+        chatId: aiId,
+        senderId: 'memuer-ai',
+        content: initialGreeting,
+        nonce: 'plain',
+        type: 'text',
+        createdAt: new Date().toISOString()
+      });
+
       setActiveChat({ id: aiId, ...chatData } as ChatSession);
       setIsMobileSidebarOpen(false);
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `chats/${aiId}`);
     }
-  }, [user?.uid, user?.publicKey]);
+  }, [user?.uid, user?.publicKey, isAr]);
 
   const handleProfilePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -7063,25 +7335,6 @@ export default function App() {
                 </div>
               </div>
 
-              <div className="px-3 py-1">
-                <p className={cn("text-[10px] font-bold uppercase tracking-widest mb-1.5", currentTheme.accentText)}>
-                  {isAr ? 'المساعد الذكي' : 'AI Assistant'}
-                </p>
-                <div 
-                  onClick={startAIChat}
-                  className={cn("flex items-center gap-3 px-3 py-2 rounded-xl border border-white/10 ring-1 ring-cyan-400/30 cursor-pointer hover:bg-white/5 transition-all group", currentTheme.accentBg)}
-                >
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-br from-cyan-400 to-blue-500 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform shrink-0">
-                    <span className="text-[10px] font-bold text-white">AI</span>
-                  </div>
-                  <div className="flex-1 overflow-hidden">
-                    <p className="font-bold text-xs text-cyan-200">{isAr ? 'المساعد الذكي' : 'AI Assistant'}</p>
-                    <p className="text-[10px] text-indigo-200/70 truncate italic font-medium">{isAr ? 'جاهز للمساعدة دائماً' : 'Ready to help anytime'}</p>
-                  </div>
-                  <ArrowRight className={cn("w-4 h-4 text-cyan-400 opacity-0 group-hover:opacity-100 transition-all", isAr ? "translate-x-2 group-hover:translate-x-0" : "-translate-x-2 group-hover:translate-x-0")} />
-                </div>
-              </div>
-
               <div className="px-3 space-y-6">
                 {/* Direct Messages Section */}
                 {(chatFolderTab === 'all' || chatFolderTab === 'direct' || chatFolderTab === 'unread') && (
@@ -8130,28 +8383,79 @@ export default function App() {
               </div>
               
               <div className="flex items-center gap-2 sm:gap-4">
-                <div className="hidden sm:block">
+                <div className="flex items-center">
                   {isMessageSearchOpen ? (
                     <motion.div 
-                      initial={{ width: 0, opacity: 0 }} animate={{ width: 200, opacity: 1 }}
-                      className="relative flex items-center"
+                      initial={{ width: 0, opacity: 0 }} 
+                      animate={{ width: isMobile ? 180 : 280, opacity: 1 }}
+                      exit={{ width: 0, opacity: 0 }}
+                      className="relative flex items-center bg-black/40 backdrop-blur-xl border border-cyan-400/30 rounded-xl px-2.5 py-1 gap-1.5 shadow-lg shadow-cyan-500/10"
                     >
+                      <Search className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                       <input 
                         autoFocus
                         type="text" 
-                        placeholder="Search..." 
+                        placeholder={isAr ? "بحث بالرسائل..." : "Search messages..."} 
                         value={msgSearchQuery}
-                        onChange={(e) => setMsgSearchQuery(e.target.value)}
-                        className="w-full bg-white/5 border border-white/10 rounded-full py-1.5 px-4 text-xs focus:ring-1 ring-cyan-400/50"
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setMsgSearchQuery(val);
+                          setActiveSearchMatchIndex(0);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            if (e.shiftKey) handleSearchPrev();
+                            else handleSearchNext();
+                          } else if (e.key === 'Escape') {
+                            setIsMessageSearchOpen(false);
+                            setMsgSearchQuery('');
+                          }
+                        }}
+                        className="w-full bg-transparent border-none focus:ring-0 text-xs py-0.5 px-1 text-white placeholder-white/40 outline-none"
                       />
-                      <X 
-                        className="absolute right-3 w-3 h-3 text-white/40 cursor-pointer hover:text-white" 
-                        onClick={() => { setIsMessageSearchOpen(false); setMsgSearchQuery(''); }} 
-                      />
+                      {msgSearchQuery.trim() && (
+                        <span className="text-[9px] font-mono font-bold text-cyan-300 px-1 py-0.5 rounded bg-cyan-950/70 border border-cyan-500/30 shrink-0 select-none">
+                          {activeSearchMatches.length > 0 
+                            ? `${activeSearchMatchIndex + 1}/${activeSearchMatches.length}` 
+                            : (isAr ? '0' : '0')}
+                        </span>
+                      )}
+                      {activeSearchMatches.length > 0 && (
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          <button 
+                            type="button"
+                            onClick={handleSearchPrev}
+                            className="p-1 hover:bg-white/10 rounded text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                            title={isAr ? "النتيجة السابقة" : "Previous result"}
+                          >
+                            <ChevronUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button 
+                            type="button"
+                            onClick={handleSearchNext}
+                            className="p-1 hover:bg-white/10 rounded text-zinc-300 hover:text-white transition-colors cursor-pointer"
+                            title={isAr ? "النتيجة التالية" : "Next result"}
+                          >
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                      <button 
+                        type="button"
+                        onClick={() => { setIsMessageSearchOpen(false); setMsgSearchQuery(''); }}
+                        className="p-1 hover:bg-white/10 rounded text-zinc-400 hover:text-white transition-colors shrink-0 cursor-pointer"
+                        title={isAr ? "إغلاق البحث" : "Close search"}
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
                     </motion.div>
                   ) : (
-                    <button onClick={() => setIsMessageSearchOpen(true)} className="p-2.5 hover:bg-white/10 rounded-full text-indigo-200">
-                      <Search className="w-5 h-5" />
+                    <button 
+                      onClick={() => setIsMessageSearchOpen(true)} 
+                      className="p-2 sm:p-2.5 hover:bg-white/10 rounded-xl text-cyan-300 border border-white/5 transition-all cursor-pointer flex items-center justify-center shadow-sm"
+                      title={isAr ? "بحث في المحادثة" : "Search in chat"}
+                    >
+                      <Search className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
                     </button>
                   )}
                 </div>
@@ -8260,6 +8564,53 @@ export default function App() {
                 </button>
               </div>
             )}
+            {/* Pinned Message Top Banner */}
+            {activeChat.pinnedMessageId && (
+              <div 
+                onClick={() => {
+                  const el = document.getElementById(`msg-${activeChat.pinnedMessageId}`);
+                  if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    el.classList.add('ring-2', 'ring-cyan-400', 'bg-cyan-500/20');
+                    setTimeout(() => el.classList.remove('ring-2', 'ring-cyan-400', 'bg-cyan-500/20'), 2500);
+                  }
+                }}
+                className="bg-slate-900/90 border-b border-cyan-500/20 px-4 sm:px-6 py-2 flex items-center justify-between backdrop-blur-md relative z-10 cursor-pointer hover:bg-slate-800/90 transition-all text-xs group"
+              >
+                <div className="flex items-center gap-2.5 overflow-hidden">
+                  <div className="w-6 h-6 rounded-full bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center shrink-0">
+                    <Pin className="w-3.5 h-3.5 text-cyan-400 rotate-45" />
+                  </div>
+                  <div className="overflow-hidden">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-cyan-300">
+                      {isAr ? 'رسالة مثبتة' : 'Pinned Message'}
+                    </p>
+                    <p className="text-xs text-white/90 truncate font-medium max-w-md sm:max-w-xl">
+                      {activeChat.pinnedMessageText || (isAr ? 'اضغط لعرض الرسالة' : 'Tap to view pinned message')}
+                    </p>
+                  </div>
+                </div>
+                <button 
+                  onClick={async (e) => {
+                    e.stopPropagation();
+                    const pinnedMsg = messages.find(m => m.id === activeChat.pinnedMessageId);
+                    if (pinnedMsg) {
+                      await handleTogglePinMessage(pinnedMsg, '');
+                    } else {
+                      await updateDoc(doc(db, 'chats', activeChat.id), {
+                        pinnedMessageId: null,
+                        pinnedMessageText: null,
+                        pinnedMessageSender: null
+                      });
+                    }
+                  }}
+                  className="p-1 hover:bg-white/10 rounded-lg text-white/50 hover:text-white transition-colors ml-2 shrink-0 cursor-pointer"
+                  title={isAr ? 'إلغاء التثبيت' : 'Unpin'}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            )}
             
             {/* Chat Message Area */}
             <div className="flex-1 p-3 sm:p-8 space-y-4 sm:space-y-6 overflow-y-auto overflow-x-hidden min-w-0 relative z-10 custom-scrollbar">
@@ -8273,6 +8624,7 @@ export default function App() {
                 {messages
                   .filter(msg => !user?.preferences?.blockedUsers?.includes(msg.senderId))
                   .filter(msg => !(msg.expiresAt && Date.now() > new Date(msg.expiresAt).getTime()))
+                  .filter(msg => !(msg.deletedFor && user?.uid && msg.deletedFor.includes(user.uid)))
                   .map((msg, i) => {
                   const isMe = msg.senderId === user?.uid;
                   const isAI = msg.senderId === 'memuer-ai';
@@ -8280,9 +8632,12 @@ export default function App() {
                   
                   // Decrypt message
                   let decryptedContent = msg.content;
-                  let isEncrypted = !isAI && msg.nonce && msg.nonce !== 'system-msg';
+                  let isEncrypted = !isAI && msg.nonce && msg.nonce !== 'system-msg' && msg.nonce !== 'plain';
 
-                  if (isEncrypted) {
+                  if (activeChat?.id.startsWith('ai_') || isAI || msg.nonce === 'plain') {
+                    decryptedContent = msg.content;
+                    isEncrypted = false;
+                  } else if (isEncrypted) {
                     const localKeys = getStoredKeyPair(user?.uid);
                     
                     if (!localKeys) {
@@ -8352,10 +8707,35 @@ export default function App() {
                     <motion.div 
                       key={msg.id || i}
                       id={`msg-${msg.id}`}
-                      initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                      initial={{ opacity: 0, y: 12, scale: 0.96 }}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      drag="x"
+                      dragConstraints={{ left: 0, right: 60 }}
+                      dragSnapToOrigin={true}
+                      onDragEnd={(_, info) => {
+                        if (info.offset.x > 35) {
+                          setReplyingToMessage(msg);
+                        }
+                      }}
+                      onTouchStart={(e) => {
+                        const touch = e.touches[0];
+                        longPressTimeoutRef.current = setTimeout(() => {
+                          setSelectedMsgMenu({ msg, x: touch.clientX, y: touch.clientY });
+                        }, 450);
+                      }}
+                      onTouchEnd={() => {
+                        if (longPressTimeoutRef.current) clearTimeout(longPressTimeoutRef.current);
+                      }}
+                      onTouchMove={() => {
+                        if (longPressTimeoutRef.current) clearTimeout(longPressTimeoutRef.current);
+                      }}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setSelectedMsgMenu({ msg, x: e.clientX, y: e.clientY });
+                      }}
                       className={cn(
-                        "flex items-start gap-2.5 sm:gap-4 max-w-[88%] sm:max-w-[80%] group",
+                        "flex items-start gap-2.5 sm:gap-4 max-w-[88%] sm:max-w-[80%] group select-none cursor-pointer",
                         isMe ? "flex-row-reverse self-end" : "self-start",
                         isAI && "max-w-[90%] sm:max-w-[85%] self-end flex-row-reverse"
                       )}
@@ -8382,9 +8762,15 @@ export default function App() {
                       </div>
                       
                       <div className={cn("space-y-1 sm:space-y-1.5 flex flex-col", isMe ? "items-end" : "items-start")}>
+                        {(msg.isPinned || activeChat?.pinnedMessageId === msg.id) && (
+                          <div className="flex items-center gap-1 text-[10px] font-bold text-amber-300 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-400/20 shadow-sm animate-pulse">
+                            <Pin className="w-3 h-3 text-amber-400 rotate-45" />
+                            <span>{isAr ? 'رسالة مثبتة' : 'Pinned Message'}</span>
+                          </div>
+                        )}
                         <div className="relative group/bubble flex items-center">
                           <div className={cn(
-                            "p-3 sm:p-4 transition-all text-[13px] sm:text-sm leading-relaxed relative z-10 break-words [overflow-wrap:anywhere] [word-break:normal] overflow-hidden chat-message-bubble",
+                            "p-3 sm:p-4 transition-all text-[13px] sm:text-sm leading-relaxed relative z-10 break-words [overflow-wrap:anywhere] [word-break:normal] hyphens-none min-w-[70px] overflow-hidden chat-message-bubble",
                             msg.type === 'call'
                               ? "p-0 bg-transparent border-0 shadow-none backdrop-blur-none"
                               : themeName === 'liquidglass'
@@ -8672,7 +9058,7 @@ export default function App() {
                         )}
 
                         <div className={cn(
-                          "flex items-center gap-2 px-1 text-[9px] font-black uppercase tracking-tighter opacity-0 group-hover:opacity-100 transition-opacity mt-1",
+                          "flex items-center gap-2 px-1 text-[9px] font-black uppercase tracking-tighter opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity mt-1",
                           isMe ? "flex-row-reverse text-indigo-400" : isAI ? "flex-row-reverse text-cyan-400" : "text-white/40"
                         )}>
                           <span>{isMe ? 'You' : isAI ? 'Memuer AI' : otherUser?.displayName}</span>
@@ -8693,16 +9079,15 @@ export default function App() {
                             </span>
                           )}
                           {isMe && (
-                            msg.isRead ? (
-                              <div className="flex items-center gap-0.5" title="Read Receipt - Message Seen">
-                                <div className="flex -space-x-1.5 shrink-0">
-                                  <Check className="w-2.5 h-2.5 text-cyan-400 shrink-0" />
-                                  <Check className="w-2.5 h-2.5 text-cyan-400 shrink-0" />
-                                </div>
+                            (msg.read || msg.isRead) ? (
+                              <div className="flex items-center gap-0.5 text-cyan-400" title={isAr ? "تمت القراءة (شاهد الطرف الآخر المحادثة)" : "Read Receipt - Opened by Recipient"}>
+                                <CheckCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
                                 <span className="text-[8px] font-black text-cyan-400 tracking-wider">SEEN</span>
                               </div>
                             ) : (
-                              <Check className="w-2.5 h-2.5 text-green-400 shrink-0" title="Delivered successfully" />
+                              <div className="flex items-center gap-0.5 text-white/50" title={isAr ? "تم الإرسال بنجاح" : "Delivered"}>
+                                <Check className="w-3.5 h-3.5 text-white/50 shrink-0" />
+                              </div>
                             )
                           )}
                         </div>
@@ -8839,6 +9224,42 @@ export default function App() {
                       </div>
                     )}
 
+                    {/* Quoted Reply Banner above input capsule */}
+                    {replyingToMessage && (
+                      <div className="w-full flex items-center justify-between px-4 py-2.5 bg-slate-900/90 border border-cyan-500/40 rounded-2xl mb-2 text-xs text-white shadow-2xl backdrop-blur-md animate-fade-in z-20">
+                        <div className="flex items-center gap-2.5 truncate">
+                          <div className="w-6 h-6 rounded-lg bg-cyan-500/20 border border-cyan-400/30 flex items-center justify-center shrink-0">
+                            <Reply className="w-3.5 h-3.5 text-cyan-400" />
+                          </div>
+                          <div className="flex flex-col truncate">
+                            <span className="font-bold text-cyan-300 text-[10px] uppercase tracking-wider">{isAr ? 'الرد على الرسالة' : 'Replying to Message'}</span>
+                            <span className="text-zinc-200 truncate text-xs font-medium">{replyingToMessage.content || (isAr ? 'مرفق وسائط' : 'Media Attachment')}</span>
+                          </div>
+                        </div>
+                        <button type="button" onClick={() => setReplyingToMessage(null)} className="p-1.5 hover:bg-white/10 rounded-xl text-zinc-400 hover:text-rose-400 cursor-pointer transition-colors">
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Editing Message Banner above input capsule */}
+                    {editingMessage && (
+                      <div className="w-full flex items-center justify-between px-4 py-2.5 bg-slate-900/90 border border-amber-500/40 rounded-2xl mb-2 text-xs text-white shadow-2xl backdrop-blur-md animate-fade-in z-20">
+                        <div className="flex items-center gap-2.5 truncate">
+                          <div className="w-6 h-6 rounded-lg bg-amber-500/20 border border-amber-400/30 flex items-center justify-center shrink-0">
+                            <Edit2 className="w-3.5 h-3.5 text-amber-400" />
+                          </div>
+                          <div className="flex flex-col truncate">
+                            <span className="font-bold text-amber-300 text-[10px] uppercase tracking-wider">{isAr ? 'تعديل الرسالة' : 'Editing Message'}</span>
+                            <span className="text-zinc-200 truncate text-xs font-medium">{editingMessage.content}</span>
+                          </div>
+                        </div>
+                        <button type="button" onClick={() => { setEditingMessage(null); setMessageInput(''); }} className="p-1.5 hover:bg-white/10 rounded-xl text-zinc-400 hover:text-rose-400 cursor-pointer transition-colors">
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    )}
+
                     <div className={cn(
                       themeName === 'liquidglass' ? 'liquid-glass-input rounded-full' : 'bg-black/40 backdrop-blur-3xl border border-white/10 rounded-full',
                       "p-1.5 sm:p-2.5 pl-4 sm:pl-6 flex items-center gap-2 shadow-[0_8px_32px_rgba(0,0,0,0.4)] focus-within:ring-2 transition-all min-h-[52px]",
@@ -8920,34 +9341,6 @@ export default function App() {
                         </div>
                       ) : (
                         <>
-                          {/* Quoted Reply Banner */}
-                          {replyingToMessage && (
-                            <div className="w-full flex items-center justify-between px-3 py-1.5 bg-cyan-950/70 border border-cyan-500/30 rounded-xl mb-1 text-xs text-white">
-                              <div className="flex items-center gap-2 truncate">
-                                <Reply className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-                                <span className="font-bold text-cyan-300 shrink-0">{isAr ? 'الرد على:' : 'Replying to:'}</span>
-                                <span className="text-zinc-300 truncate text-[11px]">{replyingToMessage.content || (isAr ? 'مرفق' : 'Attachment')}</span>
-                              </div>
-                              <button type="button" onClick={() => setReplyingToMessage(null)} className="p-1 hover:text-rose-400 cursor-pointer">
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          )}
-
-                          {/* Editing Message Banner */}
-                          {editingMessage && (
-                            <div className="w-full flex items-center justify-between px-3 py-1.5 bg-amber-950/70 border border-amber-500/30 rounded-xl mb-1 text-xs text-white">
-                              <div className="flex items-center gap-2 truncate">
-                                <Edit2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                                <span className="font-bold text-amber-300 shrink-0">{isAr ? 'تعديل الرسالة:' : 'Editing Message:'}</span>
-                                <span className="text-zinc-300 truncate text-[11px]">{editingMessage.content}</span>
-                              </div>
-                              <button type="button" onClick={() => { setEditingMessage(null); setMessageInput(''); }} className="p-1 hover:text-rose-400 cursor-pointer">
-                                <X className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          )}
-
                           <input 
                             type="file" 
                             ref={fileInputRef} 
@@ -10186,474 +10579,634 @@ export default function App() {
           )}
         </AnimatePresence>
 
+        {/* Floating Message Options Context Menu */}
+        <AnimatePresence>
+          {selectedMsgMenu && (
+            <>
+              <div 
+                className="fixed inset-0 z-[250] bg-black/20" 
+                onClick={() => setSelectedMsgMenu(null)} 
+                onContextMenu={(e) => { e.preventDefault(); setSelectedMsgMenu(null); }} 
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9, y: 10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.9, y: 10 }}
+                style={{
+                  top: Math.min(selectedMsgMenu.y, window.innerHeight - 260),
+                  left: Math.min(selectedMsgMenu.x, window.innerWidth - 230),
+                }}
+                className="fixed z-[260] w-56 bg-slate-900/95 backdrop-blur-2xl border border-white/15 rounded-2xl shadow-2xl p-2 flex flex-col gap-1 text-xs font-semibold text-zinc-100"
+              >
+                {/* Reply */}
+                <button
+                  onClick={() => {
+                    setReplyingToMessage(selectedMsgMenu.msg);
+                    setSelectedMsgMenu(null);
+                  }}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-cyan-500/15 hover:text-cyan-300 transition-colors w-full text-left font-bold cursor-pointer"
+                >
+                  <Reply className="w-4 h-4 text-cyan-400" />
+                  <span>{isAr ? 'رد مقتبس' : 'Reply'}</span>
+                </button>
+
+                {/* Pin / Unpin */}
+                <button
+                  onClick={async () => {
+                    const msgToPin = selectedMsgMenu.msg;
+                    setSelectedMsgMenu(null);
+                    await handleTogglePinMessage(msgToPin, msgToPin.content || '');
+                  }}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-amber-500/15 hover:text-amber-300 transition-colors w-full text-left font-bold cursor-pointer"
+                >
+                  <Pin className="w-4 h-4 text-amber-400 rotate-45" />
+                  <span>
+                    {selectedMsgMenu.msg.isPinned || activeChat?.pinnedMessageId === selectedMsgMenu.msg.id
+                      ? (isAr ? 'إلغاء التثبيت' : 'Unpin Message')
+                      : (isAr ? 'تثبيت الرسالة' : 'Pin Message')}
+                  </span>
+                </button>
+
+                {/* Copy Text */}
+                <button
+                  onClick={() => {
+                    if (selectedMsgMenu.msg.content) {
+                      navigator.clipboard.writeText(selectedMsgMenu.msg.content);
+                      setErrorMessage(isAr ? 'تم نسخ النص إلى الحافظة' : 'Copied text to clipboard');
+                      setTimeout(() => setErrorMessage(null), 2000);
+                    }
+                    setSelectedMsgMenu(null);
+                  }}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/10 transition-colors w-full text-left cursor-pointer"
+                >
+                  <Copy className="w-4 h-4 text-emerald-400" />
+                  <span>{isAr ? 'نسخ النص' : 'Copy Text'}</span>
+                </button>
+
+                {/* Edit Message (if owner and text) */}
+                {selectedMsgMenu.msg.senderId === user?.uid && selectedMsgMenu.msg.type === 'text' && (
+                  <button
+                    onClick={() => {
+                      setEditingMessage(selectedMsgMenu.msg);
+                      setMessageInput(selectedMsgMenu.msg.content);
+                      setSelectedMsgMenu(null);
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-indigo-500/20 hover:text-indigo-300 transition-colors w-full text-left font-bold cursor-pointer"
+                  >
+                    <Edit2 className="w-4 h-4 text-indigo-400" />
+                    <span>{isAr ? 'تعديل الرسالة' : 'Edit Message'}</span>
+                  </button>
+                )}
+
+                <div className="h-[1px] bg-white/10 my-0.5" />
+
+                {/* Delete options */}
+                {selectedMsgMenu.msg.senderId === user?.uid ? (
+                  <>
+                    <button
+                      onClick={async () => {
+                        const id = selectedMsgMenu.msg.id;
+                        setSelectedMsgMenu(null);
+                        await handleDeleteForMe(id);
+                      }}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/20 text-rose-300 transition-colors w-full text-left cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4 text-rose-400" />
+                      <span>{isAr ? 'حذف لديك فقط' : 'Delete for me'}</span>
+                    </button>
+                    <button
+                      onClick={async () => {
+                        const id = selectedMsgMenu.msg.id;
+                        setSelectedMsgMenu(null);
+                        await handleDeleteForEveryone(id);
+                      }}
+                      className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-600/30 text-rose-400 transition-colors w-full text-left font-bold cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4 text-rose-500" />
+                      <span>{isAr ? 'حذف لدى الجميع' : 'Delete for everyone'}</span>
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    onClick={async () => {
+                      const id = selectedMsgMenu.msg.id;
+                      setSelectedMsgMenu(null);
+                      await handleDeleteForMe(id);
+                    }}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/20 text-rose-300 transition-colors w-full text-left cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4 text-rose-400" />
+                    <span>{isAr ? 'حذف لديك' : 'Delete for you'}</span>
+                  </button>
+                )}
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>
+
         {/* Calling / Active Call Floating UI */}
         <AnimatePresence>
-          {calling && (
-            <motion.div 
-              drag={isCallMinimized && !isMobile}
-              dragMomentum={false}
-              dragElastic={0.05}
-              initial={{ opacity: 0, scale: 0.95, y: isCallMinimized ? -50 : 0 }}
-              animate={{ 
-                opacity: 1, 
-                scale: 1, 
-                y: isCallMinimized ? 16 : 0,
-                x: 0,
-                width: isCallMinimized ? (isMobile ? '92vw' : '440px') : '100vw',
-                height: isCallMinimized ? '76px' : '100vh',
-              }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className={cn(
-                "fixed z-[200] transition-all duration-300 ease-out text-white overflow-hidden",
-                isCallMinimized 
-                  ? (themeName === 'luxury'
-                      ? "top-4 left-1/2 -translate-x-1/2 rounded-2xl border border-amber-500/40 bg-[#0c0c0c]/98 shadow-[0_0_25px_rgba(212,175,55,0.2)] select-none cursor-pointer flex items-center justify-between px-4 py-2"
-                      : "top-4 left-1/2 -translate-x-1/2 rounded-2xl border border-cyan-500/50 bg-black/95 backdrop-blur-md shadow-[0_0_25px_rgba(6,182,212,0.3)] select-none cursor-pointer flex items-center justify-between px-4 py-2"
-                    )
-                  : (themeName === 'liquidglass' 
-                      ? "inset-0 bg-black/40 backdrop-blur-xl flex items-center justify-center p-2 sm:p-6" 
-                      : (themeName === 'luxury'
-                          ? "inset-0 bg-luxury flex items-center justify-center p-2 sm:p-6"
-                          : "inset-0 bg-zinc-950/98 backdrop-blur-3xl flex flex-col justify-between")
-                    )
-              )}
-            >
-              {isCallMinimized ? (
-                /* Minimized Island UI at top front */
-                <div 
-                  className="flex items-center justify-between w-full h-full select-none" 
-                  onClick={handleMaximizeAndFixBuffering}
-                  title="Click to maximize call"
-                >
-                  <div className="flex items-center gap-3 min-w-0 pr-2">
-                    <div className={cn(
-                      "w-9 h-9 rounded-full overflow-hidden shrink-0 relative animate-pulse",
-                      themeName === 'luxury' ? "bg-zinc-900 border-2 border-amber-500" : "bg-zinc-800 border-2 border-cyan-500"
-                    )}>
-                      <img 
-                        src={calling.user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${calling.user.uid}`} 
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                      <span className={cn("absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-black animate-ping", themeName === 'luxury' ? "bg-amber-400" : "bg-green-500")} />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-black truncate text-white tracking-tight">{calling.user.displayName}</p>
-                      <div className="flex items-center gap-1">
-                        <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", themeName === 'luxury' ? "bg-amber-400" : "bg-cyan-400")}></span>
-                        <p className={cn("text-[9px] font-black uppercase tracking-widest truncate", themeName === 'luxury' ? "text-amber-400" : "text-cyan-400")}>Floating Call</p>
+          {calling && (() => {
+            const callTheme = getCallingThemeStyles();
+            return (
+              <motion.div 
+                drag={isCallMinimized && !isMobile}
+                dragMomentum={false}
+                dragElastic={0.05}
+                initial={{ opacity: 0, scale: 0.95, y: isCallMinimized ? -50 : 0 }}
+                animate={{ 
+                  opacity: 1, 
+                  scale: 1, 
+                  y: isCallMinimized ? 16 : 0,
+                  x: 0,
+                  width: isCallMinimized ? (isMobile ? '92vw' : '440px') : '100vw',
+                  height: isCallMinimized ? '76px' : '100vh',
+                }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className={cn(
+                  "fixed z-[200] transition-all duration-300 ease-out text-white overflow-hidden",
+                  isCallMinimized 
+                    ? cn("top-4 left-1/2 -translate-x-1/2 rounded-2xl select-none cursor-pointer flex items-center justify-between px-4 py-2 border backdrop-blur-xl shadow-2xl", callTheme.card)
+                    : (isCallFullScreen || isScreenSharing
+                        ? "inset-0 bg-black flex flex-col justify-between p-2 sm:p-4 z-[250]"
+                        : cn("inset-0 flex items-center justify-center p-2 sm:p-6", callTheme.overlay)
+                      )
+                )}
+              >
+                {isCallMinimized ? (
+                  /* Minimized Island UI at top front */
+                  <div 
+                    className="flex items-center justify-between w-full h-full select-none" 
+                    onClick={handleMaximizeAndFixBuffering}
+                    title="Click to maximize call"
+                  >
+                    <div className="flex items-center gap-3 min-w-0 pr-2">
+                      <div className={cn(
+                        "w-9 h-9 rounded-full overflow-hidden shrink-0 relative animate-pulse border-2",
+                        callTheme.accentRing
+                      )}>
+                        <img 
+                          src={calling.user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${calling.user.uid}`} 
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                        <span className={cn("absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border border-black animate-ping", callTheme.accentDot)} />
                       </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0 animate-fade-in" onClick={(e) => e.stopPropagation()}>
-                    {/* Maximize restore button */}
-                    <button 
-                      onClick={handleMaximizeAndFixBuffering}
-                      className={cn(
-                        "p-2 bg-white/5 border rounded-xl transition-all",
-                        themeName === 'luxury' 
-                          ? "border-amber-500/20 text-amber-200 hover:bg-amber-500/10 hover:border-amber-500/40" 
-                          : "border-white/10 hover:bg-white/20 text-indigo-200 hover:text-white"
-                      )}
-                      title="Maximize call"
-                    >
-                      <Plus className={cn("w-4 h-4 rotate-45", themeName === 'luxury' ? "text-amber-400" : "text-cyan-400")} />
-                    </button>
-
-                    {/* Mute toggle button */}
-                    <button 
-                      onClick={toggleMute}
-                      className={cn(
-                        "p-2 rounded-xl transition-all border",
-                        isMuted 
-                          ? "bg-red-500/20 border-red-500 text-red-500 shadow-md shadow-red-500/10" 
-                          : "bg-white/5 border-white/10 text-zinc-300 hover:border-white/20 hover:bg-white/10"
-                      )}
-                      title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
-                    >
-                      {isMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                    </button>
-
-                    {/* End call button */}
-                    <button 
-                      onClick={() => {
-                        if (calling.isIncoming) {
-                          handleDeclineCall('declined');
-                        } else if (remoteStream) {
-                          handleDeclineCall('hangup');
-                        } else {
-                          handleDeclineCall('cancelled');
-                        }
-                      }} 
-                      className="p-2 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 hover:brightness-110 shadow-lg shadow-red-500/20 text-white transition-all hover:scale-105 active:scale-95"
-                      title="End call session"
-                    >
-                      <PhoneOff className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                /* Full Screen UI - Conditional Centered Liquid Glass Panel vs Luxury Centered Panel vs Classic Full Screen */
-                <div className={cn(
-                  themeName === 'liquidglass' 
-                    ? "relative w-full h-full max-w-4xl max-h-[92vh] sm:max-h-[720px] flex flex-col justify-between p-6 sm:p-8 overflow-hidden liquid-glass-call-window animate-fade-in shadow-3xl"
-                    : (themeName === 'luxury'
-                        ? "relative w-full h-full max-w-4xl max-h-[92vh] sm:max-h-[720px] flex flex-col justify-between p-6 sm:p-8 overflow-hidden bg-black/95 rounded-[32px] border border-amber-500/20 shadow-[0_0_50px_rgba(212,175,55,0.15)]"
-                        : "relative w-full h-full flex flex-col justify-between p-6 overflow-hidden")
-                )}>
-                  {/* Top Header Row of Full Screen Call */}
-                  <div className="relative z-10 flex items-center justify-between w-full">
-                    <div className="flex items-center gap-2">
-                      <div className={cn("w-2.5 h-2.5 rounded-full animate-pulse", themeName === 'luxury' ? "bg-amber-400" : "bg-green-400")}></div>
-                      <p className={cn("text-xs font-mono uppercase tracking-[0.2em]", themeName === 'luxury' ? "text-amber-400/80" : "text-white/70")}>
-                        {calling.type === 'video' ? 'Secure Peer Video Session' : 'Encrypted Handshake Node'}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {/* Manual heal connection button */}
-                      <button 
-                        onClick={() => {
-                          handleMaximizeAndFixBuffering();
-                          setErrorMessage("Synthesizer pipeline realigned. Audio/video buffers synced.");
-                          setTimeout(() => setErrorMessage(null), 3000);
-                        }}
-                        className={cn(
-                          "px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1.5",
-                          themeName === 'luxury'
-                            ? "bg-amber-500/10 border border-amber-500/30 hover:bg-amber-500/20 text-amber-400 hover:text-white"
-                            : "bg-cyan-500/10 border border-cyan-400/30 hover:bg-cyan-500/20 text-cyan-400 hover:text-white"
-                        )}
-                        title="Fix Buffering & Re-load streams"
-                      >
-                        <RefreshCw className="w-3.5 h-3.5" />
-                        <span>Fix Buffering</span>
-                      </button>
-
-                      {/* Minimize button to go to top-front of screen */}
-                      <button 
-                        onClick={() => setIsCallMinimized(true)}
-                        className={cn(
-                          "px-3.5 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1.5",
-                          themeName === 'luxury'
-                            ? "bg-[#141414]/90 border border-amber-500/20 text-amber-300 hover:text-white hover:bg-amber-500/10"
-                            : "bg-white/5 border border-white/10 text-zinc-300 hover:text-white"
-                        )}
-                        title="Minimize to top of screen"
-                      >
-                        <Plus className={cn("w-3.5 h-3.5 rotate-45", themeName === 'luxury' ? "text-amber-400" : "text-indigo-400")} />
-                        <span>Minimize</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Main Call Viewport (Call content) */}
-                  <div className="flex-1 flex flex-col items-center justify-center relative w-full my-4">
-                    {!remoteStream ? (
-                      /* Wave animation background and large avatar for dialing/ringing */
-                      <div className="flex flex-col items-center text-center max-w-sm w-full space-y-6 relative z-10 animate-fade-in">
-                        <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-full">
-                          {themeName === 'luxury' ? (
-                            <>
-                              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] bg-amber-500/5 rounded-full border border-amber-500/10" />
-                              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[140%] h-[140%] bg-amber-500/10 rounded-full border border-amber-500/20" />
-                            </>
-                          ) : (
-                            <>
-                              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] bg-indigo-900/10 animate-pulse rounded-full" />
-                              <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[140%] h-[140%] bg-cyan-400/5 animate-pulse rounded-full" />
-                            </>
-                          )}
-                        </div>
-                        <div className={cn(
-                          "relative w-36 h-36 mx-auto rounded-full overflow-hidden shadow-2xl",
-                          themeName === 'luxury'
-                            ? "border-4 border-amber-500/40 ring-[12px] ring-amber-500/5"
-                            : "border-4 border-cyan-500/30 ring-[12px] ring-cyan-500/5"
-                        )}>
-                          <img 
-                            src={calling.user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${calling.user.uid}`} 
-                            className="w-full h-full object-cover" 
-                            referrerPolicy="no-referrer"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <h3 className={cn("text-3xl font-black tracking-tight", themeName === 'luxury' ? "text-amber-100" : "text-white")}>{calling.user.displayName}</h3>
-                          <p className={cn("text-[10px] font-mono tracking-[0.3em] uppercase", themeName === 'luxury' ? "text-amber-400" : "text-cyan-400")}>
-                            {calling.isIncoming ? "Secure Incoming Link" : "Connecting secure handshake link..."}
+                      <div className="min-w-0">
+                        <p className="text-xs font-black truncate text-white tracking-tight">{calling.user.displayName}</p>
+                        <div className="flex items-center gap-1">
+                          <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", callTheme.accentDot)}></span>
+                          <p className={cn("text-[9px] font-black uppercase tracking-widest truncate", callTheme.headerText)}>
+                            {isScreenSharing ? (isAr ? 'مشاركة شاشة' : 'Screen Share') : (calling.type === 'video' ? 'Video Call' : 'Voice Call')}
                           </p>
                         </div>
                       </div>
-                    ) : (
-                      /* Big Video Feed spanning the workspace area nicely */
-                      <div className="w-full h-full max-h-[70vh] rounded-2xl border border-white/10 overflow-hidden bg-black relative flex items-center justify-center">
-                        <video 
-                          autoPlay 
-                          playsInline 
-                          ref={(el) => {
-                            if (el) {
-                              if (remoteStream && (el as HTMLVideoElement).srcObject !== remoteStream) {
-                                (el as HTMLVideoElement).srcObject = remoteStream;
-                                (el as HTMLVideoElement).play().catch(e => console.log("Remote play failed", e));
-                              }
-                              // @ts-ignore
-                              remoteVideoRef.current = el;
-                            } else {
-                              // @ts-ignore
-                              remoteVideoRef.current = null;
-                            }
-                          }}
-                          style={{ 
-                            filter: videoFilters[remoteVideoFilter].filter
-                          }}
-                          className="w-full h-full object-cover"
-                        />
-                        {!remoteStream.getVideoTracks().some(t => t.enabled) && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/90 backdrop-blur-md">
-                            <div className="flex flex-col items-center gap-2 text-center">
-                              <VideoOff className="w-8 h-8 text-white/30" />
-                              <p className="text-xs font-black uppercase tracking-widest text-white/40">Camera Suspended</p>
-                            </div>
-                          </div>
-                        )}
-                        
-                        {/* Picture-in-Picture Self View overlay inside video viewport */}
-                        {activeCallStream && (
-                          <div className="absolute bottom-4 right-4 w-32 h-44 rounded-xl overflow-hidden border border-white/20 bg-zinc-900 shadow-2xl z-20">
-                            <video 
-                              autoPlay 
-                              muted 
-                              playsInline 
-                              style={{ 
-                                filter: videoFilters[activeVideoFilter].filter,
-                                transform: 'scaleX(-1)' // Mirror self
-                              }}
-                              ref={(el) => {
-                                if (el) {
-                                  if (activeCallStream && (el as HTMLVideoElement).srcObject !== activeCallStream) {
-                                    (el as HTMLVideoElement).srcObject = activeCallStream;
-                                    (el as HTMLVideoElement).play().catch(e => console.log("Local play failed", e));
-                                  }
-                                  // @ts-ignore
-                                  localVideoRef.current = el;
-                                } else {
-                                  // @ts-ignore
-                                  localVideoRef.current = null;
-                                }
-                              }}
-                              className={cn("w-full h-full object-cover", isCameraOff && "hidden")}
-                            />
-                            {isCameraOff && (
-                              <div className="w-full h-full flex items-center justify-center bg-indigo-950">
-                                <User className="w-6 h-6 text-indigo-400/40" />
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Active Call Settings Drawer Inside Call Overlay */}
-                  {isCallSettingsOpen && (
-                    <div className="absolute right-6 bottom-32 w-80 bg-zinc-950/95 border border-white/10 rounded-2xl p-4 space-y-3 z-30 shadow-2xl backdrop-blur-md">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <Volume2 className="w-4 h-4 text-cyan-400" />
-                          <p className="text-[10px] font-black uppercase tracking-widest text-indigo-300">Switch Speakers / Audio Output</p>
-                        </div>
-                        <p className="text-[9px] text-indigo-200/50 mb-2 leading-tight">Switch between speakers, earpiece, wired/wireless headphones, or external bluetooth channels.</p>
-                        
-                        <div className="flex flex-col gap-1.5 mt-2">
-                          <select 
-                            value={selectedAudioDevice}
-                            onChange={(e) => changeAudioOutput(e.target.value)}
-                            className="w-full bg-indigo-950/80 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-cyan-400 cursor-pointer"
-                          >
-                            <option value="default" className="bg-indigo-950">Default System Output</option>
-                            {audioDevices.map((device) => (
-                              <option key={device.deviceId} value={device.deviceId} className="bg-indigo-950">
-                                {device.label || `Output Channel (${device.deviceId.slice(0, 5)})`}
-                              </option>
-                            ))}
-                            <option value="internal_speaker" className="bg-indigo-950">🔊 Built-in Speaker (Outside)</option>
-                            <option value="earpiece" className="bg-indigo-950">📞 Earpiece Receiver (Inner Receiver)</option>
-                            <option value="headphones" className="bg-indigo-950">🎧 Plugged-in Headphones</option>
-                            <option value="bluetooth" className="bg-indigo-950">📶 Wireless Bluetooth Speakers</option>
-                          </select>
-                        </div>
-                      </div>
-                      
-                      <div className="border-t border-white/5 pt-3">
-                        <p className="text-[9px] font-black uppercase tracking-widest text-indigo-300 mb-1.5">Direct Routing Preset Tests</p>
-                        <div className="grid grid-cols-2 gap-1.5">
-                          {['internal_speaker', 'earpiece', 'headphones', 'bluetooth'].map((preset) => {
-                            const labels: Record<string, string> = {
-                              internal_speaker: '🔊 Speaker (Out)',
-                              earpiece: '📞 Receiver (In)',
-                              headphones: '🎧 Headphones',
-                              bluetooth: '📶 Bluetooth'
-                            };
-                            return (
-                              <button 
-                                key={preset}
-                                onClick={() => changeAudioOutput(preset)}
-                                className={cn(
-                                  "px-2 py-1.5 rounded-lg border text-[9px] font-bold uppercase transition-all flex items-center justify-center gap-1.5",
-                                  selectedAudioDevice === preset 
-                                    ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/50" 
-                                    : "bg-white/5 border-white/10 text-white/70 hover:bg-white/10 shadow-sm"
-                                )}
-                              >
-                                <span>{labels[preset]}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
                     </div>
-                  )}
 
-                  {/* bottom buttons panel */}
-                  <div className="relative z-10 flex flex-col items-center gap-4 w-full">
-                    {/* Synchronized video filter selector (only for video mode) */}
-                    {remoteStream && calling.type === 'video' && (
-                      <div className="w-full max-w-lg overflow-x-auto no-scrollbar py-1">
-                        <div className="flex gap-2 justify-center px-2">
-                          {videoFilters.map((filter, idx) => (
-                            <button
-                              key={filter.name}
-                              onClick={() => setActiveVideoFilter(idx)}
-                              className={cn(
-                                "px-3 py-1.5 rounded-full text-[9px] font-black uppercase tracking-widest whitespace-nowrap transition-all border",
-                                activeVideoFilter === idx 
-                                  ? "bg-cyan-500 text-indigo-950 border-cyan-400 shadow-lg shadow-cyan-500/20" 
-                                  : "bg-white/5 border-white/10 text-white/60 hover:text-white hover:bg-white/10"
-                              )}
-                            >
-                              {filter.name}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
+                    <div className="flex items-center gap-2 shrink-0 animate-fade-in" onClick={(e) => e.stopPropagation()}>
+                      {/* Maximize restore button */}
+                      <button 
+                        onClick={handleMaximizeAndFixBuffering}
+                        className={cn("p-2 border rounded-xl transition-all cursor-pointer", callTheme.ctrlBg)}
+                        title="Maximize call"
+                      >
+                        <Plus className="w-4 h-4 rotate-45" />
+                      </button>
 
-                    {/* Calling Controls Group */}
-                    <div className={cn(
-                      "flex items-center justify-between w-full max-w-md p-4 shadow-2xl backdrop-blur-md",
-                      themeName === 'luxury'
-                        ? "bg-[#141414]/90 border border-amber-500/20 rounded-[24px]"
-                        : "bg-white/5 border border-white/10 rounded-3xl"
-                    )}>
+                      {/* Mute toggle button */}
+                      <button 
+                        onClick={toggleMute}
+                        className={cn(
+                          "p-2 rounded-xl transition-all border cursor-pointer",
+                          isMuted 
+                            ? "bg-red-500/20 border-red-500 text-red-500 shadow-md shadow-red-500/10" 
+                            : callTheme.ctrlBg
+                        )}
+                        title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
+                      >
+                        {isMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                      </button>
+
+                      {/* End call button */}
+                      <button 
+                        onClick={() => {
+                          if (calling.isIncoming) {
+                            handleDeclineCall('declined');
+                          } else if (remoteStream) {
+                            handleDeclineCall('hangup');
+                          } else {
+                            handleDeclineCall('cancelled');
+                          }
+                        }} 
+                        className="p-2 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 hover:brightness-110 shadow-lg shadow-red-500/20 text-white transition-all hover:scale-105 active:scale-95 cursor-pointer"
+                        title="End call session"
+                      >
+                        <PhoneOff className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  /* Expanded Full Screen UI with Theme Styling */
+                  <div className={cn(
+                    (isCallFullScreen || isScreenSharing)
+                      ? "relative w-full h-full flex flex-col justify-between p-2 sm:p-4 overflow-hidden bg-black"
+                      : cn("relative w-full h-full max-w-4xl max-h-[92vh] sm:max-h-[740px] flex flex-col justify-between p-5 sm:p-7 rounded-[32px] overflow-hidden transition-all shadow-3xl", callTheme.card)
+                  )}>
+                    {/* Top Header Row */}
+                    <div className="relative z-10 flex items-center justify-between w-full">
                       <div className="flex items-center gap-2">
-                        {/* Mic state */}
-                        <button 
-                          onClick={toggleMute}
-                          className={cn(
-                            "w-11 h-11 rounded-xl flex items-center justify-center transition-all border",
-                            isMuted 
-                              ? "bg-red-500/20 border-red-500 text-red-500 shadow-lg shadow-red-500/10" 
-                              : (themeName === 'luxury' 
-                                  ? "bg-[#0c0c0c]/80 border-amber-500/20 text-amber-200 hover:border-amber-500/40 hover:text-white" 
-                                  : "bg-white/5 border-white/10 text-white hover:bg-white/10")
-                          )}
-                          title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
-                        >
-                          {isMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-                        </button>
-
-                        {/* Camera State */}
-                        <button 
-                          onClick={toggleCamera}
-                          className={cn(
-                            "w-11 h-11 rounded-xl flex items-center justify-center transition-all border",
-                            isCameraOff 
-                              ? "bg-red-500/20 border-red-500 text-red-500 shadow-lg shadow-red-500/10" 
-                              : (themeName === 'luxury' 
-                                  ? "bg-[#0c0c0c]/80 border-amber-500/20 text-amber-200 hover:border-amber-500/40 hover:text-white" 
-                                  : "bg-white/5 border-white/10 text-white hover:bg-white/10")
-                          )}
-                          title={isCameraOff ? "Enable Camera" : "Disable Camera"}
-                        >
-                          {isCameraOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
-                        </button>
-
-                        {/* Screen share tool */}
-                        {calling.type === 'video' && (
-                          <button 
-                            onClick={toggleScreenShare}
-                            className={cn(
-                              "w-11 h-11 rounded-xl flex items-center justify-center transition-all border",
-                              isScreenSharing 
-                                ? "bg-cyan-500/20 border-cyan-500 text-cyan-400 shadow-lg shadow-cyan-500/20" 
-                                : (themeName === 'luxury' 
-                                    ? "bg-[#0c0c0c]/80 border-amber-500/20 text-amber-200 hover:border-amber-500/40 hover:text-white" 
-                                    : "bg-white/5 border-white/10 text-white hover:bg-white/10")
-                            )}
-                            title="Screen Share"
-                          >
-                            <MonitorUp className="w-4 h-4" />
-                          </button>
-                        )}
-
-                        {/* Audio Routing Settings */}
-                        <button 
-                          onClick={() => setIsCallSettingsOpen(!isCallSettingsOpen)}
-                          className={cn(
-                            "w-11 h-11 rounded-xl flex items-center justify-center transition-all relative border",
-                            isCallSettingsOpen 
-                              ? (themeName === 'luxury' ? "bg-amber-500/25 border-amber-400 text-amber-300" : "bg-cyan-500/30 border-cyan-400 text-cyan-300") 
-                              : (themeName === 'luxury' 
-                                  ? "bg-[#0c0c0c]/80 border-amber-500/20 text-amber-200 hover:border-amber-500/40 hover:text-white" 
-                                  : "bg-white/5 border-white/10 text-white hover:bg-white/10")
-                          )}
-                          title="Audio Settings"
-                        >
-                          <Settings className="w-4 h-4" />
-                        </button>
+                        <div className={cn("w-2.5 h-2.5 rounded-full animate-pulse", callTheme.accentDot)}></div>
+                        <p className={cn("text-xs font-mono uppercase tracking-[0.2em]", callTheme.headerText)}>
+                          {isScreenSharing 
+                            ? (isAr ? 'جلسة مشاركة شاشة كاملة' : 'Full Screen Share Session')
+                            : (calling.type === 'video' ? 'Secure Peer Video Session' : 'Encrypted Handshake Node')}
+                        </p>
                       </div>
 
-                      {/* Connection accept/decline action triggers */}
-                      <div className="flex items-center gap-3">
-                        {calling.isIncoming && !remoteStream && (
-                          <button 
-                            onClick={activeChat?.type === 'group' ? handleJoinGroupCall : handleAnswerCall} 
-                            className={cn(
-                              "w-12 h-12 rounded-xl flex items-center justify-center shadow-lg hover:scale-105 active:scale-95 transition-all",
-                              themeName === 'luxury' 
-                                ? "bg-gradient-to-br from-amber-500 to-yellow-600 shadow-amber-500/10 text-black font-black" 
-                                : "bg-gradient-to-br from-green-400 to-emerald-600 shadow-green-500/20 text-white"
-                            )}
-                            title="Accept Link"
-                          >
-                            <Phone className="w-5 h-5" />
-                          </button>
-                        )}
-                        
-                        {/* Red decline button */}
+                      <div className="flex items-center gap-2">
+                        {/* Fullscreen Toggle */}
+                        <button 
+                          onClick={() => setIsCallFullScreen(!isCallFullScreen)}
+                          className={cn(
+                            "px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1.5 border cursor-pointer",
+                            isCallFullScreen ? callTheme.activeBtn : callTheme.ctrlBg
+                          )}
+                          title={isCallFullScreen ? "Exit Full Screen" : "Full Screen"}
+                        >
+                          {isCallFullScreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+                          <span className="hidden sm:inline">{isCallFullScreen ? (isAr ? 'تصغير' : 'Exit Full') : (isAr ? 'شاشة كاملة' : 'Full Screen')}</span>
+                        </button>
+
+                        {/* Manual heal connection button */}
                         <button 
                           onClick={() => {
-                            if (calling.isIncoming) {
-                              handleDeclineCall('declined');
-                            } else if (remoteStream) {
-                              handleDeclineCall('hangup');
-                            } else {
-                              handleDeclineCall('cancelled');
-                            }
-                          }} 
-                          className="w-12 h-12 rounded-xl bg-gradient-to-br from-red-400 to-rose-600 flex items-center justify-center shadow-lg shadow-red-500/20 hover:scale-105 active:scale-95 transition-all group/red"
-                          title="End Session"
+                            handleMaximizeAndFixBuffering();
+                            setErrorMessage("Synthesizer pipeline realigned. Audio/video buffers synced.");
+                            setTimeout(() => setErrorMessage(null), 3000);
+                          }}
+                          className={cn(
+                            "px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1.5 border cursor-pointer",
+                            callTheme.ctrlBg
+                          )}
+                          title="Fix Buffering & Re-load streams"
                         >
-                          <PhoneOff className="w-5 h-5 text-white group-hover/red:rotate-12 transition-transform" />
+                          <RefreshCw className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">Fix Buffering</span>
+                        </button>
+
+                        {/* Minimize button */}
+                        <button 
+                          onClick={() => {
+                            setIsCallFullScreen(false);
+                            setIsCallMinimized(true);
+                          }}
+                          className={cn(
+                            "px-3 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all flex items-center gap-1.5 border cursor-pointer",
+                            callTheme.ctrlBg
+                          )}
+                          title="Minimize to top of screen"
+                        >
+                          <Plus className="w-3.5 h-3.5 rotate-45" />
+                          <span>Minimize</span>
                         </button>
                       </div>
                     </div>
+
+                    {/* Main Call Viewport */}
+                    <div className="flex-1 flex flex-col items-center justify-center relative w-full my-3 min-h-0">
+                      {!remoteStream ? (
+                        /* Dialing/ringing state */
+                        <div className="flex flex-col items-center text-center max-w-sm w-full space-y-6 relative z-10 animate-fade-in">
+                          <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-full">
+                            <div className={cn("absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[180%] h-[180%] rounded-full animate-pulse", callTheme.glowAura)} />
+                            <div className={cn("absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[130%] h-[130%] rounded-full animate-ping opacity-20", callTheme.glowAura)} />
+                          </div>
+                          <div className={cn(
+                            "relative w-36 h-36 mx-auto rounded-full overflow-hidden shadow-2xl border-4 ring-[12px]",
+                            callTheme.accentRing
+                          )}>
+                            <img 
+                              src={calling.user.photoURL || `https://api.dicebear.com/7.x/avataaars/svg?seed=${calling.user.uid}`} 
+                              className="w-full h-full object-cover" 
+                              referrerPolicy="no-referrer"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <h3 className="text-3xl font-black tracking-tight text-white">{calling.user.displayName}</h3>
+                            <div className="inline-block mt-2">
+                              <span className={cn("px-3.5 py-1 rounded-full text-[10px] font-mono tracking-[0.25em] uppercase border", callTheme.pill)}>
+                                {calling.isIncoming ? "Secure Incoming Link" : "Connecting secure handshake link..."}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        /* Active Video / Screen Share Viewport */
+                        <div className={cn(
+                          "w-full h-full rounded-2xl border border-white/10 overflow-hidden bg-black relative flex items-center justify-center min-h-0 shadow-2xl",
+                          (isCallFullScreen || isScreenSharing) ? "max-h-full" : "max-h-[72vh]"
+                        )}>
+                          {/* Screen share indicator badge */}
+                          {isScreenSharing && (
+                            <div className="absolute top-3 left-3 flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/25 border border-emerald-400/40 text-emerald-300 backdrop-blur-md z-20 shadow-lg text-xs font-bold animate-pulse">
+                              <MonitorUp className="w-4 h-4 text-emerald-400" />
+                              <span>{isAr ? 'مشاركة شاشة كاملة (بدون أي اقتصاص)' : 'Full Screen Share Active (Uncropped 100%)'}</span>
+                            </div>
+                          )}
+
+                          {/* Fullscreen toggle button on video viewport */}
+                          <button
+                            onClick={() => setIsCallFullScreen(!isCallFullScreen)}
+                            className="absolute top-3 right-3 p-2 rounded-xl bg-black/60 hover:bg-black/85 backdrop-blur-md border border-white/20 text-white shadow-lg transition-transform hover:scale-105 active:scale-95 z-20 flex items-center gap-1.5 text-xs font-semibold cursor-pointer"
+                            title={isCallFullScreen ? "Exit Fullscreen" : "Fullscreen"}
+                          >
+                            {isCallFullScreen ? (
+                              <>
+                                <Minimize2 className="w-4 h-4 text-cyan-400" />
+                                <span className="hidden sm:inline text-[10px]">{isAr ? 'تصغير' : 'Minimize'}</span>
+                              </>
+                            ) : (
+                              <>
+                                <Maximize2 className="w-4 h-4 text-cyan-400" />
+                                <span className="hidden sm:inline text-[10px]">{isAr ? 'شاشة كاملة' : 'Fullscreen'}</span>
+                              </>
+                            )}
+                          </button>
+
+                          <video 
+                            autoPlay 
+                            playsInline 
+                            ref={(el) => {
+                              if (el) {
+                                if (remoteStream && (el as HTMLVideoElement).srcObject !== remoteStream) {
+                                  (el as HTMLVideoElement).srcObject = remoteStream;
+                                  (el as HTMLVideoElement).play().catch(e => console.log("Remote play failed", e));
+                                }
+                                // @ts-ignore
+                                remoteVideoRef.current = el;
+                              } else {
+                                // @ts-ignore
+                                remoteVideoRef.current = null;
+                              }
+                            }}
+                            style={{ 
+                              filter: videoFilters[remoteVideoFilter].filter
+                            }}
+                            className={cn(
+                              "w-full h-full transition-all duration-300",
+                              (isScreenSharing || isCallFullScreen) ? "object-contain bg-black" : "object-cover"
+                            )}
+                          />
+                          {!remoteStream.getVideoTracks().some(t => t.enabled) && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/90 backdrop-blur-md">
+                              <div className="flex flex-col items-center gap-2 text-center">
+                                <VideoOff className="w-8 h-8 text-white/30" />
+                                <p className="text-xs font-black uppercase tracking-widest text-white/40">Camera Suspended</p>
+                              </div>
+                            </div>
+                          )}
+                          
+                          {/* Picture-in-Picture Self View overlay inside video viewport */}
+                          {activeCallStream && (
+                            <div className="absolute bottom-4 right-4 w-28 sm:w-36 h-36 sm:h-48 rounded-xl sm:rounded-2xl overflow-hidden border border-white/20 bg-zinc-900 shadow-2xl z-20">
+                              <video 
+                                autoPlay 
+                                muted 
+                                playsInline 
+                                style={{ 
+                                  filter: videoFilters[activeVideoFilter].filter,
+                                  transform: 'scaleX(-1)' // Mirror self
+                                }}
+                                ref={(el) => {
+                                  if (el) {
+                                    if (activeCallStream && (el as HTMLVideoElement).srcObject !== activeCallStream) {
+                                      (el as HTMLVideoElement).srcObject = activeCallStream;
+                                      (el as HTMLVideoElement).play().catch(e => console.log("Local play failed", e));
+                                    }
+                                    // @ts-ignore
+                                    localVideoRef.current = el;
+                                  } else {
+                                    // @ts-ignore
+                                    localVideoRef.current = null;
+                                  }
+                                }}
+                                className={cn("w-full h-full object-cover", isCameraOff && "hidden")}
+                              />
+                              {isCameraOff && (
+                                <div className="w-full h-full flex items-center justify-center bg-zinc-950">
+                                  <User className="w-6 h-6 text-white/40" />
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Active Call Settings Drawer */}
+                    {isCallSettingsOpen && (
+                      <div className={cn(
+                        "absolute right-6 bottom-28 w-80 rounded-2xl p-4 space-y-3 z-30 shadow-2xl backdrop-blur-xl border",
+                        callTheme.controlsPanel
+                      )}>
+                        <div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <Volume2 className={cn("w-4 h-4", callTheme.headerText)} />
+                            <p className={cn("text-[10px] font-black uppercase tracking-widest", callTheme.headerText)}>
+                              Switch Speakers / Audio Output
+                            </p>
+                          </div>
+                          <p className="text-[9px] text-white/60 mb-2 leading-tight">Switch between speakers, earpiece, headphones, or external bluetooth channels.</p>
+                          
+                          <div className="flex flex-col gap-1.5 mt-2">
+                            <select 
+                              value={selectedAudioDevice}
+                              onChange={(e) => changeAudioOutput(e.target.value)}
+                              className="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:ring-1 focus:ring-cyan-400 cursor-pointer"
+                            >
+                              <option value="default" className="bg-zinc-900">Default System Output</option>
+                              {audioDevices.map((device) => (
+                                <option key={device.deviceId} value={device.deviceId} className="bg-zinc-900">
+                                  {device.label || `Output Channel (${device.deviceId.slice(0, 5)})`}
+                                </option>
+                              ))}
+                              <option value="internal_speaker" className="bg-zinc-900">🔊 Built-in Speaker (Outside)</option>
+                              <option value="earpiece" className="bg-zinc-900">📞 Earpiece Receiver (Inner Receiver)</option>
+                              <option value="headphones" className="bg-zinc-900">🎧 Plugged-in Headphones</option>
+                              <option value="bluetooth" className="bg-zinc-900">📶 Wireless Bluetooth Speakers</option>
+                            </select>
+                          </div>
+                        </div>
+                        
+                        <div className="border-t border-white/10 pt-3">
+                          <p className={cn("text-[9px] font-black uppercase tracking-widest mb-1.5", callTheme.headerText)}>Direct Routing Preset Tests</p>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            {['internal_speaker', 'earpiece', 'headphones', 'bluetooth'].map((preset) => {
+                              const labels: Record<string, string> = {
+                                internal_speaker: '🔊 Speaker',
+                                earpiece: '📞 Receiver',
+                                headphones: '🎧 Headphones',
+                                bluetooth: '📶 Bluetooth'
+                              };
+                              return (
+                                <button 
+                                  key={preset}
+                                  onClick={() => changeAudioOutput(preset)}
+                                  className={cn(
+                                    "px-2 py-1.5 rounded-lg border text-[9px] font-bold uppercase transition-all flex items-center justify-center gap-1.5 cursor-pointer",
+                                    selectedAudioDevice === preset 
+                                      ? callTheme.activeBtn
+                                      : callTheme.ctrlBg
+                                  )}
+                                >
+                                  <span>{labels[preset]}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Bottom controls panel */}
+                    <div className="relative z-10 flex flex-col items-center gap-3 w-full">
+                      {/* Video filters (only for video mode) */}
+                      {remoteStream && calling.type === 'video' && (
+                        <div className="w-full max-w-lg overflow-x-auto no-scrollbar py-1">
+                          <div className="flex gap-2 justify-center px-2">
+                            {videoFilters.map((filter, idx) => (
+                              <button
+                                key={filter.name}
+                                onClick={() => setActiveVideoFilter(idx)}
+                                className={cn(
+                                  "px-3 py-1 rounded-full text-[9px] font-black uppercase tracking-widest whitespace-nowrap transition-all border cursor-pointer",
+                                  activeVideoFilter === idx 
+                                    ? callTheme.activeBtn
+                                    : callTheme.ctrlBg
+                                )}
+                              >
+                                {filter.name}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Calling Controls Group */}
+                      <div className={cn(
+                        "flex items-center justify-between w-full max-w-md p-3.5 shadow-2xl backdrop-blur-xl rounded-3xl border",
+                        callTheme.controlsPanel
+                      )}>
+                        <div className="flex items-center gap-2">
+                          {/* Mic state */}
+                          <button 
+                            onClick={toggleMute}
+                            className={cn(
+                              "w-11 h-11 rounded-xl flex items-center justify-center transition-all border cursor-pointer",
+                              isMuted 
+                                ? "bg-red-500/20 border-red-500 text-red-500 shadow-lg shadow-red-500/10" 
+                                : callTheme.ctrlBg
+                            )}
+                            title={isMuted ? "Unmute Microphone" : "Mute Microphone"}
+                          >
+                            {isMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                          </button>
+
+                          {/* Camera State */}
+                          <button 
+                            onClick={toggleCamera}
+                            className={cn(
+                              "w-11 h-11 rounded-xl flex items-center justify-center transition-all border cursor-pointer",
+                              isCameraOff 
+                                ? "bg-red-500/20 border-red-500 text-red-500 shadow-lg shadow-red-500/10" 
+                                : callTheme.ctrlBg
+                            )}
+                            title={isCameraOff ? "Enable Camera" : "Disable Camera"}
+                          >
+                            {isCameraOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+                          </button>
+
+                          {/* Screen share tool */}
+                          {calling.type === 'video' && (
+                            <button 
+                              onClick={toggleScreenShare}
+                              className={cn(
+                                "w-11 h-11 rounded-xl flex items-center justify-center transition-all border cursor-pointer",
+                                isScreenSharing 
+                                  ? callTheme.activeBtn
+                                  : callTheme.ctrlBg
+                              )}
+                              title={isScreenSharing ? "Stop Screen Share" : "Share Screen"}
+                            >
+                              <MonitorUp className="w-4 h-4" />
+                            </button>
+                          )}
+
+                          {/* Full Screen toggle tool */}
+                          <button 
+                            onClick={() => setIsCallFullScreen(!isCallFullScreen)}
+                            className={cn(
+                              "w-11 h-11 rounded-xl flex items-center justify-center transition-all border cursor-pointer",
+                              isCallFullScreen 
+                                ? callTheme.activeBtn
+                                : callTheme.ctrlBg
+                            )}
+                            title={isCallFullScreen ? "Exit Fullscreen" : "Fullscreen"}
+                          >
+                            {isCallFullScreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                          </button>
+
+                          {/* Audio Routing Settings */}
+                          <button 
+                            onClick={() => setIsCallSettingsOpen(!isCallSettingsOpen)}
+                            className={cn(
+                              "w-11 h-11 rounded-xl flex items-center justify-center transition-all relative border cursor-pointer",
+                              isCallSettingsOpen 
+                                ? callTheme.activeBtn
+                                : callTheme.ctrlBg
+                            )}
+                            title="Audio Settings"
+                          >
+                            <Settings className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {/* Connection accept/decline action triggers */}
+                        <div className="flex items-center gap-2.5">
+                          {calling.isIncoming && !remoteStream && (
+                            <button 
+                              onClick={activeChat?.type === 'group' ? handleJoinGroupCall : handleAnswerCall} 
+                              className="w-11 h-11 rounded-xl bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center shadow-lg shadow-green-500/25 hover:scale-105 active:scale-95 transition-all cursor-pointer text-white"
+                              title="Accept Link"
+                            >
+                              <Phone className="w-5 h-5" />
+                            </button>
+                          )}
+                          
+                          {/* End call button */}
+                          <button 
+                            onClick={() => {
+                              if (calling.isIncoming) {
+                                handleDeclineCall('declined');
+                              } else if (remoteStream) {
+                                handleDeclineCall('hangup');
+                              } else {
+                                handleDeclineCall('cancelled');
+                              }
+                            }} 
+                            className="w-11 h-11 rounded-xl bg-gradient-to-br from-red-500 to-rose-600 flex items-center justify-center shadow-lg shadow-red-500/20 hover:scale-105 active:scale-95 transition-all group/red cursor-pointer"
+                            title="End Session"
+                          >
+                            <PhoneOff className="w-5 h-5 text-white group-hover/red:rotate-12 transition-transform" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
-            </motion.div>
-          )}
+                )}
+              </motion.div>
+            );
+          })()}
         </AnimatePresence>
 
         {/* Access Suspended Overlay (User Ban) */}

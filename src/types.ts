@@ -76,6 +76,9 @@ export interface ChatSession {
   archivedBy?: string[];
   activeCall?: ActiveCallData | null | any;
   disappearingDuration?: number; // 0 = off, 86400 = 24h, 604800 = 7d, 2592000 = 30d
+  pinnedMessageId?: string;
+  pinnedMessageText?: string;
+  pinnedMessageSender?: string;
 }
 
 export interface CallMetadata {
@@ -149,11 +152,13 @@ export interface Message {
     quality?: 'hd' | 'standard';
   };
   reactions?: Record<string, string[]>;
+  read?: boolean;
   isRead?: boolean;
   isEdited?: boolean;
   editedAt?: any;
   isDeleted?: boolean;
   deletedAt?: any;
+  deletedFor?: string[];
   isPinned?: boolean;
   pinnedAt?: any;
   pinnedBy?: string;
