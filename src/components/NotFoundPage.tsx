@@ -188,7 +188,7 @@ export const NotFoundPage: React.FC<NotFoundPageProps> = ({
             <Sparkles className="w-3 h-3 text-amber-400/80" />
             <span>Theme: {accent.label}</span>
           </span>
-          <span className="font-mono tracking-wider">v4.5 Beta</span>
+          <span className="font-mono tracking-wider">v4.5</span>
         </div>
       </motion.div>
     </div>

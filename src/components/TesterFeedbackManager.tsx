@@ -134,7 +134,7 @@ export function TesterAnnouncementModal({
     try {
       await addDoc(collection(db, 'tester_suggestions'), {
         userId: currentUser.uid,
-        userName: currentUser.displayName || 'Beta Tester',
+        userName: currentUser.displayName || 'App Tester',
         userEmail: currentUser.email || '',
         userPhoto: currentUser.photoURL || '',
         category,
@@ -179,7 +179,7 @@ export function TesterAnnouncementModal({
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                  {isAr ? 'رسالة خاصة للمختبرين' : 'Exclusive Beta Tester Broadcast'}
+                  {isAr ? 'رسالة خاصة للمختبرين' : 'Exclusive Tester Broadcast'}
                 </span>
                 <span className="text-[9px] font-mono text-indigo-300">
                   👑 {isAr ? 'من المالك الرئيسي' : 'From Head Owner'}
@@ -277,7 +277,7 @@ export function TesterAnnouncementModal({
                   {isAr ? 'أرسل اقتراحك المباشر للتحديثات القادمة:' : 'Send Your Direct Suggestion for Next Update:'}
                 </span>
                 <span className="text-[10px] text-zinc-400 font-mono">
-                  {currentUser?.displayName || 'Beta Tester'}
+                  {currentUser?.displayName || 'App Tester'}
                 </span>
               </div>
 
@@ -428,7 +428,7 @@ export function TesterContactTab({
     try {
       await addDoc(collection(db, 'tester_suggestions'), {
         userId: currentUser.uid,
-        userName: currentUser.displayName || 'Beta Tester',
+        userName: currentUser.displayName || 'App Tester',
         userEmail: currentUser.email || '',
         userPhoto: currentUser.photoURL || '',
         category,
@@ -770,7 +770,7 @@ export function TesterAdminSection({
             </div>
             <h3 className="text-base sm:text-lg font-black text-white flex items-center gap-2 tracking-tight">
               <BlueLogoBadge size={28} />
-              Beta Tester Broadcast & Direct Suggestion Console
+              Tester Broadcast & Direct Suggestion Console
             </h3>
             <p className="text-xs text-zinc-300 leading-relaxed max-w-2xl">
               Send tailored update announcements and inspirational quotes to chosen people/testers. 
@@ -981,7 +981,7 @@ export function TesterAdminSection({
                 <BlueLogoBadge size={36} />
                 <div>
                   <span className="text-[8.5px] font-bold uppercase px-1.5 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                    Beta Tester Exclusive
+                    Tester Exclusive
                   </span>
                   <h5 className="text-xs font-bold text-white mt-0.5">{broadcast.titleEn}</h5>
                 </div>
@@ -1105,7 +1105,7 @@ export function TesterAdminSection({
                 Tester Suggestions Inbox ({suggestions.length})
               </h4>
               <p className="text-[11px] text-zinc-400 mt-0.5">
-                Feedback sent directly to you by chosen beta testers regarding upcoming updates.
+                Feedback sent directly to you by chosen testers regarding upcoming updates.
               </p>
             </div>
           </div>

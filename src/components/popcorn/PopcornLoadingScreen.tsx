@@ -218,7 +218,7 @@ export function PopcornLoadingScreen({
           <div className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-0.5 sm:py-1 rounded-full ${colors.badgeBg} border ${colors.badgeBorder}`}>
             <span className={`w-1.5 sm:w-2 h-1.5 sm:h-2 rounded-full ${colors.dot} ${isLiteMode ? '' : 'animate-pulse'}`} />
             <span className={`text-[10px] sm:text-[11px] font-black uppercase tracking-widest ${colors.badgeText}`}>
-              POPCORN CINEMA {isLiteMode ? '• LITE' : '• v4.5 Beta Pop Build'}
+              POPCORN CINEMA {isLiteMode ? '• LITE' : '• v4.5 Pop Build'}
             </span>
             {!isLiteMode && (
               <Sparkles className={`w-3 h-3 ${colors.sparkle} animate-spin`} style={{ animationDuration: '6s' }} />

@@ -335,9 +335,9 @@ export function PopcornHub({
               <h1 className="text-base sm:text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 tracking-tight shrink-0">
                 Popcorn
               </h1>
-              {/* In the middle: v4.5 Beta Pop Build in yellow glow */}
+              {/* In the middle: v4.5 Pop Build in yellow glow */}
               <span className="px-1.5 sm:px-2.5 py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/80 text-[8px] sm:text-[10px] font-black uppercase tracking-widest text-yellow-300 shadow-[0_0_12px_rgba(250,204,21,0.85)] animate-pulse select-none shrink-0 flex items-center gap-1">
-                <span>v4.5 Beta</span>
+                <span>v4.5</span>
                 <span className="hidden sm:inline font-mono text-[9px] text-amber-200">• Pop Build 🍿</span>
               </span>
               <span className="hidden xs:inline-block px-1.5 sm:px-2 py-0.5 rounded-full bg-purple-600/30 border border-purple-400/40 text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-purple-300 truncate">
@@ -399,7 +399,7 @@ export function PopcornHub({
           <div className="relative rounded-2xl sm:rounded-3xl overflow-hidden p-4 sm:p-8 border border-yellow-400/40 bg-gradient-to-r from-purple-950/70 via-black to-[#1c0c2e]/80 shadow-[0_0_40px_rgba(245,158,11,0.18)] flex flex-col md:flex-row items-center justify-between gap-4 sm:gap-6">
             <div className="space-y-2 sm:space-y-3 max-w-xl text-center md:text-left">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 sm:px-3.5 sm:py-1 rounded-full bg-yellow-400/15 border border-yellow-400/60 text-yellow-300 text-[10px] sm:text-xs font-bold shadow-[0_0_12px_rgba(250,204,21,0.35)]">
-                <span className="px-1.5 py-0.2 rounded-full bg-yellow-400 text-black text-[8px] sm:text-[9px] font-black uppercase tracking-wider animate-pulse">v4.5 Beta Pop Build</span>
+                <span className="px-1.5 py-0.2 rounded-full bg-yellow-400 text-black text-[8px] sm:text-[9px] font-black uppercase tracking-wider animate-pulse">v4.5 Pop Build</span>
                 <Sparkles className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-yellow-300" />
                 <span>{isAr ? 'تجربة مشاهدة سينمائية متطورة' : 'Next-Gen Watch Party Cinema'}</span>
               </div>

@@ -2477,6 +2477,14 @@ export default function App() {
 
   const UPDATES = isAr ? [
     {
+      title: "تحديث 5.0: البحث بالمحادثات، صحين القراءة، وسينما Popcorn مع الوضع الخفيف",
+      description: "إطلاق البحث الفوري داخل المحادثات الحالية مع عداد النتائج والتنقل السلس، مؤشرات القراءة الثنائية (Double-Check) عند قراءة المستلم، مشاركة شاشة كاملة بنسبة 100% بدون أي قص للحواف، واجهة مكالمات ذكية متناغمة مع كافة الثيمات، دعم إيقاف الحركات مع خلفيات نقية صلبة، وتطوير سينما Popcorn المتزامنة برمز سري 5 أرقام مع الوضع الخفيف الفائق (Lite Mode).",
+      icon: <Sparkles className="w-5 h-5 text-cyan-400 animate-pulse" />,
+      date: "أكتوبر 2026",
+      action: () => { setIsChangelogOpen(false); },
+      actionLabel: "استكشف التحديثات"
+    },
+    {
       title: "الوضع الخفيف (Lite Mode) للأجهزة الضعيفة ومظهر أكثر سطوعاً",
       description: "إطلاق وضع Lite Mode المصمم لتقديم أعلى سرعة وسلاسة على الأجهزة الضعيفة مع ألوان ثيم أكثر سطوعاً ووضوحاً، إيقاف الفلاتر البصرية الثقيلة وتأثيرات البلور (No Blur)، تعطيل حركات الواجهة، وترشيد استدعاءات الخادم والـ API.",
       icon: <Zap className="w-5 h-5 text-amber-400 animate-pulse" />,
@@ -2550,6 +2558,14 @@ export default function App() {
     }
   ] : [
     {
+      title: "Update 5.0: In-Chat Search, Read Receipts & Screen Share Fullscreen",
+      description: "Added real-time in-chat keyword search with match navigation, blue double-check read receipts when messages are opened, uncropped 100% full-screen screen sharing, theme-matched smart calling UI, solid theme backgrounds when animations are paused, along with Popcorn Cinema and high-performance Lite Mode.",
+      icon: <Sparkles className="w-5 h-5 text-cyan-400 animate-pulse" />,
+      date: "October 2026",
+      action: () => { setIsChangelogOpen(false); },
+      actionLabel: "Got It"
+    },
+    {
       title: "Ultra-Fast Lite Mode & Lighter Theme Surfaces",
       description: "Introduced dedicated Lite Mode engineered for low-end hardware: features lighter and richer surface tones, zero GPU blur filters, disabled heavy animations, and throttled background API calls for battery savings and high performance.",
       icon: <Zap className="w-5 h-5 text-amber-400 animate-pulse" />,
@@ -2566,7 +2582,7 @@ export default function App() {
       actionLabel: "Customize Themes"
     },
     {
-      title: "v4.5 Beta Pop Build & Synchronized Cinema",
+      title: "v4.5 Pop Build & Synchronized Cinema",
       description: "Official launch of Popcorn Watch Parties: private rooms with 5-digit PINs, host-only broadcast control, participant kick tools, and ultra-responsive mobile theater mode.",
       icon: <Film className="w-5 h-5 text-amber-400 animate-pulse" />,
       date: "October 2026",
@@ -6935,7 +6951,7 @@ export default function App() {
         monthlyReminder={systemConfig?.monthlyUpdateReminder}
       />
 
-      {/* EXCLUSIVE BETA TESTER ANNOUNCEMENT MODAL */}
+      {/* EXCLUSIVE TESTER ANNOUNCEMENT MODAL */}
       <AnimatePresence>
         {isTargetedTester && !isTesterModalDismissed && (
           <TesterAnnouncementModal
@@ -6998,17 +7014,13 @@ export default function App() {
           <Sparkles className="w-5.5 h-5.5 text-white" />
         </div>
 
-        {/* Popcorn Cinema Watch Party (BETA) */}
+        {/* Popcorn Cinema Watch Party */}
         <div 
           onClick={() => openPopcornLobby()}
           className="relative w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-900 via-amber-600 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-500/30 cursor-pointer hover:scale-105 active:scale-95 transition-all p-2 border-2 border-yellow-400 shadow-[0_0_15px_rgba(250,204,21,0.4)] group"
-          title={isAr ? "سينما Popcorn وغرف المشاهدة (BETA)" : "Popcorn Cinema Movie Rooms (BETA)"}
+          title={isAr ? "سينما Popcorn وغرف المشاهدة" : "Popcorn Cinema Movie Rooms"}
         >
           <PopcornLogo size={24} variant="vector" showGlow={false} />
-          {/* Yellow mark & in the middle BETA in yellow glow */}
-          <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 px-1.5 py-[1px] bg-black/95 text-yellow-300 text-[8px] font-black uppercase tracking-wider rounded-full border border-yellow-400 shadow-[0_0_10px_rgba(250,204,21,0.85)] animate-pulse select-none">
-            BETA
-          </span>
         </div>
 
         <button 
@@ -7185,7 +7197,7 @@ export default function App() {
           </button>
         </div>
 
-        {/* Popcorn Cinema Launcher (BETA) - Elegant, Spacious Placement with Yellow Glow */}
+        {/* Popcorn Cinema Launcher - Elegant, Spacious Placement with Yellow Glow */}
         <div className="px-3 mb-3">
           <button 
             type="button"
@@ -7204,10 +7216,6 @@ export default function App() {
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-black tracking-wide text-white group-hover:text-yellow-200 transition-colors">
                     {isAr ? 'سينما Popcorn' : 'Popcorn Cinema'}
-                  </span>
-                  {/* IN THE MIDDLE: BETA IN YELLOW GLOW */}
-                  <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-yellow-400/20 text-yellow-300 border border-yellow-400/80 shadow-[0_0_10px_rgba(250,204,21,0.85)] animate-pulse">
-                    BETA
                   </span>
                 </div>
                 <p className="text-[10px] text-zinc-400 group-hover:text-zinc-300 truncate font-medium">
@@ -10263,7 +10271,7 @@ export default function App() {
                 <div className="flex justify-between items-center mb-8">
                   <div>
                     <h3 className="text-3xl font-black tracking-tighter text-white">{isAr ? 'سجل التحديثات' : 'SYSTEM UPDATES'}</h3>
-                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-cyan-400 mt-1">{isAr ? 'تحديثات النظام الحالية • v4.5 Beta (Pop Build 🍿)' : 'Transmission received • v4.5 Beta (Pop Build 🍿)'}</p>
+                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-cyan-400 mt-1">{isAr ? 'تحديثات النظام الحالية • v4.5 (Pop Build 🍿)' : 'Transmission received • v4.5 (Pop Build 🍿)'}</p>
                   </div>
                   <button 
                     onClick={() => setIsChangelogOpen(false)} 
@@ -11355,7 +11363,7 @@ export default function App() {
                 ></div>
               </div>
 
-              <p className="text-[8px] text-zinc-650 uppercase tracking-widest text-center font-mono">Node Terminal Sync Engine v4.5.0 Beta (Pop Build 🍿)</p>
+              <p className="text-[8px] text-zinc-650 uppercase tracking-widest text-center font-mono">Node Terminal Sync Engine v4.5.0 (Pop Build 🍿)</p>
             </div>
           </div>
         )}
@@ -11442,7 +11450,7 @@ export default function App() {
                            adminActiveTab === 'audit' ? (isAr ? 'سجل المحذوفات' : 'Audit Log') :
                            adminActiveTab === 'callcenter' ? (isAr ? 'مركز الاتصال' : 'Call Center') :
                            adminActiveTab === 'maintenance' ? (isAr ? 'محرك السياسات' : 'Policy Engine') :
-                           (isAr ? 'مركز المختبرين' : 'Beta Testers')}
+                           (isAr ? 'مركز المختبرين' : 'Tester Hub')}
                         </span>
                       </div>
 
@@ -11597,7 +11605,7 @@ export default function App() {
                               <BlueLogoBadge size={22} className="rounded-md" />
                             </div>
                             <div>
-                              <p className="text-xs font-black uppercase tracking-wider text-cyan-300 leading-tight">Beta Hub</p>
+                              <p className="text-xs font-black uppercase tracking-wider text-cyan-300 leading-tight">Tester Hub</p>
                               <span className="text-[9px] font-mono opacity-70">VIP</span>
                             </div>
                           </button>
@@ -11760,7 +11768,7 @@ export default function App() {
                             <BlueLogoBadge size={22} className="rounded-md" />
                           </div>
                           <div className="text-left min-w-0 flex-1">
-                            <p className="text-xs font-black uppercase tracking-wider text-cyan-300 truncate">Beta Testers Hub</p>
+                            <p className="text-xs font-black uppercase tracking-wider text-cyan-300 truncate">Tester Hub</p>
                             <p className="text-[9px] opacity-60 font-mono truncate">Update Messages & Feedback</p>
                           </div>
                         </button>
@@ -13074,14 +13082,14 @@ export default function App() {
                           </div>
                         )}
 
-                        {/* Beta Testers Broadcast Quick Card for Head Owner */}
+                        {/* Testers Broadcast Quick Card for Head Owner */}
                         {isHeadOwnerMe && (
                           <div className="border border-cyan-500/40 p-4 sm:p-6 rounded-2xl sm:rounded-[28px] bg-gradient-to-br from-sky-950/30 via-zinc-950 to-black space-y-3 shadow-[0_0_25px_rgba(2,132,199,0.15)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                             <div className="flex items-center gap-3">
                               <BlueLogoBadge size={42} />
                               <div>
                                 <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                                  Beta Testers Broadcast
+                                  Testers Broadcast
                                 </span>
                                 <h4 className="text-sm font-bold text-white mt-1">
                                   Tester Messages, Quotes & Direct Suggestion Box
