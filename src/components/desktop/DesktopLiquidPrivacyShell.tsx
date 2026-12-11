@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   Shield,
   Film,
-  Headphones,
   SquarePen,
   Lock,
   X
@@ -51,8 +50,6 @@ interface DesktopLiquidPrivacyShellProps {
   isAr: boolean;
   setLanguage: (lang: 'en' | 'ar') => void;
   isUserAdminMe: boolean;
-  isUserCallCenterMe: boolean;
-  incomingCallCount?: number;
   isAIDisabled: boolean;
   appLockSecret: string;
   messageInput: string;
@@ -102,8 +99,6 @@ interface DesktopLiquidPrivacyShellProps {
   onCreateGroup: () => void;
   onOpenPopcornLobby: () => void;
   onOpenAdminPanel: () => void;
-  onOpenCallCenterPanel: () => void;
-  onOpenCallCenterCall: () => void;
   onOpenContactModal: () => void;
   onOpenTerms: () => void;
   onToggleAppLock: () => void;
@@ -141,8 +136,6 @@ export const DesktopLiquidPrivacyShell: React.FC<DesktopLiquidPrivacyShellProps>
   isAr,
   setLanguage,
   isUserAdminMe,
-  isUserCallCenterMe,
-  incomingCallCount = 0,
   isAIDisabled,
   appLockSecret,
   messageInput,
@@ -192,8 +185,6 @@ export const DesktopLiquidPrivacyShell: React.FC<DesktopLiquidPrivacyShellProps>
   onCreateGroup,
   onOpenPopcornLobby,
   onOpenAdminPanel,
-  onOpenCallCenterPanel,
-  onOpenCallCenterCall,
   onOpenContactModal,
   onOpenTerms,
   onToggleAppLock,
@@ -396,24 +387,6 @@ export const DesktopLiquidPrivacyShell: React.FC<DesktopLiquidPrivacyShellProps>
               <Film className="w-5 h-5" />
             </motion.button>
 
-            {isUserCallCenterMe && (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.92 }}
-                onClick={onOpenCallCenterPanel}
-                aria-label={isAr ? 'مساحة مركز الاتصال' : 'Call Center Workspace'}
-                title={isAr ? 'مركز الاتصال (طاقم العمل)' : 'Call Center Workspace'}
-                className="relative w-11 h-11 rounded-2xl bg-[#171f33] border border-pink-400/35 flex items-center justify-center text-pink-300 hover:bg-pink-500/15 transition-colors cursor-pointer"
-              >
-                <Headphones className={`w-5 h-5 ${incomingCallCount > 0 ? 'animate-bounce text-pink-200' : ''}`} />
-                {incomingCallCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center border-2 border-[#0b1326] shadow-sm">
-                    {incomingCallCount}
-                  </span>
-                )}
-              </motion.button>
-            )}
-
             {isUserAdminMe && (
               <motion.button
                 type="button"
@@ -544,11 +517,7 @@ export const DesktopLiquidPrivacyShell: React.FC<DesktopLiquidPrivacyShellProps>
                   currentUser={currentUser}
                   callLogs={callLogs}
                   isAr={isAr}
-                  isUserCallCenterMe={isUserCallCenterMe}
-                  incomingCallCount={incomingCallCount}
                   onRedialLog={handleRedialLog}
-                  onOpenSupportCall={onOpenCallCenterCall}
-                  onOpenCallCenterPanel={onOpenCallCenterPanel}
                   onOpenPopcornLobby={onOpenPopcornLobby}
                 />
               </motion.div>
@@ -585,7 +554,6 @@ export const DesktopLiquidPrivacyShell: React.FC<DesktopLiquidPrivacyShellProps>
                   isAr={isAr}
                   setLanguage={setLanguage}
                   isUserAdminMe={isUserAdminMe}
-                  isUserCallCenterMe={isUserCallCenterMe}
                   appLockSecret={appLockSecret}
                   onToggleAppLock={onToggleAppLock}
                   onOpenAppLockSetup={onOpenAppLockSetup}
@@ -597,7 +565,6 @@ export const DesktopLiquidPrivacyShell: React.FC<DesktopLiquidPrivacyShellProps>
                   onRemoveBannerPhoto={onRemoveBannerPhoto}
                   uploadingBanner={uploadingBanner}
                   onOpenAdminPanel={onOpenAdminPanel}
-                  onOpenCallCenterPanel={onOpenCallCenterPanel}
                   onOpenContactModal={onOpenContactModal}
                   onOpenTerms={onOpenTerms}
                   onLogout={onLogout}

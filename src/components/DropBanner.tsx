@@ -1,5 +1,4 @@
 import React from 'react';
-import { Snowflake, Sparkles } from 'lucide-react';
 import { ResolvedBannerAppearance } from '../lib/bannerAppearance';
 
 interface DropBannerProps {
@@ -19,41 +18,15 @@ interface DropBannerProps {
 export const DropBanner: React.FC<DropBannerProps> = ({
   variant,
   title = 'Winter Cabin',
-  subtitle,
   bannerImageUrl,
   appearance,
-  isAr = false,
   displayName,
   avatarSrc,
   isOnline = false,
-  isEarlyAccess = true,
   className = '',
 }) => {
-  const resolvedSubtitle =
-    subtitle || (isEarlyAccess ? (isAr ? 'وصول مبكر' : 'Early Drop') : isAr ? 'إصدار محدود' : 'Limited Drop');
-
-  if (variant === 'chat-row') {
-    return (
-      <span
-        title={`${title} · ${resolvedSubtitle}`}
-        className={`wc-drop-banner-chip inline-flex items-center gap-1 h-[18px] px-1.5 rounded-md text-[9.5px] font-bold tracking-wide text-[#FDE68A] shrink-0 whitespace-nowrap select-none ${className}`}
-      >
-        <Snowflake className="w-2.5 h-2.5 text-[#FBBF24] shrink-0" />
-        <span className="truncate max-w-[78px]">{title}</span>
-      </span>
-    );
-  }
-
-  if (variant === 'chat-header') {
-    return (
-      <span
-        title={`${title} · ${resolvedSubtitle}`}
-        className={`wc-drop-banner-chip inline-flex items-center gap-1 h-5 px-2 rounded-md text-[10px] font-bold tracking-wide text-[#FDE68A] shrink-0 whitespace-nowrap select-none ${className}`}
-      >
-        <Snowflake className="w-3 h-3 text-[#FBBF24] shrink-0" />
-        <span>{title}</span>
-      </span>
-    );
+  if (variant === 'chat-row' || variant === 'chat-header') {
+    return null;
   }
 
   const hasPhoto = Boolean(bannerImageUrl && bannerImageUrl.trim().length > 0);
@@ -65,7 +38,6 @@ export const DropBanner: React.FC<DropBannerProps> = ({
     ? appearance.photoCoverClass
     : 'absolute -inset-px !w-[calc(100%+2px)] !h-[calc(100%+2px)] min-w-full min-h-full max-w-none object-cover pointer-events-none select-none';
   const objPos = appearance ? appearance.objectPosition : '50% 50%';
-  const showBadge = appearance ? appearance.showBadge : true;
   const nameColor = appearance?.nameColor || '#FFFBEB';
 
   // 'profile' variant — custom uploaded cover banner card with Winter Cabin fallback
@@ -132,19 +104,7 @@ export const DropBanner: React.FC<DropBannerProps> = ({
                 {displayName}
               </p>
             )}
-            {showBadge && (
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#FDE68A] truncate">
-                <Snowflake className="w-3.5 h-3.5 text-[#FBBF24] shrink-0" />
-                <span className="truncate">{title}</span>
-                <span className="text-[#FDE68A]/50">·</span>
-                <span className="text-[#FED7AA] font-semibold truncate">{resolvedSubtitle}</span>
-              </div>
-            )}
           </div>
-        </div>
-
-        <div className="shrink-0 w-9 h-9 rounded-xl bg-black/35 backdrop-blur-sm border border-[#FDE68A]/35 flex items-center justify-center text-[#FDE68A]">
-          <Sparkles className="w-4 h-4" />
         </div>
       </div>
     </div>

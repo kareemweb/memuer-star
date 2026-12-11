@@ -6,11 +6,9 @@ import {
   PhoneIncoming,
   PhoneOutgoing,
   PhoneMissed,
-  Headphones,
   Trash2,
   Film,
-  ShieldCheck,
-  ChevronRight
+  ShieldCheck
 } from 'lucide-react';
 import { deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
@@ -24,11 +22,7 @@ interface MobileCallsTabProps {
   currentUser: UserProfile | null;
   callLogs: CallLog[];
   isAr: boolean;
-  isUserCallCenterMe?: boolean;
-  incomingCallCount?: number;
   onRedialLog: (log: CallLog, callType: 'voice' | 'video') => void;
-  onOpenSupportCall: () => void;
-  onOpenCallCenterPanel?: () => void;
   onOpenPopcornLobby: () => void;
 }
 
@@ -43,11 +37,7 @@ export const MobileCallsTab: React.FC<MobileCallsTabProps> = ({
   currentUser,
   callLogs,
   isAr,
-  isUserCallCenterMe = false,
-  incomingCallCount = 0,
   onRedialLog,
-  onOpenSupportCall,
-  onOpenCallCenterPanel,
   onOpenPopcornLobby,
 }) => {
   const [filter, setFilter] = useState<CallFilter>('all');
@@ -90,92 +80,29 @@ export const MobileCallsTab: React.FC<MobileCallsTabProps> = ({
   return (
     <div className="flex-1 overflow-y-auto px-4 pt-2 pb-28 lg:px-8 lg:pt-6 lg:pb-8 space-y-4 no-scrollbar font-montserrat">
       <div className="max-w-4xl mx-auto w-full space-y-4">
-      {/* Quick Launch Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.97 }}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          onClick={onOpenSupportCall}
-          className="p-4 rounded-[20px] liquid-privacy-card flex items-center gap-3.5 text-left transition-colors hover:bg-[#171f33]/90 cursor-pointer"
-        >
-          <div className="w-11 h-11 rounded-2xl liquid-privacy-gradient flex items-center justify-center text-white shrink-0">
-            <Headphones className="w-5 h-5" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-[#dae2fd] truncate">
-              {isAr ? 'دعم Memuer المباشر' : 'Encrypted Support Hotline'}
-            </p>
-            <p className="text-[11px] font-medium text-[#5EC8FF] truncate">
-              {isAr ? 'اتصال صوتي مشفر 24/7' : '24/7 Live E2EE Audio Relay'}
-            </p>
-          </div>
-        </motion.button>
-
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.97 }}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, delay: 0.04, ease: [0.16, 1, 0.3, 1] }}
-          onClick={onOpenPopcornLobby}
-          className="p-4 rounded-[20px] liquid-privacy-card flex items-center gap-3.5 text-left transition-colors hover:bg-[#171f33]/90 cursor-pointer"
-        >
-          <div className="w-11 h-11 rounded-2xl bg-[#1E293B] border border-amber-400/30 flex items-center justify-center shrink-0">
-            <PopcornLogo size={26} variant="vector" showGlow={false} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-[#dae2fd] truncate">
-              {isAr ? 'سينما Popcorn' : 'Popcorn Cinema Rooms'}
-            </p>
-            <p className="text-[11px] font-medium text-amber-300 truncate flex items-center gap-1">
-              <Film className="w-3 h-3 shrink-0" />
-              <span>{isAr ? 'مشاهدة جماعية مع الأصدقاء' : 'Co-watch parties with voice'}</span>
-            </p>
-          </div>
-        </motion.button>
-      </div>
-
-      {/* Staff Call Center Workspace Entry (Staff Only) */}
-      {isUserCallCenterMe && onOpenCallCenterPanel && (
-        <motion.button
-          type="button"
-          whileTap={{ scale: 0.98 }}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.2, delay: 0.06, ease: [0.16, 1, 0.3, 1] }}
-          onClick={onOpenCallCenterPanel}
-          className="w-full p-4 rounded-[20px] bg-gradient-to-r from-pink-500/15 via-purple-500/15 to-[#171f33] border border-pink-400/30 flex items-center justify-between gap-3 text-left transition-colors hover:border-pink-400/50 cursor-pointer"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="relative w-11 h-11 rounded-2xl bg-pink-500/20 border border-pink-400/35 flex items-center justify-center text-pink-300 shrink-0">
-              <Headphones className={`w-5 h-5 ${incomingCallCount > 0 ? 'animate-bounce' : ''}`} />
-              {incomingCallCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center border-2 border-[#0b1326]">
-                  {incomingCallCount}
-                </span>
-              )}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-[#dae2fd] truncate">
-                {isAr ? 'مساحة عمل مركز الاتصال' : 'Call Center Workspace'}
-              </p>
-              <p className="text-[11px] font-medium text-pink-300 truncate">
-                {incomingCallCount > 0
-                  ? isAr
-                    ? `${incomingCallCount} مكالمة واردة في الانتظار`
-                    : `${incomingCallCount} incoming support call${incomingCallCount > 1 ? 's' : ''} waiting`
-                  : isAr
-                  ? 'لوحة استقبال مكالمات الدعم (طاقم العمل)'
-                  : 'Staff support queue & live call console'}
-              </p>
-            </div>
-          </div>
-          <ChevronRight className={`w-4.5 h-4.5 text-pink-300 shrink-0 ${isAr ? 'rotate-180' : ''}`} />
-        </motion.button>
-      )}
+      {/* Quick Launch Card */}
+      <motion.button
+        type="button"
+        whileTap={{ scale: 0.97 }}
+        initial={{ opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+        onClick={onOpenPopcornLobby}
+        className="w-full p-4 rounded-[20px] liquid-privacy-card flex items-center gap-3.5 text-left transition-colors hover:bg-[#171f33]/90 cursor-pointer"
+      >
+        <div className="w-11 h-11 rounded-2xl bg-[#1E293B] border border-amber-400/30 flex items-center justify-center shrink-0">
+          <PopcornLogo size={26} variant="vector" showGlow={false} />
+        </div>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-bold text-[#dae2fd] truncate">
+            {isAr ? 'سينما Popcorn' : 'Popcorn Cinema Rooms'}
+          </p>
+          <p className="text-[11px] font-medium text-amber-300 truncate flex items-center gap-1">
+            <Film className="w-3 h-3 shrink-0" />
+            <span>{isAr ? 'مشاهدة جماعية مع الأصدقاء' : 'Co-watch parties with voice'}</span>
+          </p>
+        </div>
+      </motion.button>
 
       {/* Filter Pills & Clear Header */}
       <div className="flex items-center justify-between gap-2">

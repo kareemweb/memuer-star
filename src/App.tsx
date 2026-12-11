@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, CheckCheck, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, Headphones, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp, Maximize2, Minimize2, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply, Film, Zap, Compass, Crown, Sun, Moon, Droplets, Flame, Snowflake } from 'lucide-react';
+import { MessageSquare, Users, Settings, Plus, Search, Phone, Video, Shield, Info, Paperclip, Smile, Send, MoveVertical as MoreVertical, LogOut, User, Camera, Image as ImageIcon, Check, CheckCheck, X, Menu, PhoneOff, Mic, MicOff, VideoOff, Volume2, VolumeX, UserX, Copy, Lock, ArrowLeft, ArrowRight, MonitorUp, TriangleAlert as AlertTriangle, FileSliders as Sliders, Wrench, Clock, Archive, Radio, RefreshCw, Mail, ShieldAlert, ShieldCheck, Pin, Eye, EyeOff, Sparkles, Play, MapPin, History, Globe, PhoneCall, PhoneIncoming, PhoneOutgoing, PhoneMissed, Trash2, ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp, Maximize2, Minimize2, ExternalLink, Bookmark, BarChart2, Calendar, Bell, BellOff, Edit2, Reply, Film, Zap, Compass, Crown, Sun, Moon, Droplets, Flame, Snowflake } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLanguage } from './i18n/LanguageContext';
 import EmojiPicker, { Theme as EmojiTheme } from 'emoji-picker-react';
@@ -36,9 +36,6 @@ import { VoiceMessagePlayer } from './components/VoiceMessagePlayer';
 import { MemuerSocial } from './components/MemuerSocial';
 import { CyberStarsBackground } from './components/CyberStarsBackground';
 import { FullscreenSettingsModal } from './components/FullscreenSettingsModal';
-import { CallCenterAdminPanel } from './components/CallCenterAdminPanel';
-import { CallCenterCallScreen } from './components/CallCenterCallScreen';
-import { FloatingCallCenter } from './components/FloatingCallCenter';
 import { CallHistoryMenu } from './components/CallHistoryMenu';
 import { CallLogMessageBubble } from './components/CallLogMessageBubble';
 import { TermsModal } from './components/TermsModal';
@@ -51,7 +48,6 @@ import {
 } from './components/TesterFeedbackManager';
 import { playAppNotification, startIncomingRingtone, stopIncomingRingtone, startOutgoingRingbackLoop, stopOutgoingRingbackLoop } from './data/sounds';
 import { createClient } from '@supabase/supabase-js';
-import { endSupportChatSession, MEMUER_SUPPORT_UID } from './lib/callCenterSupport';
 import { PopcornHub } from './components/popcorn/PopcornHub';
 import { PopcornLogo } from './components/PopcornLogo';
 import { MemuerLogo } from './components/MemuerLogo';
@@ -135,14 +131,6 @@ function UserRoleBadge({ role, email }: { role?: string; email?: string }) {
     return (
       <span className="inline-flex items-center text-rose-500 font-black uppercase tracking-wider text-[9px] drop-shadow-[0_0_6px_rgba(244,63,94,0.8)] border border-rose-500/30 bg-rose-950/45 px-2 py-0.5 rounded-full shrink-0 select-none">
         Admin
-      </span>
-    );
-  }
-
-  if (normalizedRole === 'callcenter' || normalizedRole === 'call center' || normalizedRole === 'call_center') {
-    return (
-      <span className="inline-flex items-center text-pink-400 font-black uppercase tracking-wider text-[9px] drop-shadow-[0_0_6px_rgba(244,114,182,0.8)] border border-pink-500/40 bg-pink-950/45 px-2 py-0.5 rounded-full shrink-0 select-none">
-        Call Center
       </span>
     );
   }
@@ -1365,13 +1353,9 @@ export default function App() {
     }
   });
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
-  const [isCallCenterPanelOpen, setIsCallCenterPanelOpen] = useState(false);
-  const [incomingCallCount, setIncomingCallCount] = useState<number>(0);
-  const prevQueuedCallsRef = useRef<number>(0);
   const [adminAllUsers, setAdminAllUsers] = useState<UserProfile[]>([]);
   const [adminSearchQuery, setAdminSearchQuery] = useState('');
-  const [adminActiveTab, setAdminActiveTab] = useState<'users' | 'support' | 'maintenance' | 'social' | 'audit' | 'callcenter' | 'testers' | 'drops'>('users');
-  const [isCallCenterCallActive, setIsCallCenterCallActive] = useState(false);
+  const [adminActiveTab, setAdminActiveTab] = useState<'users' | 'support' | 'maintenance' | 'social' | 'audit' | 'testers' | 'drops'>('users');
   const [isCallHistoryOpen, setIsCallHistoryOpen] = useState(false);
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const callStartTimeRef = useRef<number | null>(null);
@@ -1879,10 +1863,6 @@ export default function App() {
     isWinterThemeEligible && user?.preferences?.theme === 'wintercabin'
   );
 
-  const isUserCallCenterMe = !!(
-    user && (user.role === 'callcenter' || user.role === 'admin' || user.role === 'owner' || user.role === 'headowner' || auth.currentUser?.email === 'koke.kozkoz@gmail.com')
-  );
-
   const isTargetedTester = Boolean(
     testerBroadcast?.active && (
       isHeadOwnerMe ||
@@ -1891,66 +1871,6 @@ export default function App() {
       user?.role === 'tester'
     )
   );
-
-  useEffect(() => {
-    if (!db || !isUserCallCenterMe) {
-      setIncomingCallCount(0);
-      return;
-    }
-
-    const q = query(
-      collection(db, 'call_center_calls'),
-      where('status', 'in', ['queued', 'greeting_playing', 'selecting_option'])
-    );
-
-    const unsub = onSnapshot(q, (snap) => {
-      const count = snap.docs.length;
-      setIncomingCallCount(count);
-
-      if (count > prevQueuedCallsRef.current) {
-        try {
-          const actx = new (window.AudioContext || (window as any).webkitAudioContext)();
-          const now = actx.currentTime;
-          
-          const playRingTone = (startTime: number) => {
-            const osc1 = actx.createOscillator();
-            const osc2 = actx.createOscillator();
-            const gain = actx.createGain();
-
-            osc1.type = 'sine';
-            osc2.type = 'sine';
-            osc1.frequency.setValueAtTime(800, startTime);
-            osc2.frequency.setValueAtTime(1060, startTime);
-
-            gain.gain.setValueAtTime(0, startTime);
-            gain.gain.linearRampToValueAtTime(0.35, startTime + 0.05);
-            gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.45);
-
-            osc1.connect(gain);
-            osc2.connect(gain);
-            gain.connect(actx.destination);
-
-            osc1.start(startTime);
-            osc2.start(startTime);
-            osc1.stop(startTime + 0.45);
-            osc2.stop(startTime + 0.45);
-          };
-
-          playRingTone(now);
-          playRingTone(now + 0.25);
-          playRingTone(now + 0.65);
-          playRingTone(now + 0.9);
-        } catch (e) {
-          console.warn("Audio notification error:", e);
-        }
-      }
-      prevQueuedCallsRef.current = count;
-    }, (err) => {
-      console.warn("Call center queue snapshot error:", err);
-    });
-
-    return () => unsub();
-  }, [db, isUserCallCenterMe]);
   
   const isCurrentlyBanned = !!(user?.bannedUntil && (user.bannedUntil === 'permanent' || new Date(user.bannedUntil) > new Date()));
   const isUnderMaintenanceObj = !!(systemConfig?.maintenanceMode && (!systemConfig.maintenanceUntil || new Date(systemConfig.maintenanceUntil) > new Date()));
@@ -2558,14 +2478,6 @@ export default function App() {
       actionLabel: "استكشف Social+"
     },
     {
-      title: "مركز الاتصال والدعم الحي",
-      description: "منظومة اتصالات متطورة مع طوابير الانتظار الفورية، وتوزيع المكالمات الصوتية والمرئية، وتتبع سجلات الدعم.",
-      icon: <Headphones className="w-5 h-5 text-indigo-400 animate-pulse" />,
-      date: "أغسطس 2026",
-      action: () => { setIsCallCenterPanelOpen(true); setIsChangelogOpen(false); },
-      actionLabel: "مركز الاتصال"
-    },
-    {
       title: "الضغط التكيفي وتشفير الوسائط",
       description: "إضافة ضغط الصور تلقائياً وتحسين رفع الوسائط دون أي انقطاع مع ضمان الحماية والتشفير الكامل للبيانات.",
       icon: <RefreshCw className="w-5 h-5 text-emerald-400 animate-spin" />,
@@ -2639,14 +2551,6 @@ export default function App() {
       actionLabel: "Explore Social+"
     },
     {
-      title: "Live Dispatch & Call Center Hub",
-      description: "Built-in customer support switchboard with live queue management, priority hotline routing, and operator agent consoles.",
-      icon: <Headphones className="w-5 h-5 text-indigo-400 animate-pulse" />,
-      date: "August 2026",
-      action: () => { setIsCallCenterPanelOpen(true); setIsChangelogOpen(false); },
-      actionLabel: "Open Call Center"
-    },
-    {
       title: "Adaptive Compression & E2EE Fallback",
       description: "Added real-time client-side image compression via canvas and automatic Base64 direct-sync upload fallback. Safeguards and guarantees that your media uploads never fail.",
       icon: <RefreshCw className="w-5 h-5 text-emerald-400 animate-spin" />,
@@ -2708,55 +2612,8 @@ export default function App() {
   const responsiveButtonSize = "w-10 h-10 sm:w-12 sm:h-12";
   const responsiveIconSize = "w-4 h-4 sm:w-5 sm:h-5";
 
-  const [isEndingSupportChat, setIsEndingSupportChat] = useState(false);
-
-  // Ends chat with memuer-support and automatically sends 2 messages (rating staff + temporary chat notice)
-  const handleEndActiveSupportChat = async () => {
-    if (!activeChat || !db || isEndingSupportChat) return;
-    setIsEndingSupportChat(true);
-    try {
-      const otherUid = activeChat.participants?.find((p: string) => p !== MEMUER_SUPPORT_UID) || user?.uid;
-      if (!otherUid) return;
-      await endSupportChatSession(db, otherUid, isAr);
-    } catch (err) {
-      console.error("Failed to end active support chat session:", err);
-    } finally {
-      setIsEndingSupportChat(false);
-    }
-  };
-
-  // Submits caller rating for support staff
-  const handleRateSupportStaff = async (ratingStars: number) => {
-    if (!activeChat || !user || !db) return;
-    const ratingText = isAr
-      ? `⭐ تقييمي لطاقم دعم مركز الاتصال: ${ratingStars}/5 ${'⭐'.repeat(ratingStars)}`
-      : `⭐ My Call Center Support Staff Rating: ${ratingStars}/5 ${'⭐'.repeat(ratingStars)}`;
-    try {
-      await addDoc(collection(db, 'chats', activeChat.id, 'messages'), {
-        chatId: activeChat.id,
-        senderId: user.uid,
-        content: ratingText,
-        type: 'text',
-        createdAt: new Date().toISOString(),
-        isRead: false
-      });
-      await updateDoc(doc(db, 'chats', activeChat.id), {
-        lastMessage: ratingText,
-        lastMessageAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      });
-    } catch (err) {
-      console.error("Failed to dispatch rating feedback:", err);
-    }
-  };
-
   const handleStartCall = async (type: 'voice' | 'video') => {
     if (!activeChat || !user) return;
-
-    if (activeChat.participants?.includes('memuer-call-center') || activeChat.id?.includes('memuer-call-center')) {
-      setIsCallCenterCallActive(true);
-      return;
-    }
 
     setIsCameraOff(type === 'voice');
     setIsScreenSharing(false);
@@ -5102,7 +4959,7 @@ export default function App() {
     chats.forEach((c) => {
       if (c.type === 'direct') {
         c.participants.forEach((pid) => {
-          if (pid && pid !== user.uid && pid !== 'memuer-ai' && pid !== 'system-support' && pid !== MEMUER_SUPPORT_UID) {
+          if (pid && pid !== user.uid && pid !== 'memuer-ai' && pid !== 'system-support' && pid !== 'memuer-support') {
             friendUidSet.add(pid);
           }
         });
@@ -5176,7 +5033,6 @@ export default function App() {
     if (!user?.uid) return;
 
     const isSupportTarget =
-      otherUser.uid === MEMUER_SUPPORT_UID ||
       otherUser.uid === 'system-support' ||
       otherUser.uid === 'memuer-support';
     const isAlreadyFriend = chats.some(
@@ -5557,8 +5413,6 @@ export default function App() {
       if (!currentRole || currentRole === 'user') {
         nextRole = 'tester';
       } else if (currentRole === 'tester') {
-        nextRole = 'callcenter';
-      } else if (currentRole === 'callcenter') {
         nextRole = 'admin';
       } else if (currentRole === 'admin') {
         nextRole = 'owner';
@@ -7284,8 +7138,6 @@ export default function App() {
           isAr={isAr}
           setLanguage={setLanguage}
           isUserAdminMe={isUserAdminMe}
-          isUserCallCenterMe={isUserCallCenterMe}
-          incomingCallCount={incomingCallCount}
           isAIDisabled={Boolean(
             systemConfig?.disableAI &&
             (!systemConfig.disableAIUntil || new Date(systemConfig.disableAIUntil) > new Date()) &&
@@ -7342,8 +7194,6 @@ export default function App() {
           onCreateGroup={createGroup}
           onOpenPopcornLobby={() => openPopcornLobby()}
           onOpenAdminPanel={() => setIsAdminPanelOpen(true)}
-          onOpenCallCenterPanel={() => setIsCallCenterPanelOpen(true)}
-          onOpenCallCenterCall={() => setIsCallCenterCallActive(true)}
           onOpenContactModal={() => setIsContactModalOpen(true)}
           onOpenTerms={() => setIsTermsOpen(true)}
           onToggleAppLock={handleToggleAppLock}
@@ -7378,8 +7228,6 @@ export default function App() {
           isAr={isAr}
           setLanguage={setLanguage}
           isUserAdminMe={isUserAdminMe}
-          isUserCallCenterMe={isUserCallCenterMe}
-          incomingCallCount={incomingCallCount}
           isAIDisabled={Boolean(
             systemConfig?.disableAI &&
             (!systemConfig.disableAIUntil || new Date(systemConfig.disableAIUntil) > new Date()) &&
@@ -7436,8 +7284,6 @@ export default function App() {
           onCreateGroup={createGroup}
           onOpenPopcornLobby={() => openPopcornLobby()}
           onOpenAdminPanel={() => setIsAdminPanelOpen(true)}
-          onOpenCallCenterPanel={() => setIsCallCenterPanelOpen(true)}
-          onOpenCallCenterCall={() => setIsCallCenterCallActive(true)}
           onOpenContactModal={() => setIsContactModalOpen(true)}
           onOpenTerms={() => setIsTermsOpen(true)}
           onToggleAppLock={handleToggleAppLock}
@@ -8469,17 +8315,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Floating Call Center */}
-        <AnimatePresence>
-          {isCallCenterPanelOpen && isUserCallCenterMe && (
-            <FloatingCallCenter
-              currentUser={user!}
-              isAr={isAr}
-              onClose={() => setIsCallCenterPanelOpen(false)}
-            />
-          )}
-        </AnimatePresence>
-
         {/* Secret Admin Panel */}
         <AnimatePresence>
           {isAdminPanelOpen && isUserAdminMe && (
@@ -8544,7 +8379,6 @@ export default function App() {
                             adminActiveTab === 'support' ? 'bg-pink-400' :
                             adminActiveTab === 'social' ? 'bg-amber-400' :
                             adminActiveTab === 'audit' ? 'bg-emerald-400' :
-                            adminActiveTab === 'callcenter' ? 'bg-rose-400' :
                             adminActiveTab === 'drops' ? 'bg-amber-300' :
                             adminActiveTab === 'testers' ? 'bg-cyan-300' : 'bg-purple-400'
                           )} />
@@ -8552,7 +8386,6 @@ export default function App() {
                            adminActiveTab === 'support' ? (isAr ? 'تذاكر الدعم' : 'Support Tickets') :
                            adminActiveTab === 'social' ? (isAr ? 'إشراف المحتوى' : 'Social+ Moderation') :
                            adminActiveTab === 'audit' ? (isAr ? 'سجل المحذوفات' : 'Audit Log') :
-                           adminActiveTab === 'callcenter' ? (isAr ? 'مركز الاتصال' : 'Call Center') :
                            adminActiveTab === 'drops' ? (isAr ? 'الإصدارات المحدودة' : 'Limited Drops') :
                            adminActiveTab === 'maintenance' ? (isAr ? 'محرك السياسات' : 'Policy Engine') :
                            (isAr ? 'مركز المختبرين' : 'Tester Hub')}
@@ -8646,28 +8479,6 @@ export default function App() {
                           <div>
                             <p className="text-xs font-black uppercase tracking-wider leading-tight">{isAr ? 'سجل الإشراف' : 'Audit Log'}</p>
                             <span className="text-[9px] font-mono opacity-70">({adminAuditLogs.length})</span>
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setAdminActiveTab('callcenter')}
-                          className={cn(
-                            "min-h-[48px] px-3 py-2 rounded-xl flex items-center gap-2.5 shrink-0 snap-start border text-left transition-all active:scale-95 cursor-pointer select-none",
-                            adminActiveTab === 'callcenter'
-                              ? "bg-gradient-to-r from-rose-500/25 to-red-600/35 border-rose-400/80 text-white shadow-lg shadow-rose-500/20 ring-1 ring-rose-400/50"
-                              : "bg-zinc-900/90 hover:bg-zinc-800 border-white/15 text-zinc-300"
-                          )}
-                        >
-                          <div className={cn(
-                            "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
-                            adminActiveTab === 'callcenter' ? "bg-rose-500/30 border-rose-400/50 text-rose-300" : "bg-white/5 border-white/10 text-rose-400"
-                          )}>
-                            <Headphones className="w-4 h-4 animate-pulse" />
-                          </div>
-                          <div>
-                            <p className="text-xs font-black uppercase tracking-wider leading-tight">{isAr ? 'مركز الاتصال' : 'Call Center'}</p>
-                            <span className="text-[9px] font-mono text-rose-400 font-bold">Line</span>
                           </div>
                         </button>
 
@@ -8836,28 +8647,6 @@ export default function App() {
                         </div>
                       </button>
 
-                      <button
-                        type="button"
-                        onClick={() => setAdminActiveTab('callcenter')}
-                        className={cn(
-                          "flex items-center gap-3 transition-all rounded-xl py-3 px-3.5 text-left shrink-0 cursor-pointer border select-none",
-                          adminActiveTab === 'callcenter' 
-                            ? "bg-gradient-to-r from-rose-500/20 to-red-600/25 border-rose-400/50 text-white font-bold shadow-lg shadow-rose-500/10" 
-                            : "bg-white/[0.02] border-transparent text-zinc-400 hover:text-white hover:bg-white/5"
-                        )}
-                      >
-                        <div className={cn(
-                          "w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border",
-                          adminActiveTab === 'callcenter' ? "bg-rose-500/20 border-rose-400/40 text-rose-300" : "bg-white/5 border-white/10 text-rose-400"
-                        )}>
-                          <Headphones className="w-4 h-4 animate-pulse" />
-                        </div>
-                        <div className="text-left min-w-0 flex-1">
-                          <p className="text-xs font-black uppercase tracking-wider truncate">Call Center</p>
-                          <p className="text-[9px] opacity-60 font-mono truncate">memuer-call center Line</p>
-                        </div>
-                      </button>
-
                       {isUserOwnerMe && (
                         <button
                           type="button"
@@ -8973,10 +8762,6 @@ export default function App() {
                           }}
                           isAr={isAr}
                         />
-                      </div>
-                    ) : adminActiveTab === 'callcenter' ? (
-                      <div className="flex-1 overflow-y-auto custom-scrollbar pr-1">
-                        <CallCenterAdminPanel currentUser={user!} isAr={isAr} />
                       </div>
                     ) : adminActiveTab === 'users' ? (
                       <div className="space-y-4 flex-1 flex flex-col overflow-hidden">
@@ -9200,7 +8985,6 @@ export default function App() {
                                                {[
                                                  { id: 'user', label: 'User', bg: 'hover:bg-zinc-800 text-zinc-300' },
                                                  { id: 'tester', label: 'Tester', bg: 'hover:bg-cyan-950/60 text-cyan-300' },
-                                                 { id: 'callcenter', label: 'Call Center', bg: 'hover:bg-pink-950/60 text-pink-300' },
                                                  { id: 'admin', label: 'Admin', bg: 'hover:bg-indigo-950/60 text-indigo-300' },
                                                  { id: 'owner', label: 'Owner', bg: 'hover:bg-amber-950/60 text-amber-300' },
                                                  ...(isHeadOwnerMe ? [{ id: 'headowner', label: 'Head Owner', bg: 'hover:bg-purple-950/60 text-purple-300' }] : [])
@@ -10506,19 +10290,6 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* Call Center Interactive Screen */}
-        <AnimatePresence>
-          {isCallCenterCallActive && user && (
-            <CallCenterCallScreen
-              currentUser={user}
-              isAr={isAr}
-              onClose={() => setIsCallCenterCallActive(false)}
-            />
-          )}
-        </AnimatePresence>
-
-
-        
         {/* Media Preview & Send Modal */}
         {pendingMedia && (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">

@@ -60,10 +60,8 @@ COMPREHENSIVE KNOWLEDGE ABOUT MEMUER:
    - Features: Camera toggle, microphone mute, screen sharing, speaker switching, and call duration logs.
    - Call History: View incoming, outgoing, and missed calls with one-tap redial.
 
-5. 24/7 CALL CENTER & LIVE CUSTOMER SUPPORT:
-   - Users can dial the built-in Call Center or message @memuer-support for live help, reporting bugs, or reporting abusive accounts.
-   - Supports Interactive Voice Response (IVR) with automated language selection (Press 1 for Arabic, 2 for English).
-   - Users can rate customer service staff from 1 to 5 stars.
+5. CUSTOMER SUPPORT:
+   - Users can submit feedback, bug reports, or support requests from Settings -> Contact & Support.
 
 6. MEMUER SOCIAL+:
    - A privacy-respecting community feed to discover public posts, video shorts ("m shorts"), 24-hour stories, and curated playlists.

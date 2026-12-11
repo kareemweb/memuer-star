@@ -18,7 +18,6 @@ import {
 } from 'lucide-react';
 import { LimitedDropsConfig, UserProfile } from '../types';
 import { resolveBannerAppearance, shouldShowBannerOnSurface } from '../lib/bannerAppearance';
-import { DropBanner } from './DropBanner';
 
 export interface CallingSessionState {
   type: 'voice' | 'video';
@@ -506,18 +505,6 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                       >
                         {calling.user.displayName}
                       </h2>
-
-                      {showCallBanner && (callBannerAppearance?.showBadge ?? true) && (
-                        <div className="relative z-10 mt-1.5 flex justify-center">
-                          <DropBanner
-                            variant="chat-header"
-                            title={limitedDrops?.bannerTitle || 'Winter Cabin'}
-                            subtitle={limitedDrops?.bannerSubtitle}
-                            isEarlyAccess={!limitedDrops?.bannerDropPublic}
-                            isAr={isAr}
-                          />
-                        </div>
-                      )}
 
                       <p className="relative z-10 mt-2 text-sm font-medium text-[#5EC8FF] tabular-nums">
                         {getCallStatusText()}

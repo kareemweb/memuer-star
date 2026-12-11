@@ -121,7 +121,7 @@ export function resolveBannerAppearance(
       ? Math.max(0, Math.min(100, Math.round(custom.focusY)))
       : 50;
 
-  const showBadge = custom.showBadge !== false;
+  const showBadge = false;
   const showInChats = custom.showInChats !== false;
   const showInProfile = custom.showInProfile !== false;
   const showInHeader = custom.showInHeader !== false;

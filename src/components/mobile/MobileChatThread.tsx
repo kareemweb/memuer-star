@@ -348,15 +348,6 @@ export const MobileChatThread: React.FC<MobileChatThreadProps> = ({
                 >
                   {chatTitle}
                 </h2>
-                {showPeerHeaderBanner && (peerBannerAppearance?.showBadge ?? true) && (
-                  <DropBanner
-                    variant="chat-header"
-                    title={limitedDrops?.bannerTitle || 'Winter Cabin'}
-                    subtitle={limitedDrops?.bannerSubtitle}
-                    isEarlyAccess={!limitedDrops?.bannerDropPublic}
-                    isAr={isAr}
-                  />
-                )}
                 <BadgeCheck className="w-4 h-4 text-[#5EC8FF] shrink-0" />
               </div>
               <p className="text-[11px] font-medium text-[#5EC8FF] flex items-center gap-1 truncate">

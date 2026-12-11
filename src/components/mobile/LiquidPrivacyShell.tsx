@@ -8,8 +8,7 @@ import {
   ShieldCheck,
   Search,
   Shield,
-  Film,
-  Headphones
+  Film
 } from 'lucide-react';
 import { CallLog, ChatSession, FriendRequest, LimitedDropsConfig, Message as MessageType, UserProfile } from '../../types';
 import { MemuerLogo } from '../MemuerLogo';
@@ -39,8 +38,6 @@ interface LiquidPrivacyShellProps {
   isAr: boolean;
   setLanguage: (lang: 'en' | 'ar') => void;
   isUserAdminMe: boolean;
-  isUserCallCenterMe: boolean;
-  incomingCallCount?: number;
   isAIDisabled: boolean;
   appLockSecret: string;
   messageInput: string;
@@ -90,8 +87,6 @@ interface LiquidPrivacyShellProps {
   onCreateGroup: () => void;
   onOpenPopcornLobby: () => void;
   onOpenAdminPanel: () => void;
-  onOpenCallCenterPanel: () => void;
-  onOpenCallCenterCall: () => void;
   onOpenContactModal: () => void;
   onOpenTerms: () => void;
   onToggleAppLock: () => void;
@@ -126,8 +121,6 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
   isAr,
   setLanguage,
   isUserAdminMe,
-  isUserCallCenterMe,
-  incomingCallCount = 0,
   isAIDisabled,
   appLockSecret,
   messageInput,
@@ -177,8 +170,6 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
   onCreateGroup,
   onOpenPopcornLobby,
   onOpenAdminPanel,
-  onOpenCallCenterPanel,
-  onOpenCallCenterCall,
   onOpenContactModal,
   onOpenTerms,
   onToggleAppLock,
@@ -373,24 +364,6 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
               <Film className="w-4.5 h-4.5" />
             </motion.button>
 
-            {isUserCallCenterMe && (
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.9 }}
-                onClick={onOpenCallCenterPanel}
-                aria-label={isAr ? 'مساحة مركز الاتصال' : 'Call Center Workspace'}
-                title={isAr ? 'مركز الاتصال (طاقم العمل)' : 'Call Center Workspace'}
-                className="relative w-10 h-10 rounded-full bg-[#171f33] border border-pink-400/35 flex items-center justify-center text-pink-300 hover:bg-pink-500/15 transition-colors cursor-pointer"
-              >
-                <Headphones className={`w-4.5 h-4.5 ${incomingCallCount > 0 ? 'animate-bounce text-pink-200' : ''}`} />
-                {incomingCallCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center border-2 border-[#0b1326] shadow-sm">
-                    {incomingCallCount}
-                  </span>
-                )}
-              </motion.button>
-            )}
-
             {isUserAdminMe && (
               <motion.button
                 type="button"
@@ -474,11 +447,7 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
                 currentUser={currentUser}
                 callLogs={callLogs}
                 isAr={isAr}
-                isUserCallCenterMe={isUserCallCenterMe}
-                incomingCallCount={incomingCallCount}
                 onRedialLog={handleRedialLog}
-                onOpenSupportCall={onOpenCallCenterCall}
-                onOpenCallCenterPanel={onOpenCallCenterPanel}
                 onOpenPopcornLobby={onOpenPopcornLobby}
               />
             )}
@@ -497,7 +466,6 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
                 isAr={isAr}
                 setLanguage={setLanguage}
                 isUserAdminMe={isUserAdminMe}
-                isUserCallCenterMe={isUserCallCenterMe}
                 appLockSecret={appLockSecret}
                 onToggleAppLock={onToggleAppLock}
                 onOpenAppLockSetup={onOpenAppLockSetup}
@@ -509,7 +477,6 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
                 onRemoveBannerPhoto={onRemoveBannerPhoto}
                 uploadingBanner={uploadingBanner}
                 onOpenAdminPanel={onOpenAdminPanel}
-                onOpenCallCenterPanel={onOpenCallCenterPanel}
                 onOpenContactModal={onOpenContactModal}
                 onOpenTerms={onOpenTerms}
                 onLogout={onLogout}

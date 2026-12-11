@@ -49,7 +49,6 @@ interface MobileSecurityVaultTabProps {
   isAr: boolean;
   setLanguage: (lang: 'en' | 'ar') => void;
   isUserAdminMe: boolean;
-  isUserCallCenterMe: boolean;
   appLockSecret: string;
   onToggleAppLock: () => void;
   onOpenAppLockSetup: () => void;
@@ -61,7 +60,6 @@ interface MobileSecurityVaultTabProps {
   onRemoveBannerPhoto: () => Promise<void>;
   uploadingBanner?: boolean;
   onOpenAdminPanel: () => void;
-  onOpenCallCenterPanel: () => void;
   onOpenContactModal: () => void;
   onOpenTerms: () => void;
   onLogout: () => void;
@@ -98,7 +96,6 @@ export const MobileSecurityVaultTab: React.FC<MobileSecurityVaultTabProps> = ({
   isAr,
   setLanguage,
   isUserAdminMe,
-  isUserCallCenterMe,
   appLockSecret,
   onToggleAppLock,
   onOpenAppLockSetup,
@@ -110,7 +107,6 @@ export const MobileSecurityVaultTab: React.FC<MobileSecurityVaultTabProps> = ({
   onRemoveBannerPhoto,
   uploadingBanner = false,
   onOpenAdminPanel,
-  onOpenCallCenterPanel,
   onOpenContactModal,
   onOpenTerms,
   onLogout,
@@ -897,21 +893,6 @@ export const MobileSecurityVaultTab: React.FC<MobileSecurityVaultTabProps> = ({
               <span>{isAr ? 'لوحة تحكم الإدارة (Admin Console)' : 'Admin Console'}</span>
             </span>
             <ChevronRight className="w-4.5 h-4.5" />
-          </button>
-        )}
-
-        {/* Call Center Panel for Agents */}
-        {isUserCallCenterMe && (
-          <button
-            type="button"
-            onClick={onOpenCallCenterPanel}
-            className="w-full h-11 px-4 rounded-2xl bg-[#171f33] border border-[#5EC8FF]/30 text-xs font-bold text-[#5EC8FF] flex items-center justify-between cursor-pointer"
-          >
-            <span className="flex items-center gap-2.5">
-              <Headphones className="w-4 h-4" />
-              <span>{isAr ? 'مركز اتصالات الدعم' : 'Call Center Agent Console'}</span>
-            </span>
-            <ChevronRight className="w-4 h-4" />
           </button>
         )}
 

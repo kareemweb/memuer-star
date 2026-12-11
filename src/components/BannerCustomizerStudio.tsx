@@ -272,15 +272,6 @@ export const BannerCustomizerStudio: React.FC<BannerCustomizerStudioProps> = ({
                   >
                     {displayName}
                   </p>
-                  {resolved.showInHeader && resolved.showBadge && (
-                    <DropBanner
-                      variant="chat-header"
-                      title={bannerTitle}
-                      subtitle={bannerSubtitle}
-                      isEarlyAccess={!limitedDrops?.bannerDropPublic}
-                      isAr={isAr}
-                    />
-                  )}
                 </div>
                 <p className="text-[10px] text-[#5EC8FF] flex items-center gap-1 truncate">
                   <Lock className="w-2.5 h-2.5 shrink-0" />
@@ -632,12 +623,6 @@ export const BannerCustomizerStudio: React.FC<BannerCustomizerStudioProps> = ({
               value: resolved.showInCalls,
               title: isAr ? 'شاشة الاتصال الصوتي' : 'Calling Screen Backdrop',
               desc: isAr ? 'يظهر خلف الصورة أثناء الرنين والمكالمة' : 'Show during voice & ringing calls',
-            },
-            {
-              key: 'showBadge' as const,
-              value: resolved.showBadge,
-              title: isAr ? 'شارة اسم الإصدار' : 'Drop Title Badge',
-              desc: isAr ? 'إظهار شارة الإصدار في الملف والرأس والمكالمة' : 'Show drop tag in Profile, Header & Calls',
             },
           ].map((item) => (
             <div
