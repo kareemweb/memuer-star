@@ -20,7 +20,23 @@
             "animationLook": { "type": "string" },
             "chatBackground": { "type": "string" },
             "pinnedChats": { "type": "array", "items": { "type": "string" } },
-            "hasSeenDemo": { "type": "boolean" }
+            "hasSeenDemo": { "type": "boolean" },
+            "equipDropBanner": { "type": "boolean" },
+            "bannerCustomization": {
+              "type": "object",
+              "properties": {
+                "look": { "type": "string" },
+                "dim": { "type": "string" },
+                "accent": { "type": "string" },
+                "nameColor": { "type": "string" },
+                "focusY": { "type": "number" },
+                "showBadge": { "type": "boolean" },
+                "showInChats": { "type": "boolean" },
+                "showInProfile": { "type": "boolean" },
+                "showInHeader": { "type": "boolean" },
+                "showInCalls": { "type": "boolean" }
+              }
+            }
           }
         },
         "isHiddenFromDirectory": { "type": "boolean" },
@@ -132,7 +148,7 @@
     },
     "SystemConfig": {
       "title": "System Config",
-      "description": "Global maintenance and settings configuration",
+      "description": "Global maintenance, limited drops, and settings configuration",
       "type": "object",
       "properties": {
         "maintenanceMode": { "type": "boolean" },
@@ -141,6 +157,22 @@
         "disableAIUntil": { "type": "string" },
         "updatedBy": { "type": "string" },
         "updatedAt": { "type": "string" },
+        "limitedDrops": {
+          "type": "object",
+          "properties": {
+            "winterThemeUserIds": { "type": "array", "items": { "type": "string" } },
+            "earlyBannerUserIds": { "type": "array", "items": { "type": "string" } },
+            "bannerDropPublic": { "type": "boolean" },
+            "bannerTitle": { "type": "string" },
+            "bannerSubtitle": { "type": "string" },
+            "defaultBannerLook": { "type": "string" },
+            "defaultBannerDim": { "type": "string" },
+            "defaultBannerAccent": { "type": "string" },
+            "defaultBannerNameColor": { "type": "string" },
+            "updatedAt": { "type": "string" },
+            "updatedBy": { "type": "string" }
+          }
+        },
         "systemAnnouncement": {
           "type": "object",
           "properties": {

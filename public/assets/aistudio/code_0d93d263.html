@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/>
+<title>Memuer - Encrypted Chats</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              cyan: "#5EC8FF",
+              blue: "#3B82F6",
+              purple: "#A855F7"
+            },
+            app: {
+              bg: "#0F172A",
+              card: "#1E293B",
+              cardHover: "#283548",
+              silver: "#E5EAF2",
+              muted: "#94A3B8"
+            }
+          },
+          fontFamily: {
+            sans: ["Montserrat", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+<style>
+    body {
+      background-color: #0F172A;
+      color: #E5EAF2;
+      font-family: 'Montserrat', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom, 16px); }
+    .pt-safe { padding-top: env(safe-area-inset-top, 16px); }
+    ::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    
+    .gradient-signature {
+      background: linear-gradient(135deg, #5EC8FF 0%, #3B82F6 50%, #A855F7 100%);
+    }
+    .gradient-signature-text {
+      background: linear-gradient(135deg, #5EC8FF 0%, #3B82F6 50%, #A855F7 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .gradient-ring {
+      background: linear-gradient(135deg, #5EC8FF, #3B82F6, #A855F7);
+    }
+    @keyframes typingPulse {
+      0%, 100% { opacity: 0.3; transform: scale(0.8); }
+      50% { opacity: 1; transform: scale(1.1); }
+    }
+    .typing-dot:nth-child(1) { animation: typingPulse 1.2s infinite ease-in-out; }
+    .typing-dot:nth-child(2) { animation: typingPulse 1.2s infinite ease-in-out 0.2s; }
+    .typing-dot:nth-child(3) { animation: typingPulse 1.2s infinite ease-in-out 0.4s; }
+  </style>
+</head>
+<body class="bg-app-bg text-app-silver min-h-screen relative flex flex-col antialiased selection:bg-brand-cyan/20">
+<!-- 1. Header -->
+<header class="fixed top-0 w-full z-40 pt-safe bg-[#0F172A]/85 backdrop-blur-xl border-b border-white/5">
+<div class="h-14 px-4 flex items-center justify-between">
+<!-- Left: Logo & Subtitle -->
+<div class="flex items-center gap-2.5">
+<div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-brand-blue/20 to-brand-purple/20 border border-white/10 flex items-center justify-center text-brand-cyan shadow-sm">
+<span class="material-symbols-outlined text-[19px]">shield_lock</span>
+</div>
+<div class="flex flex-col leading-tight">
+<span class="text-[20px] font-bold tracking-tight text-white flex items-center">
+            Memue<span style="color: #A855F7;">r</span>
+</span>
+<span class="text-[9px] font-semibold text-brand-cyan tracking-widest uppercase -mt-0.5">CHATS</span>
+</div>
+</div>
+<!-- Right: Search & Profile Avatar -->
+<div class="flex items-center gap-2.5">
+<button aria-label="Search" class="w-9 h-9 rounded-full flex items-center justify-center text-app-muted hover:text-white hover:bg-white/5 transition-colors">
+<span class="material-symbols-outlined text-[21px]">search</span>
+</button>
+<div class="relative w-9 h-9 rounded-full overflow-hidden" style="border: 1.5px solid rgba(255, 255, 255, 0.2);">
+<img alt="Profile" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDufOE82JXI8ZuX9AMpdkxtE8QhKT9VhlvPC6r-C3omGmVeNQKEYWX0kcIlFyG9geu5HkICMvCgwnvbbPIvPXrDf08hvgRasy5ZRmXByihvQgwz6c5MaynnQ805UF17r0W-QZrqGwymNrJoVkVJuEiAgCMyeGgO-MwWKCjb4WOQRH1d3kMJYiOEYfMeF9TdCnyS9MZVu3cCkVjOysk1n4hkNNpINuL0RcxmZVL3BvQ"/>
+</div>
+</div>
+</div>
+</header>
+<!-- Main Scrollable Feed -->
+<main class="flex-1 flex flex-col pt-20 pb-32 px-4 space-y-4">
+<!-- 2. Search & Filter Bar -->
+<div class="flex flex-col space-y-3">
+<!-- Search Input -->
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3.5 text-app-muted text-[19px] pointer-events-none">lock</span>
+<input class="w-full h-11 pl-10 pr-11 rounded-2xl bg-app-card/80 border border-white/5 text-sm text-app-silver placeholder:text-app-muted/70 focus:outline-none focus:border-brand-blue/50 focus:bg-app-card transition-all" placeholder="Search chats or encrypted vault" type="text"/>
+<span class="material-symbols-outlined absolute right-3 text-app-muted/60 text-[18px]">verified_user</span>
+</div>
+<!-- Filter Chips -->
+<div class="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 py-0.5">
+<button class="px-4 py-1.5 rounded-full gradient-signature text-slate-950 font-semibold text-xs tracking-wide shrink-0 shadow-sm active:scale-95 transition-transform">
+          All Chats
+        </button>
+<button class="px-3.5 py-1.5 rounded-full bg-app-card hover:bg-app-cardHover border border-white/5 text-app-silver/90 text-xs font-medium shrink-0 flex items-center gap-1.5 transition-colors">
+<span>Unread</span>
+<span class="w-1.5 h-1.5 rounded-full bg-brand-cyan"></span>
+</button>
+<button class="px-3.5 py-1.5 rounded-full bg-app-card hover:bg-app-cardHover border border-white/5 text-app-silver/90 text-xs font-medium shrink-0 transition-colors">
+          Groups
+        </button>
+<button class="px-3.5 py-1.5 rounded-full bg-app-card hover:bg-app-cardHover border border-white/5 text-app-silver/90 text-xs font-medium shrink-0 flex items-center gap-1 transition-colors">
+<span class="material-symbols-outlined text-[14px] text-brand-purple">lock</span>
+<span>Vault</span>
+</button>
+</div>
+</div>
+<!-- 3. Encrypted Moments Strip -->
+<div class="flex flex-col space-y-2 pt-1">
+<div class="flex items-center justify-between px-0.5">
+<span class="text-[11px] font-semibold uppercase tracking-wider text-app-muted">Encrypted Moments</span>
+<span class="px-2 py-0.5 rounded-full bg-brand-purple/15 border border-brand-purple/30 text-brand-purple text-[10px] font-semibold flex items-center gap-1">
+<span>24h Ephemeral</span>
+<span class="material-symbols-outlined text-[11px]">timer</span>
+</span>
+</div>
+<!-- Compact 88px Horizontal Moments Scroll Strip -->
+<div class="flex items-center gap-3.5 overflow-x-auto no-scrollbar py-1 -mx-4 px-4 h-[88px]">
+<!-- You (Add Moment) -->
+<button class="flex flex-col items-center gap-1 shrink-0 group focus:outline-none">
+<div class="relative w-14 h-14 rounded-full p-[2px] bg-slate-700/60 border border-white/10 flex items-center justify-center">
+<div class="w-full h-full rounded-full bg-slate-800 flex items-center justify-center group-hover:bg-slate-750 transition-colors">
+<span class="material-symbols-outlined text-brand-cyan text-[22px] group-hover:scale-110 transition-transform">add_a_photo</span>
+</div>
+<div class="absolute bottom-0 right-0 w-4 h-4 rounded-full gradient-signature flex items-center justify-center shadow-md">
+<span class="material-symbols-outlined text-slate-950 text-[11px] font-bold">add</span>
+</div>
+</div>
+<span class="text-[11px] text-app-muted font-medium">You</span>
+</button>
+<!-- Layla (with online dot) -->
+<div class="flex flex-col items-center gap-1 shrink-0 cursor-pointer group">
+<div class="relative w-14 h-14 rounded-full p-[2px] gradient-ring shadow-sm">
+<div class="w-full h-full rounded-full overflow-hidden bg-slate-900 p-[1.5px]">
+<img alt="Layla" class="w-full h-full rounded-full object-cover group-hover:scale-105 transition-transform" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDufOE82JXI8ZuX9AMpdkxtE8QhKT9VhlvPC6r-C3omGmVeNQKEYWX0kcIlFyG9geu5HkICMvCgwnvbbPIvPXrDf08hvgRasy5ZRmXByihvQgwz6c5MaynnQ805UF17r0W-QZrqGwymNrJoVkVJuEiAgCMyeGgO-MwWKCjb4WOQRH1d3kMJYiOEYfMeF9TdCnyS9MZVu3cCkVjOysk1n4hkNNpINuL0RcxmZVL3BvQ"/>
+</div>
+<span class="absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-[#0F172A]"></span>
+</div>
+<span class="text-[11px] text-app-silver font-medium max-w-[56px] truncate text-center">Layla</span>
+</div>
+<!-- Omar -->
+<div class="flex flex-col items-center gap-1 shrink-0 cursor-pointer group">
+<div class="relative w-14 h-14 rounded-full p-[2px] gradient-ring shadow-sm">
+<div class="w-full h-full rounded-full overflow-hidden bg-slate-900 p-[1.5px]">
+<img alt="Omar" class="w-full h-full rounded-full object-cover group-hover:scale-105 transition-transform" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBmxVnRhH8rtBU_bF7c1xFEw7JW0Hd6MfEcgxeeeS12GpsEQQsP3otlWfS_lYwQJj5f6fCCVrdof_16oNN9CJia-CSYg51WQvvZgrWllKirjNkvh0xO0G4dC41Dws57Xr0ZlPGqmcGiOzLiNj-zpw8bvzP7sxHP7y5Bb1RUmOdAITQaPMbxS3T9s6-e1mphLHu_uyfMF8ZIKQ_uFFyviFfmE-S5NRT7EbS7L7JshV8"/>
+</div>
+</div>
+<span class="text-[11px] text-app-silver font-medium max-w-[56px] truncate text-center">Omar</span>
+</div>
+<!-- Karim -->
+<div class="flex flex-col items-center gap-1 shrink-0 cursor-pointer group">
+<div class="relative w-14 h-14 rounded-full p-[2px] gradient-ring shadow-sm">
+<div class="w-full h-full rounded-full overflow-hidden bg-slate-900 p-[1.5px]">
+<img alt="Karim" class="w-full h-full rounded-full object-cover group-hover:scale-105 transition-transform" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDpJVbGuwQ4A9Azsqe8BORoYEMtj1ck-DR_MbYMN7vXpe1Uq0W3rz7TCeRqiVNr5PhAnEJhIr-NbPS4T1hiVx_1BiZOM0abchrgYVf3VlnwDmX2OHIcjAKSLO-4AUk57nMa6dfX3eeUeFzs7s-rstStBVzU7y366XUk2-kUtmsHrXWv2eAqGOq3ME8KVOkRP6RFNHw2nq519iltfUd3oAV3vk7wfUZFimM-JbGzWJU"/>
+</div>
+</div>
+<span class="text-[11px] text-app-silver font-medium max-w-[56px] truncate text-center">Karim</span>
+</div>
+<!-- Sara -->
+<div class="flex flex-col items-center gap-1 shrink-0 cursor-pointer group">
+<div class="relative w-14 h-14 rounded-full p-[2px] gradient-ring shadow-sm">
+<div class="w-full h-full rounded-full overflow-hidden bg-slate-900 p-[1.5px]">
+<img alt="Sara" class="w-full h-full rounded-full object-cover group-hover:scale-105 transition-transform" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDMGWz6uR35fb0JGuUc_pmv0h68Pe5tOi7Vb6WOZWUqDcGZemuSe8TO_f_jZepOubPCPhs0ZxxpBOXLVI-WdHfnZiZu7puB2rJtDK0lLmSxk38bHoSwp85nm6hcUUpmx1hy-PBqMYHRbT51zP2GOeJNquIKSWHIn0pPHOnTtXVsfayv8klKmywip7fEQUIRKw967GZT-kGxXkGn4U1TmFM_xuFMWD7J3Y0QcDu46L4"/>
+</div>
+</div>
+<span class="text-[11px] text-app-silver font-medium max-w-[56px] truncate text-center">Sara</span>
+</div>
+<!-- Sarah L. -->
+<div class="flex flex-col items-center gap-1 shrink-0 cursor-pointer group">
+<div class="relative w-14 h-14 rounded-full p-[2px] gradient-ring shadow-sm">
+<div class="w-full h-full rounded-full overflow-hidden bg-slate-900 p-[1.5px]">
+<img alt="Sarah L." class="w-full h-full rounded-full object-cover group-hover:scale-105 transition-transform" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAMiq2cNzZH-ktqeyXdiNqs28oSLLDab6QQwMr4VuVuf2AnaEt54s4ZTdasC54htjdAH5Iypgsg9Izm5aqhtpQsuTurSqhq5661mNQoF0AEeJRzJ8mQQcDH3iR0F_LkH9_mkITfuPXZtwmHHwObTsa5MAnuTMnPTrBw2aR6X-DFaY6yR_xSzRmnDrKdLNkr0c-9pslug6yrrhJq0ARLKrDT602wmv9LqVRBRBPcqA0"/>
+</div>
+</div>
+<span class="text-[11px] text-app-silver font-medium max-w-[56px] truncate text-center">Sarah L.</span>
+</div>
+</div>
+</div>
+<!-- 4. 8 Conversation Rows -->
+<div class="flex flex-col space-y-1 pt-1">
+<!-- Row 1 (Pinned): Layla Al-Mansoor -->
+<div class="flex items-center gap-3 p-3 rounded-2xl bg-app-card/60 hover:bg-app-card border border-white/[0.04] transition-all cursor-pointer">
+<div class="relative shrink-0 w-[52px] h-[52px]">
+<img alt="Layla Al-Mansoor" class="w-[52px] h-[52px] rounded-full object-cover border border-white/10" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDufOE82JXI8ZuX9AMpdkxtE8QhKT9VhlvPC6r-C3omGmVeNQKEYWX0kcIlFyG9geu5HkICMvCgwnvbbPIvPXrDf08hvgRasy5ZRmXByihvQgwz6c5MaynnQ805UF17r0W-QZrqGwymNrJoVkVJuEiAgCMyeGgO-MwWKCjb4WOQRH1d3kMJYiOEYfMeF9TdCnyS9MZVu3cCkVjOysk1n4hkNNpINuL0RcxmZVL3BvQ"/>
+<span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-slate-900"></span>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="font-semibold text-sm text-white truncate">Layla Al-Mansoor</span>
+<span class="material-symbols-outlined text-brand-cyan text-[14px]">push_pin</span>
+</div>
+<span class="text-[11px] font-semibold text-brand-cyan shrink-0">10:42 AM</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<p class="text-xs text-app-silver/90 truncate">
+              Reviewing the zero-knowledge proofs now 🔐
+            </p>
+<div class="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full gradient-signature flex items-center justify-center shadow-sm">
+<span class="text-[10px] font-bold text-slate-950">2</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Row 2 (Typing...): Omar Farooq -->
+<div class="flex items-center gap-3 p-3 rounded-2xl bg-app-card/40 hover:bg-app-card border border-white/[0.03] transition-all cursor-pointer">
+<div class="relative shrink-0 w-[52px] h-[52px]">
+<img alt="Omar Farooq" class="w-[52px] h-[52px] rounded-full object-cover border border-white/10" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBmxVnRhH8rtBU_bF7c1xFEw7JW0Hd6MfEcgxeeeS12GpsEQQsP3otlWfS_lYwQJj5f6fCCVrdof_16oNN9CJia-CSYg51WQvvZgrWllKirjNkvh0xO0G4dC41Dws57Xr0ZlPGqmcGiOzLiNj-zpw8bvzP7sxHP7y5Bb1RUmOdAITQaPMbxS3T9s6-e1mphLHu_uyfMF8ZIKQ_uFFyviFfmE-S5NRT7EbS7L7JshV8"/>
+<span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-slate-900"></span>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-sm text-white truncate">Omar Farooq</span>
+<span class="text-[11px] text-app-muted shrink-0">10:38 AM</span>
+</div>
+<div class="flex items-center gap-1.5 text-brand-cyan">
+<span class="text-xs font-medium">Omar is typing</span>
+<div class="flex items-center gap-1 mt-0.5">
+<span class="typing-dot w-1.5 h-1.5 rounded-full bg-brand-cyan inline-block"></span>
+<span class="typing-dot w-1.5 h-1.5 rounded-full bg-brand-cyan inline-block"></span>
+<span class="typing-dot w-1.5 h-1.5 rounded-full bg-brand-cyan inline-block"></span>
+</div>
+</div>
+</div>
+</div>
+<!-- Row 3 (Arabic RTL): Karim Nabil -->
+<div class="flex items-center gap-3 p-3 rounded-2xl bg-app-card/40 hover:bg-app-card border border-white/[0.03] transition-all cursor-pointer">
+<div class="relative shrink-0 w-[52px] h-[52px]">
+<img alt="كريم نبيل" class="w-[52px] h-[52px] rounded-full object-cover border border-white/10" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDpJVbGuwQ4A9Azsqe8BORoYEMtj1ck-DR_MbYMN7vXpe1Uq0W3rz7TCeRqiVNr5PhAnEJhIr-NbPS4T1hiVx_1BiZOM0abchrgYVf3VlnwDmX2OHIcjAKSLO-4AUk57nMa6dfX3eeUeFzs7s-rstStBVzU7y366XUk2-kUtmsHrXWv2eAqGOq3ME8KVOkRP6RFNHw2nq519iltfUd3oAV3vk7wfUZFimM-JbGzWJU"/>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-sm text-white truncate">كريم نبيل</span>
+<span class="text-[11px] text-app-muted shrink-0">09:15 AM</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<p class="text-xs text-app-silver/85 truncate flex-1 text-right" dir="rtl">
+              وحشتني، عامل إيه؟ نتقابل بكره؟
+            </p>
+<div class="flex items-center text-brand-cyan shrink-0">
+<span class="material-symbols-outlined text-[17px]">done_all</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Row 4 (Group): Tech & Security Circle -->
+<div class="flex items-center gap-3 p-3 rounded-2xl bg-app-card/40 hover:bg-app-card border border-white/[0.03] transition-all cursor-pointer">
+<div class="relative shrink-0 w-[52px] h-[52px] rounded-full bg-slate-800 border border-white/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-brand-purple text-[24px]">security_update_good</span>
+<div class="absolute bottom-0 right-0 w-4 h-4 rounded-full bg-slate-900 border border-white/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-brand-cyan text-[10px]">group</span>
+</div>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-sm text-white truncate">Tech &amp; Security Circle</span>
+<span class="text-[11px] text-app-muted shrink-0">08:30 AM</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<p class="text-xs text-app-silver/80 truncate">
+<span class="text-brand-purple font-medium">Sara Chen:</span> New key rotation protocol published
+            </p>
+<div class="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full bg-brand-purple/20 border border-brand-purple/40 flex items-center justify-center">
+<span class="text-[10px] font-bold text-brand-purple">5</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Row 5 (Muted): Youssef K. -->
+<div class="flex items-center gap-3 p-3 rounded-2xl bg-app-card/40 hover:bg-app-card border border-white/[0.03] transition-all cursor-pointer">
+<div class="relative shrink-0 w-[52px] h-[52px]">
+<img alt="Youssef K." class="w-[52px] h-[52px] rounded-full object-cover border border-white/10" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDVZmPlHSDIXLANy3JnL-w3N4aHkkRrd0dLjVNkEz-roPwhdHVbkPAwz8CMITUc2MYX1QVOrRA3IhllUVAJLnOj_sFxKqBfSmcTHe1VW5WItoMI_sJYEHGwM2NiQtefzEHr0__tE63CKA8nFodDYR59y2YUOk2zGDEnB04tk6s8xqRqFmblEgrXrriuk7oz4yaktIXx7U4uM9YwL0u0nJdiadF9X-jKFSV3roCeMdk"/>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-1.5 min-w-0">
+<span class="font-semibold text-sm text-white truncate">Youssef K.</span>
+<span class="material-symbols-outlined text-app-muted text-[15px]">volume_off</span>
+</div>
+<span class="text-[11px] text-app-muted shrink-0">Yesterday</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1 text-app-silver/70 truncate text-xs">
+<span class="material-symbols-outlined text-[15px] text-brand-cyan">phone_callback</span>
+<span class="truncate">Audio call ended (14m)</span>
+</div>
+<div class="flex items-center text-brand-cyan shrink-0">
+<span class="material-symbols-outlined text-[17px]">done_all</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Row 6: Mona Zaki -->
+<div class="flex items-center gap-3 p-3 rounded-2xl bg-app-card/40 hover:bg-app-card border border-white/[0.03] transition-all cursor-pointer">
+<div class="relative shrink-0 w-[52px] h-[52px]">
+<img alt="Mona Zaki" class="w-[52px] h-[52px] rounded-full object-cover border border-white/10" src="https://lh3.googleusercontent.com/aida-public/AB6AXuA4faMV3l8C_25-Ro7GZdYrYrFCHFdCQE80ECtd-Iqs2xKXGGvKN1_TpieS4LJKmCA41JAcSp2HaJrF_dQYl8TG0iAFpFwfaudcr4FSrA9WPXiqnhzK9xP8GtiKR-DOeb1m_hcbFOkLJMMzVXlIPsOce2P-bwBkV4PhsN5zzp7ffc6xto3feLb6VTl-SZcDMyYnfSGS3dOJNqHRTloSvSepHIoJW_FU8t9wNbPIBX4"/>
+<span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-emerald-500 border-2 border-slate-900"></span>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-sm text-white truncate">Mona Zaki</span>
+<span class="text-[11px] text-app-muted shrink-0">Yesterday</span>
+</div>
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-1 text-xs text-app-silver/90 truncate">
+<span class="material-symbols-outlined text-[15px] text-brand-purple">photo_camera</span>
+<span class="truncate">Sent you an encrypted photo [Disappearing]</span>
+</div>
+<div class="shrink-0 min-w-[20px] h-5 px-1.5 rounded-full gradient-signature flex items-center justify-center">
+<span class="text-[10px] font-bold text-slate-950">1</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Row 7: David Miller -->
+<div class="flex items-center gap-3 p-3 rounded-2xl bg-app-card/40 hover:bg-app-card border border-white/[0.03] transition-all cursor-pointer">
+<div class="relative shrink-0 w-[52px] h-[52px]">
+<div class="w-[52px] h-[52px] rounded-full bg-gradient-to-tr from-slate-700 to-slate-800 border border-white/10 flex items-center justify-center text-app-silver font-semibold text-base">
+            DM
+          </div>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-sm text-white truncate">David Miller</span>
+<span class="text-[11px] text-app-muted shrink-0">Monday</span>
+</div>
+<p class="text-xs text-app-silver/70 truncate">
+            Can we jump on an encrypted voice relay?
+          </p>
+</div>
+</div>
+<!-- Row 8: Sarah L. -->
+<div class="flex items-center gap-3 p-3 rounded-2xl bg-app-card/40 hover:bg-app-card border border-white/[0.03] transition-all cursor-pointer">
+<div class="relative shrink-0 w-[52px] h-[52px]">
+<img alt="Sarah L." class="w-[52px] h-[52px] rounded-full object-cover border border-white/10" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAMiq2cNzZH-ktqeyXdiNqs28oSLLDab6QQwMr4VuVuf2AnaEt54s4ZTdasC54htjdAH5Iypgsg9Izm5aqhtpQsuTurSqhq5661mNQoF0AEeJRzJ8mQQcDH3iR0F_LkH9_mkITfuPXZtwmHHwObTsa5MAnuTMnPTrBw2aR6X-DFaY6yR_xSzRmnDrKdLNkr0c-9pslug6yrrhJq0ARLKrDT602wmv9LqVRBRBPcqA0"/>
+</div>
+<div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
+<div class="flex items-center justify-between">
+<span class="font-semibold text-sm text-white truncate">Sarah L.</span>
+<span class="text-[11px] text-app-muted shrink-0">Monday</span>
+</div>
+<div class="flex items-center gap-1 text-xs text-app-silver/70 truncate">
+<span class="material-symbols-outlined text-[15px] text-brand-cyan">image</span>
+<span class="truncate">Coffee break between privacy sprints ☕✨</span>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- 5. Floating "New Chat" Button -->
+<div class="fixed right-4 bottom-[84px] z-40">
+<button class="h-12 px-5 rounded-full gradient-signature text-slate-950 font-bold text-xs flex items-center gap-2 shadow-[0_8px_20px_rgba(94,200,255,0.35)] hover:shadow-[0_8px_25px_rgba(168,85,247,0.45)] active:scale-95 transition-all">
+<span class="material-symbols-outlined text-[19px]">edit_square</span>
+<span class="tracking-wide">New Chat</span>
+</button>
+</div>
+<!-- 6. Bottom Glass Tab Bar (5 tabs) -->
+<nav class="fixed bottom-0 left-0 right-0 z-50 pb-safe bg-[#0F172A]/90 backdrop-blur-2xl border-t border-white/[0.08]">
+<div class="max-w-md mx-auto h-16 flex items-center justify-around px-2">
+<!-- Tab 1: Chats (Active) -->
+<a class="flex flex-col items-center justify-center gap-1 text-brand-cyan transition-colors" href="#">
+<span class="material-symbols-outlined text-[23px]">chat</span>
+<span class="text-[10px] font-bold gradient-signature-text">Chats</span>
+</a>
+<!-- Tab 2: Moments -->
+<a class="flex flex-col items-center justify-center gap-1 text-app-muted hover:text-white transition-colors" href="#">
+<span class="material-symbols-outlined text-[23px]">auto_stories</span>
+<span class="text-[10px] font-medium">Moments</span>
+</a>
+<!-- Tab 3: Calls -->
+<a class="flex flex-col items-center justify-center gap-1 text-app-muted hover:text-white transition-colors" href="#">
+<span class="material-symbols-outlined text-[23px]">call</span>
+<span class="text-[10px] font-medium">Calls</span>
+</a>
+<!-- Tab 4: AI -->
+<a class="flex flex-col items-center justify-center gap-1 text-app-muted hover:text-white transition-colors" href="#">
+<span class="material-symbols-outlined text-[23px]">neurology</span>
+<span class="text-[10px] font-medium">AI</span>
+</a>
+<!-- Tab 5: Privacy -->
+<a class="flex flex-col items-center justify-center gap-1 text-app-muted hover:text-white transition-colors" href="#">
+<span class="material-symbols-outlined text-[23px]">verified_user</span>
+<span class="text-[10px] font-medium">Privacy</span>
+</a>
+</div>
+</nav>
+</body></html>

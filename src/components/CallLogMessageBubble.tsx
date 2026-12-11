@@ -21,6 +21,7 @@ interface CallLogMessageBubbleProps {
   currentUserId: string;
   themeName: string;
   isAr?: boolean;
+  isLight?: boolean;
   onCallBack: (type: 'voice' | 'video') => void;
 }
 
@@ -29,6 +30,7 @@ export function CallLogMessageBubble({
   currentUserId,
   themeName,
   isAr = false,
+  isLight = false,
   onCallBack
 }: CallLogMessageBubbleProps) {
   const meta: CallMetadata = message.callMetadata || {
@@ -41,6 +43,7 @@ export function CallLogMessageBubble({
   const isCaller = meta.callerId === currentUserId;
   const isVideo = meta.callType === 'video';
   const isGroup = meta.isGroup;
+  const isLiquidLight = themeName === 'liquidglass' && isLight;
 
   // Format call duration helper
   const formatDuration = (seconds?: number) => {
@@ -56,7 +59,7 @@ export function CallLogMessageBubble({
     if (isGroup) {
       return {
         icon: <Users className="w-5 h-5 text-indigo-400" />,
-        badgeBg: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
+        badgeBg: isLiquidLight ? 'bg-indigo-500/20 text-indigo-700 border-indigo-500/35' : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
         title: isAr ? 'جلسة مكالمة جماعية' : 'Group Call Room',
         desc: meta.status === 'answered'
           ? (isAr ? `انتهت المكالمة • المدة: ${formatDuration(meta.duration)}` : `Call Ended • ${formatDuration(meta.duration)}`)
@@ -70,8 +73,8 @@ export function CallLogMessageBubble({
       // Outgoing call
       if (meta.status === 'answered') {
         return {
-          icon: isVideo ? <Video className="w-5 h-5 text-sky-400" /> : <PhoneOutgoing className="w-5 h-5 text-sky-400" />,
-          badgeBg: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
+          icon: isVideo ? <Video className="w-5 h-5 text-sky-500" /> : <PhoneOutgoing className="w-5 h-5 text-sky-500" />,
+          badgeBg: isLiquidLight ? 'bg-sky-500/20 text-sky-800 border-sky-500/40' : 'bg-sky-500/20 text-sky-300 border-sky-500/30',
           title: isVideo ? (isAr ? 'مكالمة فيديو صادرة' : 'Outgoing Video Call') : (isAr ? 'مكالمة صوتية صادرة' : 'Outgoing Voice Call'),
           desc: isAr ? `تم الاتصال • ${formatDuration(meta.duration)}` : `Connected • ${formatDuration(meta.duration)}`,
           borderColor: 'border-sky-500/30',
@@ -79,8 +82,8 @@ export function CallLogMessageBubble({
         };
       } else {
         return {
-          icon: <PhoneOff className="w-5 h-5 text-amber-400" />,
-          badgeBg: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+          icon: <PhoneOff className="w-5 h-5 text-amber-500" />,
+          badgeBg: isLiquidLight ? 'bg-amber-500/20 text-amber-800 border-amber-500/40' : 'bg-amber-500/20 text-amber-300 border-amber-500/30',
           title: isVideo ? (isAr ? 'مكالمة فيديو صادرة' : 'Outgoing Video Call') : (isAr ? 'مكالمة صوتية صادرة' : 'Outgoing Voice Call'),
           desc: meta.status === 'declined' 
             ? (isAr ? 'تم رفض المكالمة من الطرف الآخر' : 'Declined by recipient')
@@ -93,8 +96,8 @@ export function CallLogMessageBubble({
       // Incoming call
       if (meta.status === 'answered') {
         return {
-          icon: isVideo ? <Video className="w-5 h-5 text-emerald-400" /> : <PhoneIncoming className="w-5 h-5 text-emerald-400" />,
-          badgeBg: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+          icon: isVideo ? <Video className="w-5 h-5 text-emerald-500" /> : <PhoneIncoming className="w-5 h-5 text-emerald-500" />,
+          badgeBg: isLiquidLight ? 'bg-emerald-500/20 text-emerald-800 border-emerald-500/40' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
           title: isVideo ? (isAr ? 'مكالمة فيديو واردة' : 'Incoming Video Call') : (isAr ? 'مكالمة صوتية واردة' : 'Incoming Voice Call'),
           desc: isAr ? `تم الرد • ${formatDuration(meta.duration)}` : `Answered • ${formatDuration(meta.duration)}`,
           borderColor: 'border-emerald-500/30',
@@ -102,8 +105,8 @@ export function CallLogMessageBubble({
         };
       } else {
         return {
-          icon: <PhoneMissed className="w-5 h-5 text-rose-400" />,
-          badgeBg: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+          icon: <PhoneMissed className="w-5 h-5 text-rose-500" />,
+          badgeBg: isLiquidLight ? 'bg-rose-500/20 text-rose-800 border-rose-500/40' : 'bg-rose-500/20 text-rose-300 border-rose-500/30',
           title: isVideo ? (isAr ? 'مكالمة فيديو فائتة' : 'Missed Video Call') : (isAr ? 'مكالمة صوتية فائتة' : 'Missed Voice Call'),
           desc: meta.status === 'declined' 
             ? (isAr ? 'تم رفض المكالمة' : 'Call Declined') 
@@ -120,24 +123,29 @@ export function CallLogMessageBubble({
   return (
     <div className={cn(
       "w-full max-w-sm rounded-2xl p-3.5 border shadow-xl backdrop-blur-xl transition-all relative overflow-hidden",
-      visuals.accentBg,
+      themeName === 'liquidglass'
+        ? cn('liquid-glass liquid-glass--panel', isLiquidLight ? 'border-white/75' : 'border-white/20')
+        : visuals.accentBg,
       visuals.borderColor
     )}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-3 relative z-10">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="p-2.5 rounded-xl bg-black/40 border border-white/10 shrink-0 shadow-inner">
+          <div className={cn(
+            "p-2.5 rounded-xl border shrink-0 shadow-inner",
+            isLiquidLight ? "bg-white/70 border-white/80" : "bg-black/40 border-white/10"
+          )}>
             {visuals.icon}
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <p className="text-xs font-black text-white tracking-wide truncate">{visuals.title}</p>
+              <p className={cn("text-xs font-black tracking-wide truncate", isLiquidLight ? "text-slate-900" : "text-white")}>{visuals.title}</p>
               <span className={cn("px-1.5 py-0.2 rounded-full text-[8px] font-black uppercase border", visuals.badgeBg)}>
                 {isVideo ? 'VIDEO' : 'AUDIO'}
               </span>
             </div>
-            <p className="text-[11px] text-zinc-300 font-medium mt-0.5">{visuals.desc}</p>
+            <p className={cn("text-[11px] font-medium mt-0.5", isLiquidLight ? "text-slate-700" : "text-zinc-300")}>{visuals.desc}</p>
             {meta.declinedByNames && meta.declinedByNames.length > 0 && (
-              <p className="text-[9px] text-rose-400 flex items-center gap-1 font-bold mt-1">
+              <p className="text-[9px] text-rose-500 flex items-center gap-1 font-bold mt-1">
                 <AlertCircle className="w-3 h-3 shrink-0" />
                 <span className="truncate">{isAr ? `مشغول: ${meta.declinedByNames.join(', ')}` : `Busy: ${meta.declinedByNames.join(', ')}`}</span>
               </p>
@@ -148,10 +156,15 @@ export function CallLogMessageBubble({
         {/* Action Button: Call Back */}
         <button
           onClick={() => onCallBack(isVideo ? 'video' : 'voice')}
-          className="shrink-0 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 border border-white/15 text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+          className={cn(
+            "shrink-0 px-3 py-1.5 rounded-xl active:scale-95 text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shadow-md transition-all cursor-pointer",
+            themeName === 'liquidglass'
+              ? cn('liquid-glass liquid-glass--button', isLiquidLight ? 'border-white/80 text-slate-900' : 'border-white/20 text-white')
+              : 'bg-white/10 hover:bg-white/20 border border-white/15 text-white'
+          )}
           title={isAr ? 'إعادة الاتصال' : 'Call Back'}
         >
-          {isVideo ? <Video className="w-3.5 h-3.5 text-cyan-400" /> : <Phone className="w-3.5 h-3.5 text-emerald-400" />}
+          {isVideo ? <Video className="w-3.5 h-3.5 text-cyan-500" /> : <Phone className="w-3.5 h-3.5 text-emerald-500" />}
           <span>{isAr ? 'اتصال' : 'Call Back'}</span>
         </button>
       </div>

@@ -1,7 +1,25 @@
+export type BannerLookStyle = 'cinematic' | 'frost' | 'aurora' | 'vivid';
+export type BannerOverlayStrength = 'light' | 'balanced' | 'deep';
+export type BannerBorderAccent = 'gold' | 'ice' | 'minimal' | 'none';
+
+export interface BannerCustomization {
+  look?: BannerLookStyle;
+  dim?: BannerOverlayStrength;
+  accent?: BannerBorderAccent;
+  nameColor?: string;
+  focusY?: number;
+  showBadge?: boolean;
+  showInChats?: boolean;
+  showInProfile?: boolean;
+  showInHeader?: boolean;
+  showInCalls?: boolean;
+}
+
 export interface UserProfile {
   uid: string;
   displayName: string;
   photoURL?: string;
+  bannerURL?: string;
   status?: string;
   publicKey?: string;
   isOnline?: boolean;
@@ -43,10 +61,37 @@ export interface UserProfile {
     privacyReadReceipts?: boolean;
     appLockPin?: string;
     autoLockTimer?: 'immediately' | 'after_1m' | 'after_5m' | 'never';
+    liquidGlassEnabled?: boolean;
+    liquidGlassBendStrength?: number;
+    reduceGlassEffects?: boolean;
+    noBubbleGlass?: boolean;
+    enableGyroTilt?: boolean;
+    glassBlur?: 'subtle' | 'balanced' | 'deep';
+    bubbleCornerRadius?: 'modern' | 'pill' | 'technical';
+    uiGlowEffect?: 'subtle' | 'vibrant' | 'none';
+    liteMode?: boolean;
+    enableCyberStars?: boolean;
+    unlockedEgyptTheme?: boolean;
+    equipDropBanner?: boolean;
+    bannerCustomization?: BannerCustomization;
   };
   bannedUntil?: string;
   isHiddenFromDirectory?: boolean;
   canMessageAnyone?: boolean;
+}
+
+export interface LimitedDropsConfig {
+  winterThemeUserIds?: string[];
+  earlyBannerUserIds?: string[];
+  bannerDropPublic?: boolean;
+  bannerTitle?: string;
+  bannerSubtitle?: string;
+  defaultBannerLook?: BannerLookStyle;
+  defaultBannerAccent?: BannerBorderAccent;
+  defaultBannerDim?: BannerOverlayStrength;
+  defaultBannerNameColor?: string;
+  updatedAt?: string;
+  updatedBy?: string;
 }
 
 export interface ActiveCallData {

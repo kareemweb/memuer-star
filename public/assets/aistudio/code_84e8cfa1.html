@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sarah L. - Encrypted Moment</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            montserrat: ['Montserrat', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              sky: '#5EC8FF',
+              royal: '#3B82F6',
+              violet: '#A855F7',
+              navy: '#0F172A',
+              silver: '#E5EAF2',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Montserrat', sans-serif;
+      background-color: #000000;
+      color: #E5EAF2;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+    .liquid-glass {
+      background: rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+    .liquid-glass-card {
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .story-progress-active {
+      background: linear-gradient(90deg, #5EC8FF, #3B82F6, #A855F7);
+    }
+  </style>
+</head>
+<body class="w-full min-h-screen bg-black flex items-center justify-center p-0 m-0">
+
+  <!-- Mobile Viewport Container (Edge-to-Edge 390px, max 430px fluid) -->
+  <div class="relative w-full max-w-[430px] h-[100dvh] overflow-hidden bg-black flex flex-col justify-between shadow-2xl select-none">
+
+    <!-- Edge-to-Edge Story Photo with Subtle Rounded Crop -->
+    <div class="absolute inset-0 z-0 p-1.5 pb-2">
+      <div class="w-full h-full rounded-[24px] overflow-hidden relative shadow-[inset_0_0_80px_rgba(0,0,0,0.6)]">
+        <img 
+          src="https://lh3.googleusercontent.com/aida-public/AB6AXuDDlsvYVPbJvq-FFk3UEyW9faYp5lXZ4p7EA_Tcg5lijuSJd_iY8tzx33OY9HxPyoY88Tlk_hkECurUjv2MRePC4JemWCCwsywxek-jJzIuDUN0sM-RnXnzTA6ETYgKiwDki2UkuC1FyGQS_OCLNblCSZZJ8daFY7V3XodzlmGIsG-ZctCEK1iOVN9MXOoa7aTx1RinImSftlBMM8Y8XDLzY4VKV8rV-TGwNkH_TSQ" 
+          alt="Sarah L. Moment" 
+          class="w-full h-full object-cover object-center transform transition-transform duration-700 ease-out hover:scale-105"
+        />
+        <!-- Top cinematic gradient overlay for controls legibility -->
+        <div class="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#0F172A]/90 via-[#0F172A]/40 to-transparent pointer-events-none"></div>
+        <!-- Bottom cinematic gradient overlay for composer legibility -->
+        <div class="absolute inset-x-0 bottom-0 h-52 bg-gradient-to-t from-[#0F172A]/95 via-[#0F172A]/60 to-transparent pointer-events-none"></div>
+      </div>
+    </div>
+
+    <!-- Top Chrome Area: Status bar safe zone, Segments & Header Info -->
+    <div class="relative z-10 pt-3 px-4 flex flex-col gap-3">
+      
+      <!-- Segmented Progress Bar (3 segments, current active) -->
+      <div class="flex items-center gap-1.5 w-full pt-1">
+        <div class="flex-1 h-[3px] rounded-full bg-white/30 overflow-hidden">
+          <div class="w-full h-full story-progress-active"></div>
+        </div>
+        <div class="flex-1 h-[3px] rounded-full bg-white/30 overflow-hidden">
+          <div class="w-2/3 h-full story-progress-active animate-pulse"></div>
+        </div>
+        <div class="flex-1 h-[3px] rounded-full bg-white/30"></div>
+      </div>
+
+      <!-- Story User Meta & Actions Bar -->
+      <div class="flex items-center justify-between mt-1">
+        <div class="flex items-center gap-2.5">
+          <!-- 40px Avatar with Gradient Ring -->
+          <div class="w-10 h-10 rounded-full p-[2px] bg-gradient-to-tr from-[#5EC8FF] via-[#3B82F6] to-[#A855F7] shadow-md shrink-0">
+            <img 
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuAMiq2cNzZH-ktqeyXdiNqs28oSLLDab6QQwMr4VuVuf2AnaEt54s4ZTdasC54htjdAH5Iypgsg9Izm5aqhtpQsuTurSqhq5661mNQoF0AEeJRzJ8mQQcDH3iR0F_LkH9_mkITfuPXZtwmHHwObTsa5MAnuTMnPTrBw2aR6X-DFaY6yR_xSzRmnDrKdLNkr0c-9pslug6yrrhJq0ARLKrDT602wmv9LqVRBRBPcqA0" 
+              alt="Sarah L." 
+              class="w-full h-full rounded-full object-cover"
+            />
+          </div>
+          <div class="flex flex-col">
+            <div class="flex items-center gap-1.5">
+              <span class="font-bold text-[15px] text-[#E5EAF2] tracking-tight">Sarah L.</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-[#10b981]"></span>
+              <span class="text-[12px] font-medium text-[#E5EAF2]/80">2h ago</span>
+            </div>
+            <!-- Security E2EE Chip -->
+            <div class="flex items-center gap-1 text-[11px] font-semibold text-[#5EC8FF]">
+              <span class="material-symbols-outlined text-[12px]">lock</span>
+              <span>Encrypted · disappears in 22h</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Top Actions (More & Close) -->
+        <div class="flex items-center gap-2">
+          <button class="w-9 h-9 rounded-full liquid-glass-card flex items-center justify-center text-[#E5EAF2] hover:bg-white/20 active:scale-95 transition-all">
+            <span class="material-symbols-outlined text-[18px]">more_vert</span>
+          </button>
+          <button class="w-9 h-9 rounded-full liquid-glass-card flex items-center justify-center text-[#E5EAF2] hover:bg-white/20 active:scale-95 transition-all cursor-pointer">
+            <span class="material-symbols-outlined text-[20px]">close</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center Tap Navigation Areas (Simulated interactive feedback) -->
+    <div class="relative z-10 flex-1 grid grid-cols-2">
+      <!-- Left tap zone (previous story) -->
+      <div class="h-full cursor-pointer"></div>
+      <!-- Right tap zone (next story) -->
+      <div class="h-full cursor-pointer"></div>
+    </div>
+
+    <!-- Bottom Interactive Deck: Ephemeral Caption & Glass Reply Composer -->
+    <div class="relative z-10 px-4 pb-6 flex flex-col gap-3">
+      
+      <!-- Ephemeral Encrypted Caption -->
+      <div class="self-start max-w-[85%] px-3.5 py-2 rounded-2xl liquid-glass-card shadow-lg">
+        <p class="text-[13px] font-medium text-[#E5EAF2] leading-snug">
+          Coffee break between privacy sprints ☕✨
+        </p>
+      </div>
+
+      <!-- Private Reply Composer Bar -->
+      <div class="flex items-center gap-2.5">
+        <div class="flex-1 h-12 rounded-full liquid-glass px-4 flex items-center gap-2.5 focus-within:border-[#5EC8FF]/60 transition-colors shadow-lg">
+          <span class="material-symbols-outlined text-[#5EC8FF] text-[18px]">lock</span>
+          <input 
+            type="text" 
+            placeholder="Reply privately to Sarah..." 
+            class="w-full bg-transparent text-[14px] font-medium text-[#E5EAF2] placeholder-[#E5EAF2]/50 focus:outline-none"
+          />
+          <button class="text-[#E5EAF2]/70 hover:text-[#5EC8FF] transition-colors p-1">
+            <span class="material-symbols-outlined text-[20px]">sentiment_satisfied</span>
+          </button>
+        </div>
+
+        <!-- Quick Encrypted Reactions -->
+        <button class="w-12 h-12 rounded-full liquid-glass flex items-center justify-center text-[#E5EAF2] hover:scale-105 active:scale-95 transition-all shrink-0 hover:bg-[#5EC8FF]/20 shadow-lg">
+          <span class="material-symbols-outlined text-[22px] text-red-400">favorite</span>
+        </button>
+
+        <!-- Send Pill / Flash Reaction -->
+        <button class="w-12 h-12 rounded-full bg-gradient-to-r from-[#5EC8FF] via-[#3B82F6] to-[#A855F7] flex items-center justify-center text-white font-bold shadow-[0_4px_16px_rgba(59,130,246,0.5)] active:scale-95 hover:brightness-110 transition-all shrink-0">
+          <span class="material-symbols-outlined text-[20px]">send</span>
+        </button>
+      </div>
+
+      <!-- Safe Area Indicator bar -->
+      <div class="w-32 h-1 bg-white/20 rounded-full mx-auto mt-1"></div>
+    </div>
+
+  </div>
+
+</body>
+</html>

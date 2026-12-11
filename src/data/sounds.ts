@@ -16,8 +16,8 @@ export const RINGTONE_PRESETS: SoundPreset[] = [
     id: 'memuer',
     name: 'memuer',
     arName: 'ميمور (افتراضي)',
-    description: 'Signature Memuer crystal chime progression',
-    arDescription: 'نغمة ميمور الأصلية الكلاسيكية للمكالمات الواردة',
+    description: 'Crisp double-burst telephone ringtone',
+    arDescription: 'نغمة رنين هاتف واضحة ومتكررة للمكالمات الواردة',
     category: 'classic',
     tag: 'Default'
   },
@@ -301,6 +301,56 @@ export function playNotificationPreset(presetId: string, volume = 0.7) {
   }
 }
 
+function synthTelephoneRingBurst(
+  ctx: AudioContext,
+  start: number,
+  duration: number,
+  gainMax: number
+) {
+  try {
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, start);
+    masterGain.gain.linearRampToValueAtTime(Math.max(0.0001, gainMax), start + 0.025);
+    masterGain.gain.setValueAtTime(Math.max(0.0001, gainMax), start + Math.max(0.03, duration - 0.04));
+    masterGain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    masterGain.connect(ctx.destination);
+
+    // 20Hz electromechanical ring flutter
+    const modGain = ctx.createGain();
+    modGain.gain.setValueAtTime(0.65, start);
+    const lfo = ctx.createOscillator();
+    const lfoDepth = ctx.createGain();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(22, start);
+    lfoDepth.gain.setValueAtTime(0.35, start);
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(modGain.gain);
+    modGain.connect(masterGain);
+
+    const freqs = [
+      { type: 'sine' as OscillatorType, freq: 440, weight: 0.42 },
+      { type: 'sine' as OscillatorType, freq: 480, weight: 0.42 },
+      { type: 'sine' as OscillatorType, freq: 940, weight: 0.16 },
+      { type: 'triangle' as OscillatorType, freq: 1410, weight: 0.09 },
+    ];
+
+    freqs.forEach(({ type, freq, weight }) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      g.gain.setValueAtTime(weight, start);
+      osc.connect(g);
+      g.connect(modGain);
+      osc.start(start);
+      osc.stop(start + duration + 0.04);
+    });
+
+    lfo.start(start);
+    lfo.stop(start + duration + 0.04);
+  } catch (_) {}
+}
+
 // Synthesize a single iteration of a ringtone pattern
 export function playRingtoneIteration(presetId: string, volume = 0.8) {
   const ctx = getAudioContext();
@@ -311,14 +361,9 @@ export function playRingtoneIteration(presetId: string, volume = 0.8) {
   switch (presetId) {
     case 'memuer':
     case 'default':
-      // Memuer signature harmonic call sequence
-      [523.25, 659.25, 783.99, 1046.50, 1318.51].forEach((freq, i) => {
-        synthTone(ctx, 'sine', freq, now + i * 0.16, 0.32, v * 0.85);
-        synthTone(ctx, 'triangle', freq * 0.5, now + i * 0.16, 0.2, v * 0.3);
-      });
-      // Harmonic finish
-      synthTone(ctx, 'sine', 783.99, now + 0.9, 0.3, v * 0.7);
-      synthTone(ctx, 'sine', 1046.50, now + 1.05, 0.45, v * 0.9);
+      // Crisp double-burst telephone ring cadence: ring-ring ... pause ... ring-ring
+      synthTelephoneRingBurst(ctx, now, 0.40, v * 0.9);
+      synthTelephoneRingBurst(ctx, now + 0.56, 0.40, v * 0.9);
       break;
 
     case 'celestial_bells': // Celestial Melody
@@ -389,7 +434,7 @@ export function getRingtonePeriod(presetId: string): number {
     case 'celestial_bells': return 2400;
     case 'synth_wave': return 2400;
     case 'memuer':
-    case 'default': return 2400;
+    case 'default': return 2700;
     case 'crystal_cascade': return 2200;
     case 'minimal_vibes': return 2200;
     case 'hyper_drive': return 2000;
@@ -465,6 +510,96 @@ export function stopRingtoneLoop() {
 // Aliases for compatibility
 export const startIncomingRingtone = startRingtoneLoop;
 export const stopIncomingRingtone = stopRingtoneLoop;
+
+// -------------------------------------------------------------
+// Modern Outgoing Calling Ringback (Dialing Peer)
+// -------------------------------------------------------------
+
+function synthModernTelephoneRingbackPulse(
+  ctx: AudioContext,
+  start: number,
+  duration: number,
+  gainMax: number
+) {
+  try {
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0.0001, start);
+    masterGain.gain.exponentialRampToValueAtTime(Math.max(0.0005, gainMax), start + 0.035);
+    masterGain.gain.setValueAtTime(Math.max(0.0005, gainMax), start + Math.max(0.05, duration - 0.11));
+    masterGain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    masterGain.connect(ctx.destination);
+
+    // Subtle crisp telephone cadence flutter (18Hz) so it feels unmistakably like a modern phone ring
+    const modGain = ctx.createGain();
+    modGain.gain.setValueAtTime(0.84, start);
+    const lfo = ctx.createOscillator();
+    const lfoDepth = ctx.createGain();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(18, start);
+    lfoDepth.gain.setValueAtTime(0.16, start);
+    lfo.connect(lfoDepth);
+    lfoDepth.connect(modGain.gain);
+    modGain.connect(masterGain);
+
+    // Warm modern telecom dual-tone (440 + 480 Hz) blended with clean glassy fifth/octave shimmer
+    const layers: Array<{ type: OscillatorType; freq: number; weight: number }> = [
+      { type: 'sine', freq: 440, weight: 0.44 },
+      { type: 'sine', freq: 480, weight: 0.44 },
+      { type: 'triangle', freq: 880, weight: 0.13 },
+      { type: 'sine', freq: 1318.51, weight: 0.07 },
+    ];
+
+    layers.forEach(({ type, freq, weight }) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      g.gain.setValueAtTime(weight, start);
+      osc.connect(g);
+      g.connect(modGain);
+      osc.start(start);
+      osc.stop(start + duration + 0.05);
+    });
+
+    lfo.start(start);
+    lfo.stop(start + duration + 0.05);
+  } catch (_) {}
+}
+
+export function playOutgoingRingbackIteration(volume = 0.72) {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  const now = ctx.currentTime;
+  const v = Math.max(0.05, Math.min(1, volume)) * 0.42;
+
+  // Modern double-pulse telephone ringback: crisp short ring -> smooth breath -> warm resonant tail
+  synthModernTelephoneRingbackPulse(ctx, now, 0.36, v * 0.92);
+  synthModernTelephoneRingbackPulse(ctx, now + 0.48, 0.72, v);
+}
+
+let activeOutgoingRingbackInterval: any = null;
+
+export function startOutgoingRingbackLoop(preferences?: any): () => void {
+  stopOutgoingRingbackLoop();
+
+  const isSoundEnabled = preferences?.soundEffectsEnabled !== false;
+  if (!isSoundEnabled) return () => {};
+
+  const volume = preferences?.ringtoneVolume !== undefined ? preferences.ringtoneVolume : 0.75;
+  playOutgoingRingbackIteration(volume);
+  activeOutgoingRingbackInterval = setInterval(() => {
+    playOutgoingRingbackIteration(volume);
+  }, 2900);
+
+  return stopOutgoingRingbackLoop;
+}
+
+export function stopOutgoingRingbackLoop() {
+  if (activeOutgoingRingbackInterval) {
+    clearInterval(activeOutgoingRingbackInterval);
+    activeOutgoingRingbackInterval = null;
+  }
+}
 
 // -------------------------------------------------------------
 // Notification Audio Player

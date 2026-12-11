@@ -17,6 +17,7 @@ interface PopcornCustomPlayerProps {
   onPlaybackChange?: (state: Partial<PopcornPlaybackState>) => void;
   onRequestControl?: (type: 'pause' | 'rewind_10' | 'rewind_30' | 'play') => void;
   isAr?: boolean;
+  themeName?: string;
 }
 
 export function PopcornCustomPlayer({
@@ -28,7 +29,8 @@ export function PopcornCustomPlayer({
   hangoutMode,
   onPlaybackChange,
   onRequestControl,
-  isAr = false
+  isAr = false,
+  themeName = 'liquidglass'
 }: PopcornCustomPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -676,7 +678,7 @@ export function PopcornCustomPlayer({
         )}
 
         {/* Control Buttons Row */}
-        <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className={`flex items-center justify-between gap-1.5 sm:gap-2 ${themeName === 'liquidglass' ? 'liquid-glass-lens liquid-glass-panel p-2 sm:p-2.5 rounded-2xl border border-cyan-400/30' : ''}`}>
           {/* Left Controls: Play/Pause, Rewind, Forward, Time */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <button

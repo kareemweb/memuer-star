@@ -641,13 +641,18 @@ export function PopcornMovieRoom({
               onPlaybackChange={handlePlaybackChange}
               onRequestControl={handleRequestControl}
               isAr={isAr}
+              themeName={themeName}
             />
           </div>
 
           {/* ======================================================== */}
           {/* 4. MOVIE HANGOUT BAR: Participants & Clean Reactions    */}
           {/* ======================================================== */}
-          <div className="mt-2 sm:mt-3 p-2 sm:p-3 rounded-xl sm:rounded-2xl bg-zinc-950/80 border border-purple-500/20 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className={`mt-2 sm:mt-3 p-2 sm:p-3 rounded-xl sm:rounded-2xl flex flex-wrap items-center justify-between gap-2 shrink-0 ${
+            themeName === 'liquidglass'
+              ? 'liquid-glass-lens liquid-glass-panel border border-cyan-400/25'
+              : 'bg-zinc-950/80 border border-purple-500/20 backdrop-blur-md'
+          }`}>
             {/* Viewers Avatars & Names */}
             <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
               <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1 shrink-0">

@@ -45,6 +45,14 @@ interface FullscreenSettingsModalProps {
   onToggleLiteMode?: (val?: boolean) => void;
   onSendTestNotification?: () => void;
   onTriggerAIPush?: () => void;
+  noBubbleGlass?: boolean;
+  onToggleNoBubbleGlass?: (val: boolean) => void;
+  reduceGlassEffects?: boolean;
+  onToggleReduceGlassEffects?: (val: boolean) => void;
+  enableGyroTilt?: boolean;
+  onToggleGyroTilt?: (val: boolean) => void;
+  isLiquidMergeEnabled?: boolean;
+  onToggleLiquidMerge?: (val: boolean) => void;
 }
 
 type TabType = 'identity' | 'sounds' | 'appearance' | 'wallpaper' | 'security' | 'chat' | 'about';
@@ -73,7 +81,15 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   isLiteMode = false,
   onToggleLiteMode,
   onSendTestNotification,
-  onTriggerAIPush
+  onTriggerAIPush,
+  noBubbleGlass: propNoBubbleGlass,
+  onToggleNoBubbleGlass,
+  reduceGlassEffects: propReduceGlassEffects,
+  onToggleReduceGlassEffects,
+  enableGyroTilt: propEnableGyroTilt,
+  onToggleGyroTilt,
+  isLiquidMergeEnabled = true,
+  onToggleLiquidMerge
 }) => {
   const [activeTab, setActiveTab] = useState<TabType>(initialTab as TabType);
   const [searchQuery, setSearchQuery] = useState('');
@@ -97,12 +113,61 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
     }
   };
 
+  const prefs = user?.preferences || {};
+  const isLiquidGlass = themeName === 'liquidglass';
+  const isLiquidLight = isLiquidGlass;
+
   // Egypt / Pharaonic secret theme Easter Egg state
   const [isEgyptUnlocked, setIsEgyptUnlocked] = useState<boolean>(() => {
     return !!user?.preferences?.unlockedEgyptTheme || localStorage.getItem('memuer_unlocked_egypt') === 'true';
   });
   const [easterEggInput, setEasterEggInput] = useState('');
   const [easterEggFeedback, setEasterEggFeedback] = useState<string | null>(null);
+
+  const [localNoBubbleGlass, setLocalNoBubbleGlass] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('memuer_no_bubble_glass') === 'true';
+  });
+  const noBubbleGlass = propNoBubbleGlass !== undefined ? propNoBubbleGlass : localNoBubbleGlass;
+
+  const [localReduceGlass, setLocalReduceGlass] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('memuer_reduce_glass') === 'true';
+  });
+  const reduceGlassEffects = propReduceGlassEffects !== undefined ? propReduceGlassEffects : localReduceGlass;
+
+  const [localGyroActive, setLocalGyroActive] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('memuer_gyro_tilt') === 'true';
+  });
+  const gyroActive = propEnableGyroTilt !== undefined ? propEnableGyroTilt : localGyroActive;
+
+  const handleApplyGlassBlur = (b: 'subtle' | 'balanced' | 'deep') => {
+    if (typeof document !== 'undefined') {
+      const root = document.documentElement;
+      if (b === 'subtle') {
+        root.style.setProperty('--glass-blur', '10px');
+        root.style.setProperty('--bubble-blur', '8px');
+      } else if (b === 'balanced') {
+        root.style.setProperty('--glass-blur', '16px');
+        root.style.setProperty('--bubble-blur', '14px');
+      } else {
+        root.style.setProperty('--glass-blur', '24px');
+        root.style.setProperty('--bubble-blur', '20px');
+      }
+    }
+    updateProfile({ preferences: { ...prefs, glassBlur: b } });
+  };
+
+  const handleApplyBubbleRadius = (s: 'modern' | 'pill' | 'technical') => {
+    if (typeof document !== 'undefined') {
+      const root = document.documentElement;
+      if (s === 'modern') root.style.setProperty('--bubble-radius', '20px');
+      else if (s === 'pill') root.style.setProperty('--bubble-radius', '28px');
+      else root.style.setProperty('--bubble-radius', '12px');
+    }
+    updateProfile({ preferences: { ...prefs, bubbleCornerRadius: s } });
+  };
 
   const handleUnlockEasterEgg = (customCode?: string) => {
     const raw = (customCode || easterEggInput).trim().toLowerCase();
@@ -171,7 +236,6 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
   if (!isOpen) return null;
 
   // Preferences shorthand
-  const prefs = user?.preferences || {};
   const currentRingtone = prefs.ringtone || 'memuer';
   const customRingtone = prefs.customRingtone;
   const customRingtoneName = prefs.customRingtoneName || 'Custom Ringtone.mp3';
@@ -395,6 +459,18 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
           goldGlow: 'shadow-[0_0_30px_rgba(244,63,94,0.15)]',
           buttonPrimary: 'bg-gradient-to-r from-rose-500 to-pink-500 text-white font-black hover:brightness-110'
         };
+      case 'liquidglass':
+        return {
+          bg: 'bg-[#ECEEF3]',
+          sidebar: 'liquid-glass liquid-glass--panel border-white/60 rounded-none text-[#111111]',
+          card: 'liquid-glass liquid-glass--panel border-white/60 text-[#111111]',
+          header: 'liquid-glass liquid-glass--bar border-white/60 text-[#111111] rounded-none',
+          accent: 'text-sky-700',
+          accentBg: 'liquid-glass--button bg-white/30 text-[#111111] border-white/70 shadow-sm',
+          border: 'border-white/65',
+          goldGlow: 'shadow-[0_8px_24px_rgba(0,0,0,0.08)]',
+          buttonPrimary: 'liquid-glass--button bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-bold hover:brightness-110'
+        };
       default:
         return {
           bg: 'bg-zinc-950/98',
@@ -424,10 +500,16 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
 
   return (
     <motion.div
-      initial={{ opacity: 0 }}
+      initial={isLiquidGlass ? false : { opacity: 0 }}
       animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className={cn("fixed inset-0 z-[150] w-screen h-screen flex flex-col overflow-hidden text-white backdrop-blur-2xl select-none", t.bg)}
+      exit={isLiquidGlass ? undefined : { opacity: 0 }}
+      transition={isLiquidGlass ? { duration: 0 } : undefined}
+      className={cn(
+        "fixed inset-0 z-[150] w-screen h-screen flex flex-col overflow-hidden select-none",
+        isLiquidGlass ? "theme-liquidglass" : "backdrop-blur-2xl",
+        isLiquidLight ? "text-slate-900 liquid-glass-light-modal theme-light" : "text-white",
+        t.bg
+      )}
     >
       {/* Top Header Bar */}
       <header className={cn("h-16 sm:h-20 px-4 sm:px-8 border-b flex items-center justify-between shrink-0 z-20 backdrop-blur-md", t.header)}>
@@ -442,7 +524,7 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                 v4.5
               </span>
             </div>
-            <p className="text-[11px] text-zinc-400 hidden sm:block">
+            <p className={cn("text-[11px] hidden sm:block", isLiquidLight ? "text-slate-600" : "text-zinc-400")}>
               {isAr ? 'تخصيص كامل للهوية والنغمات والأصوات والثيمات وخلفيات الشاشة' : 'Customize identity, ringtones, custom audio, visual FX, and encryption'}
             </p>
           </div>
@@ -451,19 +533,31 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
         {/* Search & Actions */}
         <div className="flex items-center gap-2 sm:gap-3">
           <div className="relative hidden md:block">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <Search className={cn("w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2", isLiquidLight ? "text-slate-500" : "text-zinc-400")} />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={isAr ? 'بحث في الإعدادات...' : 'Search settings...'}
-              className="w-48 lg:w-64 pl-9 pr-4 py-1.5 bg-white/5 border border-white/10 rounded-xl text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:ring-1 focus:ring-amber-400"
+              className={cn(
+                "w-48 lg:w-64 pl-9 pr-4 py-1.5 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-cyan-400",
+                isLiquidGlass && "liquid-glass--input",
+                isLiquidLight
+                  ? "bg-white/70 border border-white/80 text-slate-900 placeholder:text-slate-500"
+                  : "bg-white/5 border border-white/10 text-white placeholder:text-zinc-500"
+              )}
             />
           </div>
 
           <button
             onClick={onClose}
-            className="p-2.5 sm:p-3 bg-white/5 hover:bg-white/10 active:scale-95 border border-white/10 rounded-2xl text-zinc-300 hover:text-white transition-all shadow-md"
+            className={cn(
+              "p-2.5 sm:p-3 active:scale-95 rounded-2xl transition-all shadow-md cursor-pointer",
+              isLiquidGlass && "liquid-glass--button",
+              isLiquidLight
+                ? "bg-white/70 hover:bg-white/90 border border-white/80 text-slate-700 hover:text-slate-950"
+                : "bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white"
+            )}
             title={isAr ? 'إغلاق الإعدادات' : 'Close Settings (Esc)'}
           >
             <X className="w-5 h-5" />
@@ -489,23 +583,31 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                   setActiveTab(tab.id as TabType);
                 }}
                 className={cn(
-                  "flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-bold transition-all whitespace-nowrap shrink-0 md:w-full text-left group",
+                  "flex items-center gap-3 px-3.5 py-3 rounded-2xl text-xs font-bold transition-all whitespace-nowrap shrink-0 md:w-full text-left group cursor-pointer",
+                  isLiquidGlass && "liquid-glass--button",
                   isActive 
                     ? cn(t.accentBg, "scale-[1.01]")
-                    : "text-zinc-300 hover:text-white hover:bg-white/5 border border-transparent"
+                    : isLiquidLight
+                      ? "text-slate-700 hover:text-slate-950 hover:bg-white/60 border border-transparent"
+                      : "text-zinc-300 hover:text-white hover:bg-white/5 border border-transparent"
                 )}
               >
                 <div className={cn(
                   "p-2 rounded-xl border transition-all",
-                  isActive ? "bg-white/10 border-white/20" : "bg-white/5 border-white/5 group-hover:border-white/10"
+                  isActive
+                    ? (isLiquidLight ? "bg-white/70 border-white" : "bg-white/10 border-white/20")
+                    : (isLiquidLight ? "bg-white/50 border-white/70" : "bg-white/5 border-white/5 group-hover:border-white/10")
                 )}>
-                  <Icon className={cn("w-4 h-4", isActive ? t.accent : "text-zinc-400")} />
+                  <Icon className={cn("w-4 h-4", isActive ? t.accent : (isLiquidLight ? "text-slate-600" : "text-zinc-400"))} />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
                     <span className="truncate">{tab.label}</span>
                     {tab.badge && (
-                      <span className="ml-2 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
+                      <span className={cn(
+                        "ml-2 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded-full border",
+                        isLiquidLight ? "bg-emerald-500/20 text-emerald-800 border-emerald-500/40" : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                      )}>
                         {tab.badge}
                       </span>
                     )}
@@ -517,15 +619,21 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
           })}
 
           {/* Contact Support link at bottom of sidebar on desktop */}
-          <div className="mt-auto hidden md:block pt-4 border-t border-white/10">
+          <div className={cn("mt-auto hidden md:block pt-4 border-t", isLiquidLight ? "border-slate-300/60" : "border-white/10")}>
             <button
               onClick={() => {
                 onClose();
                 onOpenContactModal();
               }}
-              className="w-full py-3 px-4 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-zinc-300 hover:text-white flex items-center justify-center gap-2 transition-all"
+              className={cn(
+                "w-full py-3 px-4 rounded-2xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer",
+                isLiquidGlass && "liquid-glass--button",
+                isLiquidLight
+                  ? "bg-white/60 hover:bg-white/85 border border-white/80 text-slate-800 hover:text-slate-950"
+                  : "bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white"
+              )}
             >
-              <Mail className="w-4 h-4 text-pink-400" />
+              <Mail className="w-4 h-4 text-pink-500" />
               <span>{isAr ? 'تواصل مع الدعم الفني' : 'Contact Support & Help'}</span>
             </button>
           </div>
@@ -1241,34 +1349,40 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
               {/* Theme Selector */}
               <div className={cn("p-6 rounded-3xl border space-y-4 shadow-xl", t.card)}>
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-black uppercase tracking-wider text-zinc-300">{isAr ? 'أنماط الثيمات المتاحة' : 'Available Color Schemes'}</h4>
+                  <h4 className={cn("text-sm font-black uppercase tracking-wider", isLiquidLight ? "text-slate-700" : "text-zinc-300")}>{isAr ? 'أنماط الثيمات المتاحة' : 'Available Color Schemes'}</h4>
                   {themeName === 'liquidglass' && (
-                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                      {isAr ? 'زجاج سائل • حركة حية دائمة' : 'Liquid Glass • Permanent Fluid Motion'}
+                    <span className="px-2.5 py-1 rounded-full text-[10px] font-bold border bg-white/40 text-[#111111] border-white/75">
+                      {isAr ? 'زجاج سائل iOS • نشط دائماً' : 'iOS Liquid Glass • Always Active'}
                     </span>
                   )}
                 </div>
                 
                 {/* Quick Launch Theme Studio Banner */}
                 {onOpenThemeStudio && (
-                  <div className="p-4 rounded-2xl bg-gradient-to-r from-cyan-500/15 via-indigo-500/15 to-purple-500/15 border border-cyan-500/30 flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
+                  <div className={cn(
+                    "p-4 rounded-2xl border flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg",
+                    isLiquidLight ? "bg-gradient-to-r from-cyan-500/15 via-blue-500/15 to-indigo-500/15 border-cyan-500/35" : "bg-gradient-to-r from-cyan-500/15 via-indigo-500/15 to-purple-500/15 border-cyan-500/30"
+                  )}>
                     <div className="flex items-center gap-3 text-center sm:text-left">
-                      <div className="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300 shrink-0">
+                      <div className={cn("w-10 h-10 rounded-xl border flex items-center justify-center shrink-0", isLiquidLight ? "bg-cyan-500/20 border-cyan-500/40 text-cyan-700" : "bg-cyan-500/20 border-cyan-400/40 text-cyan-300")}>
                         <Sparkles className="w-5 h-5" />
                       </div>
                       <div>
-                        <h5 className="text-xs font-black text-white flex items-center gap-2 justify-center sm:justify-start">
+                        <h5 className={cn("text-xs font-black flex items-center gap-2 justify-center sm:justify-start", isLiquidLight ? "text-slate-900" : "text-white")}>
                           <span>{isAr ? 'استوديو الثيمات المباشر مع المعاينة الحية' : 'Next-Gen Theme Studio & Live Bubble Preview'}</span>
                           <span className="px-1.5 py-0.5 rounded bg-cyan-400 text-black text-[9px] font-mono font-black">NEW</span>
                         </h5>
-                        <p className="text-[11px] text-zinc-300">
+                        <p className={cn("text-[11px]", isLiquidLight ? "text-slate-600" : "text-zinc-300")}>
                           {isAr ? 'جرّب الثيمات وشاهد شكل فقاعات المحادثة في الوقت الفعلي مع تحكم كامل' : 'Interactive preview canvas for bubbles, glass depth, and instant sound chimes.'}
                         </p>
                       </div>
                     </div>
                     <button
                       onClick={onOpenThemeStudio}
-                      className="px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-black rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md shrink-0 cursor-pointer active:scale-95"
+                      className={cn(
+                        "px-4 py-2 bg-cyan-500 hover:bg-cyan-400 text-black rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md shrink-0 cursor-pointer active:scale-95",
+                        isLiquidGlass && "liquid-glass--button"
+                      )}
                     >
                       {isAr ? 'فتح استوديو الثيمات' : 'Open Theme Studio'}
                     </button>
@@ -1276,23 +1390,29 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                 )}
 
                 {/* Light & Dark Mode Switcher */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
+                <div className={cn(
+                  "p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl",
+                  isLiquidLight ? "bg-white/60 border-white/80" : "bg-white/5 border-white/10"
+                )}>
                   <div className="space-y-1">
-                    <p className="text-sm font-black text-white flex items-center gap-2">
-                      {themeMode === 'light' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-400" />}
+                    <p className={cn("text-sm font-black flex items-center gap-2", isLiquidLight ? "text-slate-900" : "text-white")}>
+                      {themeMode === 'light' ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-indigo-400" />}
                       <span>{isAr ? 'نمط المظهر (داكن / فاتح)' : 'Appearance Mode (Dark / Light)'}</span>
                     </p>
-                    <p className="text-xs text-zinc-400">
+                    <p className={cn("text-xs", isLiquidLight ? "text-slate-600" : "text-zinc-400")}>
                       {isAr ? 'التبديل بين النمط الليلي الصلب والنمط النهاري الفاتح مع إطارات دقيقة بدون تشويش' : 'Switch between clean solid dark canvas and crisp daylight white canvas.'}
                     </p>
                   </div>
-                  <div className="flex items-center gap-1.5 p-1 bg-black/40 rounded-xl border border-white/10 shrink-0">
+                  <div className={cn(
+                    "flex items-center gap-1.5 p-1 rounded-xl border shrink-0",
+                    isLiquidLight ? "bg-slate-200/70 border-white/80" : "bg-black/40 border-white/10"
+                  )}>
                     <button
                       type="button"
                       onClick={() => onToggleThemeMode ? onToggleThemeMode('dark') : updateProfile({ preferences: { ...prefs, themeMode: 'dark' } })}
                       className={cn(
                         "px-4 py-2 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer",
-                        themeMode === 'dark' ? "bg-indigo-600 text-white shadow-md scale-105" : "text-zinc-400 hover:text-white"
+                        themeMode === 'dark' ? "bg-indigo-600 text-white shadow-md scale-105" : (isLiquidLight ? "text-slate-700 hover:text-slate-950" : "text-zinc-400 hover:text-white")
                       )}
                     >
                       <Moon className="w-3.5 h-3.5" />
@@ -1340,14 +1460,15 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                         }}
                         className={cn(
                           "p-4 rounded-2xl border transition-all cursor-pointer relative overflow-hidden group space-y-3",
-                          isCurrent ? cn(t.accentBg, "scale-105 shadow-lg") : "bg-white/5 border-white/5 hover:border-white/20 hover:bg-white/10",
+                          isLiquidGlass && "liquid-glass--button",
+                          isCurrent ? cn(t.accentBg, "scale-105 shadow-lg") : isLiquidLight ? "bg-white/60 border-white/80 hover:bg-white/85" : "bg-white/5 border-white/5 hover:border-white/20 hover:bg-white/10",
                           theme.isSecret && "border-amber-500/40 bg-amber-500/5 shadow-[0_0_20px_rgba(212,175,55,0.15)]"
                         )}
                       >
                         <div className={cn("w-full h-8 rounded-xl bg-gradient-to-r shadow-inner", theme.color)} />
                         <div className="flex items-center justify-between">
-                          <p className="text-xs font-bold text-white truncate">{isAr ? theme.arName : theme.name}</p>
-                          {isCurrent && <Check className="w-4 h-4 text-white" />}
+                          <p className={cn("text-xs font-bold truncate", isLiquidLight ? "text-slate-900" : "text-white")}>{isAr ? theme.arName : theme.name}</p>
+                          {isCurrent && <Check className={cn("w-4 h-4", isLiquidLight ? "text-cyan-700" : "text-white")} />}
                         </div>
                       </div>
                     );
@@ -1355,18 +1476,18 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                 </div>
 
                 {/* UI Geometry & Glass Controls */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t border-white/10">
+                <div className={cn("grid grid-cols-1 md:grid-cols-3 gap-3 pt-3 border-t", isLiquidLight ? "border-slate-300/60" : "border-white/10")}>
                   {/* Glass Blur */}
-                  <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                    <span className="text-xs font-bold text-zinc-300 block">{isAr ? 'عمق زجاج الواجهة' : 'Glass Blur Depth'}</span>
+                  <div className={cn("p-3.5 rounded-2xl border space-y-2", isLiquidLight ? "bg-white/60 border-white/80" : "bg-white/5 border-white/10")}>
+                    <span className={cn("text-xs font-bold block", isLiquidLight ? "text-slate-800" : "text-zinc-300")}>{isAr ? 'عمق زجاج الواجهة' : 'Glass Blur Depth'}</span>
                     <div className="grid grid-cols-3 gap-1">
                       {(['subtle', 'balanced', 'deep'] as const).map(b => (
                         <button
                           key={b}
-                          onClick={() => updateProfile({ preferences: { ...prefs, glassBlur: b } })}
+                          onClick={() => handleApplyGlassBlur(b)}
                           className={cn(
-                            "py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all",
-                            (prefs.glassBlur || 'balanced') === b ? "bg-cyan-500 text-black font-black" : "bg-white/5 text-zinc-400 hover:text-white"
+                            "py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer",
+                            (prefs.glassBlur || 'balanced') === b ? "bg-cyan-500 text-black font-black" : isLiquidLight ? "bg-slate-200/70 text-slate-700 hover:text-slate-950" : "bg-white/5 text-zinc-400 hover:text-white"
                           )}
                         >
                           {b === 'subtle' ? (isAr ? 'خفيف' : 'Subtle') : b === 'balanced' ? (isAr ? 'متوازن' : 'Balanced') : (isAr ? 'عميق' : 'Deep')}
@@ -1376,16 +1497,16 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                   </div>
 
                   {/* Bubble Geometry */}
-                  <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                    <span className="text-xs font-bold text-zinc-300 block">{isAr ? 'شكل فقاعات الرسائل' : 'Bubble Geometry'}</span>
+                  <div className={cn("p-3.5 rounded-2xl border space-y-2", isLiquidLight ? "bg-white/60 border-white/80" : "bg-white/5 border-white/10")}>
+                    <span className={cn("text-xs font-bold block", isLiquidLight ? "text-slate-800" : "text-zinc-300")}>{isAr ? 'شكل فقاعات الرسائل' : 'Bubble Geometry'}</span>
                     <div className="grid grid-cols-3 gap-1">
                       {(['modern', 'pill', 'technical'] as const).map(s => (
                         <button
                           key={s}
-                          onClick={() => updateProfile({ preferences: { ...prefs, bubbleCornerRadius: s } })}
+                          onClick={() => handleApplyBubbleRadius(s)}
                           className={cn(
-                            "py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all",
-                            (prefs.bubbleCornerRadius || 'modern') === s ? "bg-amber-400 text-black font-black" : "bg-white/5 text-zinc-400 hover:text-white"
+                            "py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer",
+                            (prefs.bubbleCornerRadius || 'modern') === s ? "bg-amber-400 text-black font-black" : isLiquidLight ? "bg-slate-200/70 text-slate-700 hover:text-slate-950" : "bg-white/5 text-zinc-400 hover:text-white"
                           )}
                         >
                           {s === 'modern' ? (isAr ? 'عصري' : 'Modern') : s === 'pill' ? (isAr ? 'مستدير' : 'Pill') : (isAr ? 'هندسي' : 'Sharp')}
@@ -1395,16 +1516,16 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                   </div>
 
                   {/* UI Glow */}
-                  <div className="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                    <span className="text-xs font-bold text-zinc-300 block">{isAr ? 'توهج الإضاءة المحيطة' : 'Ambient UI Glow'}</span>
+                  <div className={cn("p-3.5 rounded-2xl border space-y-2", isLiquidLight ? "bg-white/60 border-white/80" : "bg-white/5 border-white/10")}>
+                    <span className={cn("text-xs font-bold block", isLiquidLight ? "text-slate-800" : "text-zinc-300")}>{isAr ? 'توهج الإضاءة المحيطة' : 'Ambient UI Glow'}</span>
                     <div className="grid grid-cols-3 gap-1">
                       {(['subtle', 'vibrant', 'none'] as const).map(g => (
                         <button
                           key={g}
                           onClick={() => updateProfile({ preferences: { ...prefs, uiGlowEffect: g } })}
                           className={cn(
-                            "py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all",
-                            (prefs.uiGlowEffect || 'subtle') === g ? "bg-pink-500 text-white font-black" : "bg-white/5 text-zinc-400 hover:text-white"
+                            "py-1.5 px-1 rounded-xl text-[10px] font-bold transition-all cursor-pointer",
+                            (prefs.uiGlowEffect || 'subtle') === g ? "bg-pink-500 text-white font-black" : isLiquidLight ? "bg-slate-200/70 text-slate-700 hover:text-slate-950" : "bg-white/5 text-zinc-400 hover:text-white"
                           )}
                         >
                           {g === 'subtle' ? (isAr ? 'ناعم' : 'Soft') : g === 'vibrant' ? (isAr ? 'متوهج' : 'Vibrant') : (isAr ? 'معطل' : 'Off')}
@@ -1412,6 +1533,162 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                       ))}
                     </div>
                   </div>
+                </div>
+
+                {isLiquidGlass ? (
+                  <>
+                    {/* Always-On Crystal-Clear Liquid Glass Notice (Cannot be turned off) */}
+                    <div className="p-4 rounded-2xl border bg-white/40 border-white/75 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+                      <div>
+                        <span className="text-xs font-bold block text-[#111111]">
+                          {isAr ? 'وضوح الزجاج السائل وانكسار الحواف اللوني' : 'Crystal-Clear Surface & Edge Refraction'}
+                        </span>
+                        <span className="text-[11px] block text-slate-700">
+                          {isAr
+                            ? 'مفعل بشكل دائم في ثيم Liquid Glass ولا يمكن تعطيله (شفافية نقية، حواف ثلاثية الأبعاد، وانكسار SVG).'
+                            : 'Permanently active in the Liquid Glass theme and cannot be turned off (crystal clarity, 3D curved bevels & perimeter chromatic refraction).'}
+                        </span>
+                      </div>
+                      <span className="px-3.5 py-1.5 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-900 border border-emerald-500/40 shrink-0 flex items-center gap-1.5">
+                        <Lock className="w-3.5 h-3.5" />
+                        <span>{isAr ? 'مفعل دائماً' : 'Always Active'}</span>
+                      </span>
+                    </div>
+
+                    {/* Live SVG Metaball Organic Liquid Merging Toggle */}
+                    <div className="p-4 rounded-2xl border bg-white/40 border-white/75 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
+                      <div>
+                        <span className="text-xs font-bold block text-[#111111]">
+                          {isAr ? 'الدمج السائل العضوي للأزرار (SVG Metaball)' : 'Organic Liquid Merging (SVG Metaball)'}
+                        </span>
+                        <span className="text-[11px] block text-slate-700">
+                          {isAr
+                            ? 'يربط الأزرار الدائرية المتجاورة بتأثير توتر سطحي سائل عند التحويم أو السحب.'
+                            : 'Bridges adjacent circular action buttons together like surface tension on hover, press, or drag.'}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!!isLiquidMergeEnabled}
+                        onClick={() => onToggleLiquidMerge?.(!isLiquidMergeEnabled)}
+                        className={cn(
+                          "px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0",
+                          isLiquidMergeEnabled
+                            ? "bg-cyan-500 text-slate-950 shadow-sm"
+                            : "bg-slate-200 text-slate-700"
+                        )}
+                      >
+                        {isLiquidMergeEnabled ? (isAr ? 'مفعل' : 'On') : (isAr ? 'متوقف' : 'Off')}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    {/* Bubble Glass Performance Toggle */}
+                    <div className={cn("p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm", "bg-white/5 border-white/10")}>
+                      <div>
+                        <span className="text-xs font-bold block text-white">{isAr ? 'تأثير الزجاج على فقاعات الرسائل' : 'Glass Effect on Chat Bubbles'}</span>
+                        <span className="text-[11px] block text-zinc-400">{isAr ? 'يمكن تعطيله للأجهزة ذات المعالجات الضعيفة لتوفير طاقة المعالج وسلاسة التمرير 60fps' : 'Turn off to save GPU and maximize scroll performance on low-end devices'}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !noBubbleGlass;
+                          setLocalNoBubbleGlass(next);
+                          onToggleNoBubbleGlass?.(next);
+                          if (typeof document !== 'undefined') {
+                            if (next) {
+                              document.body.classList.add('no-bubble-glass');
+                              localStorage.setItem('memuer_no_bubble_glass', 'true');
+                            } else {
+                              document.body.classList.remove('no-bubble-glass');
+                              localStorage.setItem('memuer_no_bubble_glass', 'false');
+                            }
+                          }
+                        }}
+                        className={cn(
+                          "px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0",
+                          noBubbleGlass 
+                            ? "bg-zinc-800 text-zinc-400 border border-white/10"
+                            : "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
+                        )}
+                      >
+                        {noBubbleGlass ? (isAr ? 'معطل (وضع اقتصادي)' : 'Off (Fast Scroll)') : (isAr ? 'مفعل (زجاج سائل)' : 'On (Liquid Glass)')}
+                      </button>
+                    </div>
+
+                    {/* Reduce Glass Effects (Low-End & Accessibility) Toggle */}
+                    <div className="p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm bg-white/5 border-white/10">
+                      <div>
+                        <span className="text-xs font-bold block text-white">{isAr ? 'تقليل تأثيرات الزجاج والانعكاسات (Reduce Effects)' : 'Reduce Glass Effects & Dynamic Glints'}</span>
+                        <span className="text-[11px] block text-zinc-400">{isAr ? 'تعطيل الانكسار واللمعان المتحرك مع إبقاء المظهر الزجاجي الواضح' : 'Disables SVG edge refraction, moving glints, and radial finger blooms while keeping clean frosted contrast.'}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !reduceGlassEffects;
+                          setLocalReduceGlass(next);
+                          onToggleReduceGlassEffects?.(next);
+                          if (typeof document !== 'undefined') {
+                            document.body.classList.toggle('reduce-glass-effects', next);
+                            document.documentElement.classList.toggle('reduce-glass-effects', next);
+                            localStorage.setItem('memuer_reduce_glass', next ? 'true' : 'false');
+                          }
+                        }}
+                        className={cn(
+                          "px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer shrink-0",
+                          reduceGlassEffects
+                            ? "bg-amber-500 text-black border border-amber-400 shadow-[0_0_12px_rgba(245,158,11,0.25)]"
+                            : "bg-white/10 text-zinc-200 border border-white/15"
+                        )}
+                      >
+                        {reduceGlassEffects ? (isAr ? '✓ تقليل التأثيرات مفعل' : '✓ Effects Reduced') : (isAr ? 'التأثيرات الكاملة نشطة' : 'Full FX Active')}
+                      </button>
+                    </div>
+                  </>
+                )}
+
+                {/* 3D Liquid Motion / Gyro Tilt Toggle */}
+                <div className={cn("p-4 rounded-2xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm", isLiquidLight ? "bg-white/60 border-white/80" : "bg-white/5 border-white/10")}>
+                  <div>
+                    <span className={cn("text-xs font-bold block", isLiquidLight ? "text-slate-900" : "text-white")}>{isAr ? 'إمالة الجهاز وحركة الزجاج التفاعلية (3D Tilt & Gyro)' : '3D Device Tilt & Hand Motion Gyro'}</span>
+                    <span className={cn("text-[11px] block", isLiquidLight ? "text-slate-600" : "text-zinc-400")}>
+                      {isAr ? 'يحرك انعكاس ولمعان أسطح الزجاج مع حركة يدك وإمالة الهاتف (مطلوب الضغط لمنح الإذن على iOS/iPhone)' : 'Directs real-time specular highlights and parallax glints with device tilt (requires user tap on iOS).'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (gyroActive) {
+                        setLocalGyroActive(false);
+                        onToggleGyroTilt?.(false);
+                        return;
+                      }
+                      let granted = true;
+                      try {
+                        const DevOr = (window as any).DeviceOrientationEvent;
+                        if (DevOr && typeof DevOr.requestPermission === 'function') {
+                          const res = await DevOr.requestPermission();
+                          granted = res === 'granted';
+                        }
+                      } catch {
+                        granted = false;
+                      }
+                      setLocalGyroActive(granted);
+                      onToggleGyroTilt?.(granted);
+                    }}
+                    className={cn(
+                      "px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 shrink-0",
+                      isLiquidGlass && "liquid-glass--button",
+                      gyroActive 
+                        ? "bg-cyan-500 text-black shadow-[0_0_12px_rgba(6,182,212,0.4)]" 
+                        : (isLiquidLight ? "bg-white/75 hover:bg-white text-slate-800 border border-slate-300" : "bg-white/10 hover:bg-white/15 text-white border border-white/15")
+                    )}
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>{gyroActive ? (isAr ? '✓ الإمالة نشطة' : '✓ 3D Tilt Active') : (isAr ? 'معايرة وإذن الإمالة' : 'Enable Tilt Motion')}</span>
+                  </button>
                 </div>
 
                 {/* Secret Easter Egg Code Unlock Section */}
@@ -1950,7 +2227,7 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
             <div className="space-y-8 animate-fade-in">
               <div>
                 <h3 className="text-xl sm:text-2xl font-black tracking-tight">{isAr ? 'إعدادات الدردشة والاتصال' : 'Chat & Call Preferences'}</h3>
-                <p className="text-xs text-zinc-400 mt-1">{isAr ? 'خيارات إرسال الرسائل ومسارات الصوت التلقائية' : 'Configure keyboard shortcuts, audio routes, and call behaviors.'}</p>
+                <p className="text-xs text-zinc-400 mt-1">{isAr ? 'خيارات إرسال الرسائل وتفضيلات المكالمات' : 'Configure keyboard shortcuts and call behaviors.'}</p>
               </div>
 
               <div className={cn("p-6 rounded-3xl border space-y-6 shadow-xl", t.card)}>

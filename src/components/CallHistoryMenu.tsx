@@ -29,6 +29,7 @@ interface CallHistoryMenuProps {
   currentUser: UserProfile;
   themeName: string;
   isAr?: boolean;
+  isLight?: boolean;
   onStartCall: (userId: string, type: 'voice' | 'video', isGroup?: boolean, chatId?: string) => void;
   onOpenChat: (chatId: string) => void;
   onClearHistory?: () => void;
@@ -41,6 +42,7 @@ export function CallHistoryMenu({
   currentUser,
   themeName,
   isAr = false,
+  isLight = false,
   onStartCall,
   onOpenChat,
   onClearHistory,
@@ -166,18 +168,29 @@ export function CallHistoryMenu({
           btnCall: 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white hover:brightness-110 shadow-purple-500/20',
         };
       default: // liquidglass
+        if (isLight) {
+          return {
+            activeTab: 'liquid-glass--button bg-cyan-500 text-slate-950 font-bold shadow-lg shadow-cyan-500/20',
+            inactiveTab: 'liquid-glass--button bg-white/65 text-slate-700 hover:bg-white/90 hover:text-slate-950 border-white/80',
+            card: 'liquid-glass--panel border border-white/80 hover:border-cyan-500/50 shadow-lg',
+            accentText: 'text-cyan-700',
+            btnPrimary: 'liquid-glass--button bg-cyan-500/20 text-cyan-800 hover:bg-cyan-500/30 border border-cyan-500/40',
+            btnCall: 'liquid-glass--button bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:brightness-110 shadow-cyan-500/20',
+          };
+        }
         return {
-          activeTab: 'bg-cyan-500 text-slate-950 font-bold shadow-lg shadow-cyan-500/25',
-          inactiveTab: 'bg-white/5 text-cyan-200/70 hover:bg-white/10 hover:text-cyan-100',
-          card: 'bg-slate-900/60 border-cyan-500/20 hover:border-cyan-500/40 hover:bg-slate-900/80',
+          activeTab: 'liquid-glass--button bg-cyan-500 text-slate-950 font-bold shadow-lg shadow-cyan-500/25',
+          inactiveTab: 'liquid-glass--button bg-white/5 text-cyan-200/70 hover:bg-white/10 hover:text-cyan-100',
+          card: 'liquid-glass--panel border border-cyan-500/30 hover:border-cyan-400/50 shadow-xl',
           accentText: 'text-cyan-400',
-          btnPrimary: 'bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 border-cyan-500/30',
-          btnCall: 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:brightness-110 shadow-cyan-500/20',
+          btnPrimary: 'liquid-glass--button bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 border border-cyan-500/30',
+          btnCall: 'liquid-glass--button bg-gradient-to-r from-cyan-500 to-blue-600 text-white hover:brightness-110 shadow-cyan-500/20',
         };
     }
   };
 
   const t = getThemeBadgeStyles();
+  const isLiquidLight = themeName === 'liquidglass' && isLight;
 
   // Status icon & description helper
   const getCallStatusMeta = (log: CallLog) => {
@@ -233,17 +246,17 @@ export function CallHistoryMenu({
   return (
     <div className="flex flex-col h-full w-full overflow-hidden select-none">
       {/* Top Header */}
-      <div className="p-3 sm:p-4 border-b border-white/10 shrink-0 space-y-3">
+      <div className={cn("p-3 sm:p-4 border-b shrink-0 space-y-3", isLiquidLight ? "border-slate-300/60" : "border-white/10")}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-xl bg-white/5 border border-white/10">
+            <div className={cn("p-2 rounded-xl border", isLiquidLight ? "bg-white/70 border-white/80" : "bg-white/5 border-white/10")}>
               <Phone className={cn("w-4 h-4", t.accentText)} />
             </div>
             <div>
-              <h2 className="text-sm font-black text-white tracking-wide">
+              <h2 className={cn("text-sm font-black tracking-wide", isLiquidLight ? "text-slate-900" : "text-white")}>
                 {isAr ? 'سجل المكالمات الشامل' : 'Call History & Rooms'}
               </h2>
-              <p className="text-[10px] text-zinc-400 font-mono">
+              <p className={cn("text-[10px] font-mono", isLiquidLight ? "text-slate-600" : "text-zinc-400")}>
                 {filteredLogs.length} {isAr ? 'مكالمة مسجلة' : 'records logged'}
               </p>
             </div>
@@ -253,7 +266,7 @@ export function CallHistoryMenu({
             {callLogs.length > 0 && onClearHistory && (
               <button
                 onClick={onClearHistory}
-                className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer"
+                className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 border border-red-500/25 text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer"
                 title={isAr ? 'مسح سجل المكالمات' : 'Clear call history'}
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -264,7 +277,11 @@ export function CallHistoryMenu({
             {onClose && (
               <button
                 onClick={onClose}
-                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white transition-all cursor-pointer"
+                className={cn(
+                  "p-1.5 rounded-lg transition-all cursor-pointer",
+                  themeName === 'liquidglass' && "liquid-glass--button",
+                  isLiquidLight ? "bg-white/70 hover:bg-white text-slate-700 hover:text-slate-950" : "bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white"
+                )}
                 title={isAr ? 'إغلاق' : 'Close'}
               >
                 <X className="w-4 h-4" />
@@ -275,13 +292,17 @@ export function CallHistoryMenu({
 
         {/* Search Bar */}
         <div className="relative">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+          <Search className={cn("w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2", isLiquidLight ? "text-slate-500" : "text-zinc-400")} />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={isAr ? 'البحث باسم المستخدم أو المكالمة...' : 'Search by name or call record...'}
-            className="w-full pl-9 pr-3 py-1.5 bg-black/40 border border-white/10 rounded-xl text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-cyan-500/50 transition-all font-medium"
+            className={cn(
+              "w-full pl-9 pr-3 py-1.5 rounded-xl text-xs focus:outline-none focus:border-cyan-500/50 transition-all font-medium",
+              themeName === 'liquidglass' && "liquid-glass--input",
+              isLiquidLight ? "bg-white/70 border border-white/80 text-slate-900 placeholder-slate-500" : "bg-black/40 border border-white/10 text-white placeholder-zinc-500"
+            )}
           />
         </div>
 
@@ -316,13 +337,13 @@ export function CallHistoryMenu({
       <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2.5">
         {filteredLogs.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-48 text-center p-4">
-            <div className="w-12 h-12 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-3">
+            <div className={cn("w-12 h-12 rounded-2xl border flex items-center justify-center mb-3", isLiquidLight ? "bg-white/70 border-white/80" : "bg-white/5 border-white/10")}>
               <Phone className="w-6 h-6 text-zinc-500" />
             </div>
-            <p className="text-xs font-bold text-white mb-1">
+            <p className={cn("text-xs font-bold mb-1", isLiquidLight ? "text-slate-900" : "text-white")}>
               {isAr ? 'لا توجد سجلات مكالمات' : 'No call logs found'}
             </p>
-            <p className="text-[10px] text-zinc-400 max-w-xs">
+            <p className={cn("text-[10px] max-w-xs", isLiquidLight ? "text-slate-600" : "text-zinc-400")}>
               {searchQuery.trim() 
                 ? (isAr ? 'لا توجد مكالمات تطابق بحثك' : 'No calls match your search query')
                 : (isAr ? 'ستظهر هنا المكالمات الصادرة والواردة والمرفوضة والغرف الجماعية' : 'Your answered, missed, declined, and group calls will be securely recorded here')}
@@ -374,21 +395,21 @@ export function CallHistoryMenu({
                     {/* Info */}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
-                        <p className="text-xs font-black text-white truncate">{displayName}</p>
+                        <p className={cn("text-xs font-black truncate", isLiquidLight ? "text-slate-900" : "text-white")}>{displayName}</p>
                         <span className={cn("px-1.5 py-0.2 rounded-full text-[8px] font-bold border", meta.badgeColor)}>
                           {log.type === 'video' ? 'VIDEO' : 'VOICE'}
                         </span>
                       </div>
-                      <p className="text-[10px] text-zinc-300 flex items-center gap-1 font-medium mt-0.5">
+                      <p className={cn("text-[10px] flex items-center gap-1 font-medium mt-0.5", isLiquidLight ? "text-slate-700" : "text-zinc-300")}>
                         <span>{meta.statusText}</span>
                       </p>
                       {log.declinedByNames && log.declinedByNames.length > 0 && (
-                        <p className="text-[9px] text-rose-400 flex items-center gap-1 font-bold mt-0.5">
+                        <p className="text-[9px] text-rose-500 flex items-center gap-1 font-bold mt-0.5">
                           <AlertCircle className="w-2.5 h-2.5" />
                           <span>{isAr ? `مشغول: ${log.declinedByNames.join(', ')}` : `Busy: ${log.declinedByNames.join(', ')}`}</span>
                         </p>
                       )}
-                      <p className="text-[9px] text-zinc-500 font-mono mt-0.5">
+                      <p className={cn("text-[9px] font-mono mt-0.5", isLiquidLight ? "text-slate-500" : "text-zinc-500")}>
                         {formatTimestamp(log.createdAt)}
                       </p>
                     </div>

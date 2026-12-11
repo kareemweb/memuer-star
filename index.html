@@ -11,9 +11,27 @@
     <script>
       (function() {
         try {
+          var isDesktop = window.innerWidth >= 1024;
+          if (!isDesktop) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
+            document.documentElement.style.backgroundColor = '#0b1326';
+            var metaMob = document.querySelector('meta[name="theme-color"]');
+            if (metaMob) metaMob.setAttribute('content', '#0b1326');
+            var favMob = '/icon-512.png';
+            document.querySelectorAll("link[rel*='icon']").forEach(function(l) { l.href = favMob; });
+            return;
+          }
           var isLite = localStorage.getItem('memuer_lite_mode') === 'true' || window.location.pathname.toLowerCase().startsWith('/lite');
-          if (isLite) {
+          var t = localStorage.getItem('memuer_theme') || 'memuermagic';
+          if (isLite && t !== 'liquidglass') {
             document.documentElement.classList.add('lite-mode');
+          }
+          if (t !== 'liquidglass' && localStorage.getItem('memuer_no_bubble_glass') === 'true') {
+            document.documentElement.classList.add('no-bubble-glass');
+          }
+          if (t !== 'liquidglass' && localStorage.getItem('memuer_reduce_glass') === 'true') {
+            document.documentElement.classList.add('reduce-glass-effects');
           }
           var mode = localStorage.getItem('memuer_theme_mode') || 'dark';
           if (mode === 'light') {
@@ -24,7 +42,9 @@
           var fav = '/icon-512.png';
           var links = document.querySelectorAll("link[rel*='icon']");
           links.forEach(function(l) { l.href = fav; });
-          var t = localStorage.getItem('memuer_theme') || 'memuermagic';
+          if (t === 'liquidglass') {
+            document.documentElement.classList.add('theme-liquidglass');
+          }
           var colors = {
             memuermagic: '#0F172A',
             vibrant: '#080212',
@@ -33,15 +53,18 @@
             crimson: '#0e0206',
             luxury: '#0a0a0a',
             egypt: '#0b0704',
-            liquidglass: '#020712'
+            liquidglass: '#ECEEF3'
           };
-          var bg = mode === 'light' ? '#F8FAFC' : (colors[t] || '#0F172A');
+          var bg = t === 'liquidglass' ? '#ECEEF3' : (mode === 'light' ? '#F8FAFC' : (colors[t] || '#0F172A'));
           document.documentElement.style.backgroundColor = bg;
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) meta.setAttribute('content', bg);
         } catch(e) {}
       })();
     </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />

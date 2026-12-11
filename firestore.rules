@@ -16,13 +16,24 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
 
+    function isHeadOwner() {
+      return isSignedIn() && (
+             (request.auth.token.email == 'koke.kozkoz@gmail.com' && request.auth.token.email_verified == true) || (
+               exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+               ('role' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) &&
+               get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'headowner'
+             )
+           );
+    }
+
     function isAdmin() {
       return isSignedIn() && (
              (request.auth.token.email == 'koke.kozkoz@gmail.com' && request.auth.token.email_verified == true) || (
                exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
                ('role' in get(/databases/$(database)/documents/users/$(request.auth.uid)).data) &&
                (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' || 
-                get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner')
+                get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'owner' ||
+                get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'headowner')
              )
            );
     }
@@ -54,6 +65,7 @@ service cloud.firestore {
              data.displayName is string && data.displayName.size() <= 200 &&
              data.photoURL is string && data.photoURL.size() <= 2000 &&
              data.publicKey is string && data.publicKey.size() <= 2000 &&
+             (!('bannerURL' in data) || data.bannerURL == null || (data.bannerURL is string && data.bannerURL.size() <= 1000000)) &&
              (!('status' in data) || (data.status is string && data.status.size() <= 1000)) &&
              (!('isOnline' in data) || data.isOnline is bool) &&
              (!('lastSeen' in data) || data.lastSeen is string) &&
@@ -79,7 +91,7 @@ service cloud.firestore {
       allow update: if (isOwner(userId) && (
         // Action: Self Update (including role elevation via secret and push notification tokens)
         (incoming().diff(existing()).affectedKeys().hasOnly([
-          'displayName', 'photoURL', 'status', 'isOnline', 'lastSeen', 'preferences', 
+          'displayName', 'photoURL', 'bannerURL', 'status', 'isOnline', 'lastSeen', 'preferences', 
           'publicKey', 'currentPeerId', 'role', 'pushEndpoint', 'pushEnabled', 
           'pushUpdatedAt', 'canMessageAnyone', 'isHiddenFromDirectory'
         ])) &&
@@ -197,9 +209,34 @@ service cloud.firestore {
     }
 
     // --- System Config ---
+    function isValidLimitedDrops(ld) {
+      return ld is map &&
+             (!('winterThemeUserIds' in ld) || (ld.winterThemeUserIds is list && ld.winterThemeUserIds.size() <= 5 && (ld.winterThemeUserIds.size() == 0 || ld.winterThemeUserIds[0] is string))) &&
+             (!('earlyBannerUserIds' in ld) || (ld.earlyBannerUserIds is list && ld.earlyBannerUserIds.size() <= 200 && (ld.earlyBannerUserIds.size() == 0 || ld.earlyBannerUserIds[0] is string))) &&
+             (!('bannerDropPublic' in ld) || ld.bannerDropPublic is bool) &&
+             (!('bannerTitle' in ld) || (ld.bannerTitle is string && ld.bannerTitle.size() <= 40)) &&
+             (!('bannerSubtitle' in ld) || (ld.bannerSubtitle is string && ld.bannerSubtitle.size() <= 60)) &&
+             (!('defaultBannerLook' in ld) || ld.defaultBannerLook in ['cinematic', 'frost', 'aurora', 'vivid']) &&
+             (!('defaultBannerDim' in ld) || ld.defaultBannerDim in ['light', 'balanced', 'deep']) &&
+             (!('defaultBannerAccent' in ld) || ld.defaultBannerAccent in ['gold', 'ice', 'minimal', 'none']) &&
+             (!('defaultBannerNameColor' in ld) || (ld.defaultBannerNameColor is string && ld.defaultBannerNameColor.matches('^#[0-9A-Fa-f]{6}$'))) &&
+             (!('updatedAt' in ld) || (ld.updatedAt is string && ld.updatedAt.size() <= 100)) &&
+             (!('updatedBy' in ld) || (ld.updatedBy is string && ld.updatedBy.size() <= 128));
+    }
+
     match /system/{docId} {
       allow read: if true;
-      allow write: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(docId) && (
+        docId != 'config' ||
+        !('limitedDrops' in incoming()) ||
+        (isHeadOwner() && isValidLimitedDrops(incoming().limitedDrops))
+      );
+      allow update: if isSignedIn() && isValidId(docId) && (
+        docId != 'config' ||
+        !incoming().diff(existing()).affectedKeys().hasAny(['limitedDrops']) ||
+        (isHeadOwner() && isValidLimitedDrops(incoming().limitedDrops))
+      );
+      allow delete: if isAdmin() && isValidId(docId);
     }
 
     // --- Connection test ---
