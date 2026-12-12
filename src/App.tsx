@@ -2446,7 +2446,7 @@ export default function App() {
       actionLabel: "تخصيص الثيمات"
     },
     {
-      title: "إصدار 4.5 بيتا (Pop Build) وغرف سينما الفشار Popcorn",
+      title: "سينما الفشار Popcorn Cinema المتزامنة",
       description: "إطلاق تجربة السينما المتزامنة Popcorn مع دعم الغرف الخاصة برمز سري (5 أرقام)، حصر المشاركة للمضيف، وإمكانية طرد المشاركين، وتصميم متجاوب متكامل للهواتف.",
       icon: <Film className="w-5 h-5 text-amber-400 animate-pulse" />,
       date: "أكتوبر 2026",
@@ -2519,7 +2519,7 @@ export default function App() {
       actionLabel: "Customize Themes"
     },
     {
-      title: "v4.5 Pop Build & Synchronized Cinema",
+      title: "Popcorn Cinema & Synchronized Watch Parties",
       description: "Official launch of Popcorn Watch Parties: private rooms with 5-digit PINs, host-only broadcast control, participant kick tools, and ultra-responsive mobile theater mode.",
       icon: <Film className="w-5 h-5 text-amber-400 animate-pulse" />,
       date: "October 2026",
@@ -7658,7 +7658,7 @@ export default function App() {
                 <div className="flex justify-between items-center mb-8">
                   <div>
                     <h3 className="text-3xl font-black tracking-tighter text-white">{isAr ? 'سجل التحديثات' : 'SYSTEM UPDATES'}</h3>
-                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-cyan-400 mt-1">{isAr ? 'تحديثات النظام الحالية • v4.5 (Pop Build 🍿)' : 'Transmission received • v4.5 (Pop Build 🍿)'}</p>
+                    <p className="text-[10px] font-black uppercase tracking-[0.3em] text-cyan-400 mt-1">{isAr ? 'تحديثات النظام الحالية • الإصدار 5.0' : 'Transmission received • Version 5.0'}</p>
                   </div>
                   <button 
                     onClick={() => setIsChangelogOpen(false)} 
@@ -8310,7 +8310,7 @@ export default function App() {
                 ></div>
               </div>
 
-              <p className="text-[8px] text-zinc-650 uppercase tracking-widest text-center font-mono">Node Terminal Sync Engine v4.5.0 (Pop Build 🍿)</p>
+              <p className="text-[8px] text-zinc-650 uppercase tracking-widest text-center font-mono">Node Terminal Sync Engine v5.0</p>
             </div>
           </div>
         )}

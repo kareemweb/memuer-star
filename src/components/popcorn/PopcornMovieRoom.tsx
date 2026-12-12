@@ -506,10 +506,6 @@ export function PopcornMovieRoom({
               <h2 className="text-xs sm:text-sm font-black text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 truncate max-w-[110px] xs:max-w-[160px] sm:max-w-xs">
                 {room.name}
               </h2>
-              {/* Yellow glow v4.5 badge */}
-              <span className="px-1.5 sm:px-2 py-0.2 sm:py-0.5 rounded-full bg-yellow-400/20 border border-yellow-400/70 text-[8px] sm:text-[9px] font-black uppercase tracking-widest text-yellow-300 shadow-[0_0_10px_rgba(250,204,21,0.7)] animate-pulse select-none shrink-0">
-                v4.5
-              </span>
               {isLeader && (
                 <span className="hidden xs:inline-flex px-1.5 py-0.2 sm:px-2 sm:py-0.5 rounded-full bg-amber-500/20 border border-amber-500/40 text-[8px] sm:text-[9px] font-black text-amber-300 uppercase tracking-wider shrink-0">
                   {isAr ? 'القائد' : 'Host'}

@@ -152,7 +152,7 @@ export function MonthlyUpdateManager({
         status: 'loading',
         subtitle: `Official ${upcomingMonth} ${currentYear} Major Release`,
         monthKey: `${upcomingMonth} ${currentYear}`,
-        version: "Memuer v4.5 Pop Build",
+        version: "Memuer 5.0",
         createdAt: Date.now(),
         createdBy: DEV_EMAIL,
         features: [

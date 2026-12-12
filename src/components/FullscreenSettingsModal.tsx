@@ -521,7 +521,7 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
             <div className="flex items-center gap-2">
               <h2 className="text-base sm:text-xl font-black tracking-tight">{isAr ? 'الإعدادات والتخصيص الشامل' : 'Settings & Preferences'}</h2>
               <span className={cn("text-[9px] font-mono font-black uppercase tracking-widest px-2 py-0.5 rounded-full border", t.accentBg)}>
-                v4.5
+                v5.0
               </span>
             </div>
             <p className={cn("text-[11px] hidden sm:block", isLiquidLight ? "text-slate-600" : "text-zinc-400")}>
@@ -2270,7 +2270,7 @@ export const FullscreenSettingsModal: React.FC<FullscreenSettingsModalProps> = (
                     </div>
                     <div>
                       <h4 className="text-sm font-black">Memuer Secure Mesh Platform</h4>
-                      <p className="text-xs text-zinc-400">Version 4.5 (Official Logo Edition)</p>
+                      <p className="text-xs text-zinc-400">Version 5.0 (Official Logo Edition)</p>
                     </div>
                   </div>
                 </div>

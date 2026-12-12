@@ -32,12 +32,14 @@ interface MobileAITabProps {
 }
 
 const STARTER_PROMPTS_EN = [
+  "What's new in the Memuer 5.0 update?",
   'How does Memuer end-to-end encryption work?',
   'Summarize tips for keeping my vault secure',
   'Help me draft a polite message',
 ];
 
 const STARTER_PROMPTS_AR = [
+  'ما الجديد في تحديث Memuer 5.0؟',
   'كيف يعمل التشفير التام في ميمور؟',
   'أعطني نصائح لحماية خصوصية حسابي',
   'ساعدني في صياغة رسالة مهذبة',
