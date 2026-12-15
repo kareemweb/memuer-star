@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import {
   Mic,
@@ -14,10 +14,12 @@ import {
   PhoneOff,
   Lock,
   User,
-  Sparkles
+  Sparkles,
+  Volume2
 } from 'lucide-react';
 import { LimitedDropsConfig, UserProfile } from '../types';
 import { resolveBannerAppearance, shouldShowBannerOnSurface } from '../lib/bannerAppearance';
+import { applySinkIdToElement } from '../lib/callAudioRouting';
 
 export interface CallingSessionState {
   type: 'voice' | 'video';
@@ -32,6 +34,33 @@ export interface VideoFilterOption {
   filter: string;
 }
 
+const formatCallDurationMMSS = (totalSeconds: number) => {
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
+
+const CallDurationText: React.FC<{ startedAt: number | null }> = React.memo(({ startedAt }) => {
+  const [elapsedSec, setElapsedSec] = useState(() =>
+    startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0
+  );
+
+  useEffect(() => {
+    if (!startedAt) {
+      setElapsedSec(0);
+      return;
+    }
+    const update = () => {
+      setElapsedSec(Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+    };
+    update();
+    const id = window.setInterval(update, 1000);
+    return () => window.clearInterval(id);
+  }, [startedAt]);
+
+  return <>{formatCallDurationMMSS(elapsedSec)}</>;
+});
+
 interface LiquidPrivacyCallOverlayProps {
   calling: CallingSessionState | null;
   activeCallStream: MediaStream | null;
@@ -41,19 +70,24 @@ interface LiquidPrivacyCallOverlayProps {
   isCallFullScreen: boolean;
   setIsCallFullScreen: (val: boolean) => void;
   isMuted: boolean;
+  isSpeakerOn: boolean;
+  speakerToast?: string | null;
+  audioSinkId?: string | null;
   isCameraOff: boolean;
   isScreenSharing: boolean;
   isMobile: boolean;
   isAr: boolean;
   isGroupCall: boolean;
-  callDurationFormatted: string;
+  callTimerStartedAt: number | null;
   videoFilters: VideoFilterOption[];
   activeVideoFilter: number;
   setActiveVideoFilter: (idx: number) => void;
   remoteVideoFilter: number;
+  remoteAudioRef?: React.MutableRefObject<HTMLAudioElement | null>;
   remoteVideoRef: React.MutableRefObject<HTMLVideoElement | null>;
   localVideoRef: React.MutableRefObject<HTMLVideoElement | null>;
   onToggleMute: () => void;
+  onToggleSpeaker: () => void;
   onToggleCamera: () => void;
   onToggleScreenShare: () => void;
   onAcceptCall: () => void;
@@ -72,19 +106,24 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
   isCallFullScreen,
   setIsCallFullScreen,
   isMuted,
+  isSpeakerOn,
+  speakerToast = null,
+  audioSinkId = null,
   isCameraOff,
   isScreenSharing,
   isMobile,
   isAr,
   isGroupCall,
-  callDurationFormatted,
+  callTimerStartedAt,
   videoFilters,
   activeVideoFilter,
   setActiveVideoFilter,
   remoteVideoFilter,
+  remoteAudioRef,
   remoteVideoRef,
   localVideoRef,
   onToggleMute,
+  onToggleSpeaker,
   onToggleCamera,
   onToggleScreenShare,
   onAcceptCall,
@@ -115,21 +154,29 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
     ? resolveBannerAppearance(calling.user, limitedDrops)
     : null;
 
-  const getCallStatusText = () => {
-    if (!calling) return '';
+  const renderCallStatus = (): React.ReactNode => {
+    if (!calling) return null;
     if (isScreenSharing) {
-      return isAr
-        ? `مشاركة الشاشة · ${callDurationFormatted}`
-        : `Screen Sharing · ${callDurationFormatted}`;
+      return (
+        <>
+          {isAr ? 'مشاركة الشاشة · ' : 'Screen Sharing · '}
+          <CallDurationText startedAt={callTimerStartedAt} />
+        </>
+      );
     }
     if (remoteStream) {
-      return calling.type === 'video'
-        ? isAr
-          ? `مكالمة فيديو مشفرة · ${callDurationFormatted}`
-          : `Encrypted Video · ${callDurationFormatted}`
-        : isAr
-          ? `مكالمة صوتية مشفرة · ${callDurationFormatted}`
-          : `Encrypted Voice · ${callDurationFormatted}`;
+      return (
+        <>
+          {calling.type === 'video'
+            ? isAr
+              ? 'مكالمة فيديو مشفرة · '
+              : 'Encrypted Video · '
+            : isAr
+            ? 'مكالمة صوتية مشفرة · '
+            : 'Encrypted Voice · '}
+          <CallDurationText startedAt={callTimerStartedAt} />
+        </>
+      );
     }
     if (calling.isIncoming) {
       return calling.type === 'video'
@@ -146,29 +193,56 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
     return isAr ? 'جاري الاتصال...' : 'Ringing securely...';
   };
 
-  const bindRemoteVideoEl = (el: HTMLVideoElement | null) => {
-    if (el) {
-      if (remoteStream && el.srcObject !== remoteStream) {
-        el.srcObject = remoteStream;
-        el.play().catch((e) => console.log('Remote play failed', e));
-      }
-      remoteVideoRef.current = el;
-    } else {
-      remoteVideoRef.current = null;
-    }
-  };
+  const fallbackAudioRef = React.useRef<HTMLAudioElement | null>(null);
+  const effectiveAudioRef = remoteAudioRef || fallbackAudioRef;
 
-  const bindLocalVideoEl = (el: HTMLVideoElement | null) => {
-    if (el) {
-      if (activeCallStream && el.srcObject !== activeCallStream) {
+  const bindRemoteAudioEl = useCallback(
+    (el: HTMLAudioElement | null) => {
+      effectiveAudioRef.current = el;
+      if (el && remoteStream) {
+        if (el.srcObject !== remoteStream) {
+          el.srcObject = remoteStream;
+        }
+        if (el.paused) {
+          el.play().catch((e) => console.log('Remote audio play failed', e));
+        }
+      }
+    },
+    [remoteStream, effectiveAudioRef]
+  );
+
+  const bindRemoteVideoEl = useCallback(
+    (el: HTMLVideoElement | null) => {
+      remoteVideoRef.current = el;
+      if (el && remoteStream) {
+        el.muted = true;
+        if (el.srcObject !== remoteStream) {
+          el.srcObject = remoteStream;
+        }
+        if (el.paused) {
+          el.play().catch((e) => console.log('Remote video play failed', e));
+        }
+      }
+    },
+    [remoteStream, remoteVideoRef]
+  );
+
+  const bindLocalVideoEl = useCallback(
+    (el: HTMLVideoElement | null) => {
+      localVideoRef.current = el;
+      if (el && activeCallStream && el.srcObject !== activeCallStream) {
         el.srcObject = activeCallStream;
         el.play().catch((e) => console.log('Local play failed', e));
       }
-      localVideoRef.current = el;
-    } else {
-      localVideoRef.current = null;
+    },
+    [activeCallStream, localVideoRef]
+  );
+
+  useEffect(() => {
+    if (audioSinkId && effectiveAudioRef.current) {
+      applySinkIdToElement(effectiveAudioRef.current, audioSinkId);
     }
-  };
+  }, [audioSinkId, remoteStream, isCallMinimized, calling?.type, effectiveAudioRef]);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -194,10 +268,15 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                 : isCallFullScreen || isScreenSharing
                 ? 'fixed inset-0 z-[250] bg-[#060a14] flex flex-col justify-between overflow-hidden font-montserrat text-[#dae2fd]'
                 : isWinterThemeActive
-                ? 'fixed inset-0 z-[220] bg-[#070d1d]/74 backdrop-blur-2xl flex items-center justify-center p-0 sm:p-5 overflow-hidden font-montserrat text-[#dae2fd]'
-                : 'fixed inset-0 z-[220] bg-[#0b1326]/92 backdrop-blur-2xl flex items-center justify-center p-0 sm:p-5 overflow-hidden font-montserrat text-[#dae2fd]'
+                ? 'fixed inset-0 z-[220] bg-[#070d1d] flex items-center justify-center p-0 sm:p-5 overflow-hidden font-montserrat text-[#dae2fd]'
+                : 'fixed inset-0 z-[220] bg-[#0b1326] flex items-center justify-center p-0 sm:p-5 overflow-hidden font-montserrat text-[#dae2fd]'
             }`}
           >
+            {/* Persistent audio element keeps WebRTC voice routing & sinkId intact across views */}
+            {remoteStream && (
+              <audio autoPlay playsInline ref={bindRemoteAudioEl} className="sr-only" />
+            )}
+
             {isCallMinimized ? (
               /* Minimized Floating Liquid Privacy Island */
               <div
@@ -219,23 +298,25 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                       {calling.user.displayName}
                     </p>
                     <p className="text-[11px] font-medium text-[#5EC8FF] truncate tabular-nums">
-                      {remoteStream
-                        ? `${calling.type === 'video' ? (isAr ? 'فيديو' : 'Video') : isAr ? 'صوت' : 'Voice'} · ${callDurationFormatted}`
-                        : calling.isIncoming
-                        ? isAr
-                          ? 'مكالمة واردة'
-                          : 'Incoming call'
-                        : isAr
-                        ? 'جاري الاتصال...'
-                        : 'Connecting...'}
+                      {remoteStream ? (
+                        <>
+                          {calling.type === 'video' ? (isAr ? 'فيديو' : 'Video') : isAr ? 'صوت' : 'Voice'} ·{' '}
+                          <CallDurationText startedAt={callTimerStartedAt} />
+                        </>
+                      ) : calling.isIncoming ? (
+                        isAr ? (
+                          'مكالمة واردة'
+                        ) : (
+                          'Incoming call'
+                        )
+                      ) : isAr ? (
+                        'جاري الاتصال...'
+                      ) : (
+                        'Connecting...'
+                      )}
                     </p>
                   </div>
                 </div>
-
-                {/* Keep remote audio active while minimized */}
-                {remoteStream && (
-                  <video autoPlay playsInline ref={bindRemoteVideoEl} className="sr-only" />
-                )}
 
                 <div
                   className="flex items-center gap-2 shrink-0"
@@ -283,39 +364,32 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                   isCallFullScreen || isScreenSharing
                     ? 'relative w-full h-full flex flex-col justify-between bg-[#060a14] overflow-hidden'
                     : `relative w-full h-full sm:max-w-4xl sm:max-h-[760px] sm:rounded-[32px] ${
-                        isWinterThemeActive ? 'bg-[#091124]/82 sm:border sm:border-[#FDE68A]/20' : 'bg-[#0b1326] sm:border sm:border-white/[0.08]'
+                        isWinterThemeActive ? 'bg-[#091124] sm:border sm:border-[#FDE68A]/20' : 'bg-[#0b1326] sm:border sm:border-white/[0.08]'
                       } flex flex-col justify-between overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.65)]`
                 }
               >
-                {/* Ambient Liquid Privacy Aura & Full-Cover Call Banner */}
-                <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
-                  {!hasActiveRemoteVideo && showCallBanner && calling.user.bannerURL ? (
-                    <>
-                      <img
-                        src={calling.user.bannerURL}
-                        alt=""
-                        aria-hidden="true"
-                        referrerPolicy="no-referrer"
-                        style={{ objectPosition: callBannerAppearance?.objectPosition || '50% 50%' }}
-                        className={
-                          callBannerAppearance?.photoCoverClass ||
-                          'absolute -inset-px w-[calc(100%+2px)] h-[calc(100%+2px)] max-w-none pointer-events-none select-none object-cover'
-                        }
-                      />
-                      <div
-                        className={`absolute inset-0 ${
-                          callBannerAppearance?.overlayClass ||
-                          'bg-gradient-to-b from-[#060b18]/55 via-[#080f22]/40 to-[#060b18]/65'
-                        }`}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <div className="lp-ambient-orb-a absolute -top-24 -left-20 w-80 h-80 rounded-full bg-[#3B82F6]/16 blur-[100px]" />
-                      <div className="lp-ambient-orb-b absolute -bottom-24 -right-16 w-96 h-96 rounded-full bg-[#A855F7]/15 blur-[110px]" />
-                    </>
-                  )}
-                </div>
+                {/* Full-Cover Call Banner when active */}
+                {!hasActiveRemoteVideo && showCallBanner && calling.user.bannerURL && (
+                  <div className="pointer-events-none absolute inset-0 overflow-hidden z-0">
+                    <img
+                      src={calling.user.bannerURL}
+                      alt=""
+                      aria-hidden="true"
+                      referrerPolicy="no-referrer"
+                      style={{ objectPosition: callBannerAppearance?.objectPosition || '50% 50%' }}
+                      className={
+                        callBannerAppearance?.photoCoverClass ||
+                        'absolute -inset-px w-[calc(100%+2px)] h-[calc(100%+2px)] max-w-none pointer-events-none select-none object-cover'
+                      }
+                    />
+                    <div
+                      className={`absolute inset-0 ${
+                        callBannerAppearance?.overlayClass ||
+                        'bg-gradient-to-b from-[#060b18]/55 via-[#080f22]/40 to-[#060b18]/65'
+                      }`}
+                    />
+                  </div>
+                )}
 
                 {/* Top Liquid Glass Header */}
                 <header className="relative z-20 shrink-0 px-4 sm:px-6 pt-safe py-3.5 flex items-center justify-between gap-3 bg-gradient-to-b from-[#0b1326]/90 via-[#0b1326]/55 to-transparent">
@@ -342,9 +416,13 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                           : 'Encrypted Voice Call'}
                       </p>
                       <p className="text-[11px] font-medium text-[#94A3B8] truncate tabular-nums">
-                        {remoteStream
-                          ? `${callDurationFormatted} · E2EE WebRTC`
-                          : 'NaCl ECDH-256 · Zero-Knowledge'}
+                        {remoteStream ? (
+                          <>
+                            <CallDurationText startedAt={callTimerStartedAt} /> · E2EE WebRTC
+                          </>
+                        ) : (
+                          'NaCl ECDH-256 · Zero-Knowledge'
+                        )}
                       </p>
                     </div>
                   </div>
@@ -399,6 +477,7 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                     <div className="relative w-full h-full rounded-[26px] overflow-hidden bg-[#060a14] border border-white/10 shadow-2xl flex items-center justify-center">
                       <video
                         autoPlay
+                        muted
                         playsInline
                         ref={bindRemoteVideoEl}
                         style={{
@@ -421,7 +500,7 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                       )}
 
                       {!remoteCameraEnabled && !isScreenSharing && (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0b1326]/92 backdrop-blur-xl">
+                        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0b1326]">
                           <div className="w-24 h-24 rounded-full p-[3px] liquid-privacy-gradient shadow-[0_0_28px_rgba(94,200,255,0.28)]">
                             <img
                               src={avatarSrc}
@@ -472,19 +551,9 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                   ) : (
                     /* Voice Call / Ringing / Connecting Stage */
                     <div className="flex flex-col items-center justify-center text-center max-w-sm w-full px-4 py-6 relative">
-                      {/* Keep hidden video element mounted so remote WebRTC audio always plays */}
-                      {remoteStream && (
-                        <video autoPlay playsInline ref={bindRemoteVideoEl} className="sr-only" />
-                      )}
-
                       <div className="relative z-10 flex items-center justify-center mb-7">
-                        <motion.div
-                          animate={{ scale: [1, 1.14, 1], opacity: [0.32, 0.14, 0.32] }}
-                          transition={{ repeat: Infinity, duration: 2.8, ease: 'easeInOut' }}
-                          className="absolute w-52 h-52 rounded-full bg-[#3B82F6]/20 blur-md pointer-events-none"
-                        />
-                        <div className="w-40 h-40 rounded-full bg-[#131b2e]/90 border border-white/[0.08] flex items-center justify-center p-2.5 shadow-[0_16px_48px_rgba(0,0,0,0.45)]">
-                          <div className="w-full h-full rounded-full p-[3px] liquid-privacy-gradient shadow-[0_0_28px_rgba(94,200,255,0.3)]">
+                        <div className="w-40 h-40 rounded-full bg-[#131b2e] border border-white/[0.08] flex items-center justify-center p-2.5 shadow-[0_16px_48px_rgba(0,0,0,0.45)]">
+                          <div className="w-full h-full rounded-full p-[3px] liquid-privacy-gradient">
                             <img
                               src={avatarSrc}
                               alt={calling.user.displayName}
@@ -507,7 +576,7 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                       </h2>
 
                       <p className="relative z-10 mt-2 text-sm font-medium text-[#5EC8FF] tabular-nums">
-                        {getCallStatusText()}
+                        {renderCallStatus()}
                       </p>
 
                       {remoteStream && (
@@ -533,6 +602,23 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
 
                 {/* Bottom Liquid Privacy Controls Dock */}
                 <footer className="relative z-20 shrink-0 px-4 sm:px-6 pt-3 pb-safe pb-5 flex flex-col items-center gap-3 bg-gradient-to-t from-[#0b1326]/95 via-[#0b1326]/70 to-transparent">
+                  {/* Subtle non-intrusive toast for browsers requiring OS output control */}
+                  <AnimatePresence>
+                    {speakerToast && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        exit={{ opacity: 0, y: 6, scale: 0.96 }}
+                        transition={{ duration: 0.2 }}
+                        role="status"
+                        aria-live="polite"
+                        className="max-w-sm px-4 py-2 rounded-full liquid-privacy-bar border border-[#5EC8FF]/30 text-[11px] font-medium text-[#dae2fd] text-center shadow-[0_8px_24px_rgba(0,0,0,0.45)]"
+                      >
+                        {speakerToast}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
                   {/* Video Filters Strip */}
                   {remoteStream && calling.type === 'video' && (
                     <div className="w-full max-w-md overflow-x-auto no-scrollbar">
@@ -561,7 +647,7 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                     </div>
                   )}
 
-                  {/* Primary Action Dock (No Speaker Chooser) */}
+                  {/* Primary Action Dock */}
                   {calling.isIncoming && !remoteStream ? (
                     <div className="liquid-privacy-bar border border-white/10 rounded-[28px] px-5 py-3 flex items-center justify-center gap-5 shadow-[0_14px_40px_rgba(0,0,0,0.45)]">
                       <motion.button
@@ -601,6 +687,38 @@ export const LiquidPrivacyCallOverlay: React.FC<LiquidPrivacyCallOverlayProps> =
                         }`}
                       >
                         {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                      </motion.button>
+
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.92 }}
+                        onClick={onToggleSpeaker}
+                        aria-pressed={isSpeakerOn}
+                        aria-label={
+                          isSpeakerOn
+                            ? isAr
+                              ? 'التبديل إلى سماعة الأذن'
+                              : 'Switch to Earpiece'
+                            : isAr
+                            ? 'التبديل إلى مكبر الصوت'
+                            : 'Switch to Speaker'
+                        }
+                        title={
+                          isSpeakerOn
+                            ? isAr
+                              ? 'مكبر الصوت مفعّل (اضغط لسماعة الأذن)'
+                              : 'Speaker On (Tap for Earpiece)'
+                            : isAr
+                            ? 'سماعة الأذن (اضغط لمكبر الصوت)'
+                            : 'Earpiece Mode (Tap for Speaker)'
+                        }
+                        className={`w-12 h-12 rounded-full border flex items-center justify-center transition-colors cursor-pointer ${
+                          isSpeakerOn
+                            ? 'liquid-privacy-gradient border-transparent text-white shadow-[0_4px_14px_rgba(59,130,246,0.4)]'
+                            : 'bg-[#171f33] border-white/10 text-[#dae2fd] hover:bg-[#1E293B]'
+                        }`}
+                      >
+                        <Volume2 className="w-5 h-5" />
                       </motion.button>
 
                       <motion.button

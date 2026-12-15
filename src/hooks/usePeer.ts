@@ -121,7 +121,8 @@ export function usePeer(userId: string | undefined) {
       } : false,
       audio: {
         echoCancellation: true,
-        noiseSuppression: true
+        noiseSuppression: true,
+        autoGainControl: true
       },
     };
 
@@ -189,7 +190,8 @@ export function usePeer(userId: string | undefined) {
       },
       audio: {
         echoCancellation: true,
-        noiseSuppression: true
+        noiseSuppression: true,
+        autoGainControl: true
       },
     };
 

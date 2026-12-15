@@ -601,6 +601,14 @@ export function stopOutgoingRingbackLoop() {
   }
 }
 
+export async function suspendCallRingAudioContext() {
+  if (sharedAudioCtx && sharedAudioCtx.state === 'running') {
+    try {
+      await sharedAudioCtx.suspend();
+    } catch (_) {}
+  }
+}
+
 // -------------------------------------------------------------
 // Notification Audio Player
 // -------------------------------------------------------------

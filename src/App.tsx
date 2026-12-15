@@ -46,7 +46,7 @@ import {
   TesterAdminSection, 
   BlueLogoBadge 
 } from './components/TesterFeedbackManager';
-import { playAppNotification, startIncomingRingtone, stopIncomingRingtone, startOutgoingRingbackLoop, stopOutgoingRingbackLoop } from './data/sounds';
+import { playAppNotification, startIncomingRingtone, stopIncomingRingtone, startOutgoingRingbackLoop, stopOutgoingRingbackLoop, suspendCallRingAudioContext } from './data/sounds';
 import { createClient } from '@supabase/supabase-js';
 import { PopcornHub } from './components/popcorn/PopcornHub';
 import { PopcornLogo } from './components/PopcornLogo';
@@ -61,6 +61,12 @@ import { AdminLimitedDropsSection } from './components/AdminLimitedDropsSection'
 import { BannerCropModal } from './components/BannerCropModal';
 import { isUserWinterThemeEligible } from './lib/limitedDrops';
 import { MomentItem } from './components/mobile/types';
+import {
+  applySinkIdToElement,
+  buildCallAudioConstraints,
+  routeCallAudioToEarpieceDefault,
+  toggleCallSpeakerRoute
+} from './lib/callAudioRouting';
 
 const isKnownAppPath = (pathname: string): boolean => {
   const clean = pathname.toLowerCase().split('?')[0].split('#')[0];
@@ -1250,25 +1256,16 @@ export default function App() {
   const [activeCallStream, setActiveCallStream] = useState<MediaStream | null>(null);
   const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
 
-  useEffect(() => {
-    let timer: any = null;
-    if (calling && (remoteStream || !calling.isIncoming)) {
-      timer = setInterval(() => {
-        setCallDurationSec(prev => prev + 1);
-      }, 1000);
-    } else {
-      setCallDurationSec(0);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [!!calling, !!remoteStream, calling?.isIncoming]);
+  const [callTimerStartedAt, setCallTimerStartedAt] = useState<number | null>(null);
+  const isCallTimerActive = Boolean(calling && (remoteStream || !calling.isIncoming));
 
-  const formatCallDuration = (sec: number) => {
-    const mins = Math.floor(sec / 60);
-    const secs = sec % 60;
-    return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-  };
+  useEffect(() => {
+    if (isCallTimerActive) {
+      setCallTimerStartedAt((prev) => prev ?? Date.now());
+    } else {
+      setCallTimerStartedAt(null);
+    }
+  }, [isCallTimerActive]);
 
   // Non-image file preview states
   const [previewingFile, setPreviewingFile] = useState<{
@@ -1313,12 +1310,24 @@ export default function App() {
     setErrorMessage("Restored. Realignment protocol initialized...");
     setTimeout(() => setErrorMessage(null), 3000);
 
+    if (remoteAudioRef.current && remoteStream) {
+      const oldRemoteStream = remoteStream;
+      remoteAudioRef.current.srcObject = null;
+      setTimeout(() => {
+        if (remoteAudioRef.current) {
+          remoteAudioRef.current.srcObject = oldRemoteStream;
+          remoteAudioRef.current.play().catch(err => console.log('Remote audio buffer restore error:', err));
+        }
+      }, 50);
+    }
+
     if (remoteVideoRef.current && remoteStream) {
       const oldRemoteStream = remoteStream;
       console.log("Cycling Remote video srcObject to resolve buffering latency...");
       remoteVideoRef.current.srcObject = null;
       setTimeout(() => {
         if (remoteVideoRef.current) {
+          remoteVideoRef.current.muted = true;
           remoteVideoRef.current.srcObject = oldRemoteStream;
           remoteVideoRef.current.play().catch(err => console.log('Remote buffer restore trigger error:', err));
         }
@@ -1383,7 +1392,6 @@ export default function App() {
   const [replyingToMessage, setReplyingToMessage] = useState<MessageType | null>(null);
   const [editingMessage, setEditingMessage] = useState<MessageType | null>(null);
   const [selectedMsgMenu, setSelectedMsgMenu] = useState<{ msg: MessageType; decryptedContent: string } | null>(null);
-  const [callDurationSec, setCallDurationSec] = useState<number>(0);
   const longPressTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const longPressTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const [isDisappearingModalOpen, setIsDisappearingModalOpen] = useState(false);
@@ -2026,9 +2034,25 @@ export default function App() {
   const [myTyping, setMyTyping] = useState(false);
   const [displayLetter, setDisplayLetter] = useState('M');
   const [isMuted, setIsMuted] = useState(false);
+  const [isSpeakerOn, setIsSpeakerOn] = useState(false);
+  const [audioSinkId, setAudioSinkId] = useState<string | null>(null);
+  const [speakerToast, setSpeakerToast] = useState<string | null>(null);
+  const hasInitializedEarpieceRef = useRef(false);
+  const speakerToastTimerRef = useRef<number | null>(null);
   const [isCameraOff, setIsCameraOff] = useState(false);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [isCallMinimized, setIsCallMinimized] = useState(false);
+
+  const showSpeakerToast = useCallback((message: string) => {
+    setSpeakerToast(message);
+    if (speakerToastTimerRef.current) {
+      window.clearTimeout(speakerToastTimerRef.current);
+    }
+    speakerToastTimerRef.current = window.setTimeout(() => {
+      setSpeakerToast(null);
+      speakerToastTimerRef.current = null;
+    }, 4500);
+  }, []);
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordDuration, setRecordDuration] = useState(0);
@@ -2045,6 +2069,7 @@ export default function App() {
   const [pendingBannerCropFile, setPendingBannerCropFile] = useState<File | null>(null);
   const [pendingBannerCropUrl, setPendingBannerCropUrl] = useState<string | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const [callQuality, setCallQuality] = useState({
@@ -2617,6 +2642,10 @@ export default function App() {
 
     setIsCameraOff(type === 'voice');
     setIsScreenSharing(false);
+    setIsSpeakerOn(false);
+    setAudioSinkId(null);
+    setSpeakerToast(null);
+    hasInitializedEarpieceRef.current = false;
 
     // Support for Group Calls
     if (activeChat.type === 'group') {
@@ -2738,6 +2767,10 @@ export default function App() {
     
     setIsCameraOff(calling.type === 'voice');
     setIsScreenSharing(false);
+    setIsSpeakerOn(false);
+    setAudioSinkId(null);
+    setSpeakerToast(null);
+    hasInitializedEarpieceRef.current = false;
 
     // Mark as connecting to stop ringtone and show stay in full screen until stream arrives
     setCalling(prev => prev ? { ...prev, isIncoming: false, isConnecting: true } : null);
@@ -2789,10 +2822,11 @@ export default function App() {
         ...resolutions[quality.resolution],
         frameRate: { ideal: 30 }
       } : false,
-      audio: {
+      audio: buildCallAudioConstraints({
         echoCancellation: quality.echoCancellation,
-        noiseSuppression: quality.noiseSuppression
-      }
+        noiseSuppression: quality.noiseSuppression,
+        autoGainControl: true
+      })
     };
   };
 
@@ -2877,6 +2911,10 @@ export default function App() {
     setRemoteStream(null);
     setCalling(null);
     setIsMuted(false);
+    setIsSpeakerOn(false);
+    setAudioSinkId(null);
+    setSpeakerToast(null);
+    hasInitializedEarpieceRef.current = false;
     setIsCameraOff(false);
     setIsCallMinimized(false);
     setActiveVideoFilter(0);
@@ -2932,6 +2970,38 @@ export default function App() {
         audioTrack.enabled = !audioTrack.enabled;
         setIsMuted(!audioTrack.enabled);
       }
+    }
+  };
+
+  const toggleSpeaker = async () => {
+    const nextSpeakerOn = !isSpeakerOn;
+    setIsSpeakerOn(nextSpeakerOn);
+
+    const result = await toggleCallSpeakerRoute({
+      targetSpeakerOn: nextSpeakerOn,
+      mediaEl: remoteAudioRef.current || remoteVideoRef.current,
+      activeCallStream,
+      peerConnection: calling?.callObj?.peerConnection,
+      echoCancellation: callQuality.echoCancellation,
+      noiseSuppression: callQuality.noiseSuppression,
+    });
+
+    if (result.cancelled) {
+      setIsSpeakerOn(!nextSpeakerOn);
+      return;
+    }
+
+    if (result.sinkId !== undefined) {
+      setAudioSinkId(result.sinkId);
+    }
+    setIsSpeakerOn(result.isSpeakerOn);
+
+    if (result.requiresSystemControl) {
+      showSpeakerToast(
+        isAr
+          ? 'يتطلب هذا المتصفح تبديل السماعة عبر لوحة الصوت أو مركز التحكم في هاتفك.'
+          : 'This browser requires switching audio output via your phone’s system volume or control panel.'
+      );
     }
   };
 
@@ -3311,7 +3381,8 @@ export default function App() {
       if (audioTrack) {
         await audioTrack.applyConstraints({
           echoCancellation: newQuality.echoCancellation,
-          noiseSuppression: newQuality.noiseSuppression
+          noiseSuppression: newQuality.noiseSuppression,
+          autoGainControl: true
         });
       }
       
@@ -3323,14 +3394,92 @@ export default function App() {
     }
   };
 
+  const isCallConnected = Boolean(calling && remoteStream && activeCallStream);
+  const activePeerConnectionRef = useRef<RTCPeerConnection | null>(null);
+  activePeerConnectionRef.current = calling?.callObj?.peerConnection || null;
+
   useEffect(() => {
+    if (remoteAudioRef.current && remoteStream) {
+      if (remoteAudioRef.current.srcObject !== remoteStream) {
+        remoteAudioRef.current.srcObject = remoteStream;
+        remoteAudioRef.current.play().catch(e => console.log("Audio play failed", e));
+      }
+      if (audioSinkId) {
+        applySinkIdToElement(remoteAudioRef.current, audioSinkId);
+      }
+    }
     if (remoteVideoRef.current && remoteStream) {
+      remoteVideoRef.current.muted = true;
       if (remoteVideoRef.current.srcObject !== remoteStream) {
         remoteVideoRef.current.srcObject = remoteStream;
         remoteVideoRef.current.play().catch(e => console.log("Video play failed", e));
       }
     }
-  }, [remoteStream]);
+  }, [remoteStream, audioSinkId]);
+
+  // Default connected call audio routing to earpiece speaker (with graceful browser fallback)
+  useEffect(() => {
+    if (!isCallConnected) {
+      hasInitializedEarpieceRef.current = false;
+      return;
+    }
+    if (hasInitializedEarpieceRef.current) {
+      return;
+    }
+
+    let cancelled = false;
+    let retryTimer: number | null = null;
+
+    const attemptEarpieceRoute = async (allowRetry: boolean) => {
+      if (cancelled || hasInitializedEarpieceRef.current) return;
+
+      stopIncomingRingtone();
+      stopOutgoingRingbackLoop();
+      await suspendCallRingAudioContext();
+      if (cancelled) return;
+
+      const mediaEl = remoteAudioRef.current || remoteVideoRef.current;
+      const result = await routeCallAudioToEarpieceDefault({
+        mediaEl,
+        activeCallStream,
+        peerConnection: activePeerConnectionRef.current,
+        echoCancellation: callQuality.echoCancellation,
+        noiseSuppression: callQuality.noiseSuppression,
+      });
+
+      if (cancelled) return;
+
+      if (result.supported) {
+        hasInitializedEarpieceRef.current = true;
+        setIsSpeakerOn(result.isSpeakerOn);
+        if (result.sinkId) {
+          setAudioSinkId(result.sinkId);
+        }
+        return;
+      }
+
+      if (allowRetry) {
+        retryTimer = window.setTimeout(() => {
+          attemptEarpieceRoute(false);
+        }, 350);
+      } else {
+        hasInitializedEarpieceRef.current = true;
+        setIsSpeakerOn(result.isSpeakerOn);
+      }
+    };
+
+    const rafId = window.requestAnimationFrame(() => {
+      attemptEarpieceRoute(true);
+    });
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      if (retryTimer !== null) {
+        window.clearTimeout(retryTimer);
+      }
+    };
+  }, [isCallConnected, activeCallStream, callQuality.echoCancellation, callQuality.noiseSuppression]);
 
   useEffect(() => {
     if (localVideoRef.current && activeCallStream) {
@@ -3447,6 +3596,10 @@ export default function App() {
     // Explicitly set the calling screen as active, and reset any previous declined states
     const callId = activeChat.activeCall.createdAt || activeChat.id;
     setDeclinedGroupCalls(prev => prev.filter(id => id !== callId));
+    setIsSpeakerOn(false);
+    setAudioSinkId(null);
+    setSpeakerToast(null);
+    hasInitializedEarpieceRef.current = false;
 
     setCalling({
       type: activeChat.activeCall.type || 'video',
@@ -8131,19 +8284,24 @@ export default function App() {
           isCallFullScreen={isCallFullScreen}
           setIsCallFullScreen={setIsCallFullScreen}
           isMuted={isMuted}
+          isSpeakerOn={isSpeakerOn}
+          speakerToast={speakerToast}
+          audioSinkId={audioSinkId}
           isCameraOff={isCameraOff}
           isScreenSharing={isScreenSharing}
           isMobile={isMobile}
           isAr={isAr}
           isGroupCall={activeChat?.type === 'group'}
-          callDurationFormatted={formatCallDuration(callDurationSec)}
+          callTimerStartedAt={callTimerStartedAt}
           videoFilters={videoFilters}
           activeVideoFilter={activeVideoFilter}
           setActiveVideoFilter={setActiveVideoFilter}
           remoteVideoFilter={remoteVideoFilter}
+          remoteAudioRef={remoteAudioRef}
           remoteVideoRef={remoteVideoRef}
           localVideoRef={localVideoRef}
           onToggleMute={toggleMute}
+          onToggleSpeaker={toggleSpeaker}
           onToggleCamera={toggleCamera}
           onToggleScreenShare={toggleScreenShare}
           onAcceptCall={() =>
