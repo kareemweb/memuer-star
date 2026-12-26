@@ -31,7 +31,8 @@ import {
   Sparkles,
   ImagePlus,
   SlidersHorizontal,
-  Crop
+  Crop,
+  KeyRound
 } from 'lucide-react';
 import { LimitedDropsConfig, UserProfile } from '../../types';
 import {
@@ -66,6 +67,11 @@ interface MobileSecurityVaultTabProps {
   limitedDrops?: LimitedDropsConfig | null;
   isWinterThemeEligible?: boolean;
   isWinterThemeActive?: boolean;
+  hasChatBackup?: boolean;
+  chatBackupUpdatedAt?: string | null;
+  backupKeyMismatch?: boolean;
+  onOpenChatBackupSetup?: () => void;
+  onOpenChatBackupRestore?: () => void;
 }
 
 const ToggleSwitch: React.FC<{ checked: boolean; onChange: (next: boolean) => void; ariaLabel: string }> = ({
@@ -113,6 +119,11 @@ export const MobileSecurityVaultTab: React.FC<MobileSecurityVaultTabProps> = ({
   limitedDrops = null,
   isWinterThemeEligible = false,
   isWinterThemeActive = false,
+  hasChatBackup = false,
+  chatBackupUpdatedAt = null,
+  backupKeyMismatch = false,
+  onOpenChatBackupSetup,
+  onOpenChatBackupRestore,
 }) => {
   const [copiedKey, setCopiedKey] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
@@ -188,13 +199,16 @@ export const MobileSecurityVaultTab: React.FC<MobileSecurityVaultTabProps> = ({
 
   const handleClearCache = () => {
     try {
-      const preservePrefix = 'memuer_keys_';
       const keysToRemove: string[] = [];
       for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (
           key &&
-          !key.startsWith(preservePrefix) &&
+          !key.startsWith('memuer_keys_') &&
+          !key.startsWith('memuer_pub') &&
+          !key.startsWith('memuer_sec') &&
+          key !== 'memuer_key_owner_uid' &&
+          !key.startsWith('memuer_backup_pin_guard_') &&
           !key.startsWith('firebase') &&
           key !== 'memuer_lock_secret' &&
           key !== 'memuer_lock_type' &&
@@ -544,6 +558,69 @@ export const MobileSecurityVaultTab: React.FC<MobileSecurityVaultTabProps> = ({
                   className="px-2.5 h-8 rounded-full bg-white/5 text-[11px] font-semibold text-[#94A3B8] cursor-pointer"
                 >
                   {isAr ? 'تغيير' : 'Edit'}
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 6-Digit Chat Backup PIN Row */}
+          <div className="p-3 rounded-2xl bg-[#171f33]/75 border border-white/[0.05] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <KeyRound
+                className={`w-4.5 h-4.5 shrink-0 ${
+                  backupKeyMismatch
+                    ? 'text-amber-300'
+                    : hasChatBackup
+                    ? 'text-emerald-400'
+                    : 'text-[#5EC8FF]'
+                }`}
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[#dae2fd] truncate">
+                  {isAr ? 'رمز نسخ المحادثات (6 أرقام)' : 'Chat Backup PIN (6-Digit)'}
+                </p>
+                <p className="text-[11px] text-[#94A3B8] truncate">
+                  {backupKeyMismatch
+                    ? isAr
+                      ? 'المفتاح غير متطابق · استعده بالرمز'
+                      : 'Key mismatch · Restore with PIN'
+                    : hasChatBackup
+                    ? isAr
+                      ? `محمي ومزامَن${chatBackupUpdatedAt ? ` · ${new Date(chatBackupUpdatedAt).toLocaleDateString()}` : ''}`
+                      : `Protected · Synced${chatBackupUpdatedAt ? ` · ${new Date(chatBackupUpdatedAt).toLocaleDateString()}` : ''}`
+                    : isAr
+                    ? 'لاستعادة محادثاتك عند تغيير الجهاز'
+                    : 'Keep chats readable on new devices'}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {hasChatBackup && onOpenChatBackupRestore && (
+                <button
+                  type="button"
+                  onClick={onOpenChatBackupRestore}
+                  className={`px-3 h-8 rounded-full text-xs font-semibold cursor-pointer ${
+                    backupKeyMismatch
+                      ? 'bg-amber-500/25 border border-amber-400/50 text-amber-200'
+                      : 'bg-white/5 text-[#94A3B8] hover:text-white'
+                  }`}
+                >
+                  {isAr ? 'استعادة' : 'Restore'}
+                </button>
+              )}
+              {onOpenChatBackupSetup && (
+                <button
+                  type="button"
+                  onClick={onOpenChatBackupSetup}
+                  className="px-3 h-8 rounded-full bg-[#3B82F6]/20 border border-[#5EC8FF]/40 text-xs font-semibold text-[#5EC8FF] cursor-pointer"
+                >
+                  {hasChatBackup
+                    ? isAr
+                      ? 'تغيير'
+                      : 'Change'
+                    : isAr
+                    ? 'إنشاء'
+                    : 'Set PIN'}
                 </button>
               )}
             </div>

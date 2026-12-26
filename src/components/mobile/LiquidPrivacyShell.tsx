@@ -103,6 +103,11 @@ interface LiquidPrivacyShellProps {
   limitedDrops?: LimitedDropsConfig | null;
   isWinterThemeEligible?: boolean;
   isWinterThemeActive?: boolean;
+  hasChatBackup?: boolean;
+  chatBackupUpdatedAt?: string | null;
+  backupKeyMismatch?: boolean;
+  onOpenChatBackupSetup?: () => void;
+  onOpenChatBackupRestore?: () => void;
 }
 
 export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
@@ -186,6 +191,11 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
   limitedDrops = null,
   isWinterThemeEligible = false,
   isWinterThemeActive = false,
+  hasChatBackup = false,
+  chatBackupUpdatedAt = null,
+  backupKeyMismatch = false,
+  onOpenChatBackupSetup,
+  onOpenChatBackupRestore,
 }) => {
   const [activeTab, setActiveTab] = useState<MobileTabId>('chats');
   const [tabDirection, setTabDirection] = useState<number>(1);
@@ -308,14 +318,22 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
       }`}
       dir={isAr ? 'rtl' : 'ltr'}
     >
-      {/* Subtle Ambient Liquid Privacy Aura */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="lp-ambient-orb-a absolute -top-24 -left-20 w-72 h-72 rounded-full bg-[#3B82F6]/12 blur-[90px]" />
-        <div className="lp-ambient-orb-b absolute -bottom-24 -right-16 w-80 h-80 rounded-full bg-[#A855F7]/12 blur-[100px]" />
-      </div>
+      {/* Subtle Static Ambient Aura (zero CSS blur filters for 120fps mobile scroll) */}
+      {!isWinterThemeActive && (
+        <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+          <div className="absolute -top-28 -left-24 w-[360px] h-[360px] bg-[radial-gradient(circle,rgba(59,130,246,0.13)_0%,transparent_70%)]" />
+          <div className="absolute -bottom-28 -right-24 w-[380px] h-[380px] bg-[radial-gradient(circle,rgba(168,85,247,0.11)_0%,transparent_70%)]" />
+        </div>
+      )}
 
-      {/* Top Glass Header */}
-      <header className="shrink-0 liquid-privacy-bar border-b border-white/[0.06] px-4 py-2.5 pt-safe z-20">
+      {/* Top Solid Crisp Header (zero blur cost over scrolling chat list) */}
+      <header
+        className={`shrink-0 border-b px-4 py-2.5 pt-safe z-20 ${
+          isWinterThemeActive
+            ? 'bg-[#090f1e]/92 border-amber-200/15'
+            : 'bg-[#0b1326] border-white/[0.06]'
+        }`}
+      >
         <div className="flex items-center justify-between gap-2 min-h-[44px]">
           <div className="flex items-center gap-2.5 min-w-0">
             <MemuerLogo variant="favicon" size={32} className="shrink-0" />
@@ -413,6 +431,7 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
                 onToggleArchiveChat={onToggleArchiveChat}
                 searchInputRef={chatsSearchRef}
                 limitedDrops={limitedDrops}
+                isWinterThemeActive={isWinterThemeActive}
               />
             )}
 
@@ -469,6 +488,11 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
                 limitedDrops={limitedDrops}
                 isWinterThemeEligible={isWinterThemeEligible}
                 isWinterThemeActive={isWinterThemeActive}
+                hasChatBackup={hasChatBackup}
+                chatBackupUpdatedAt={chatBackupUpdatedAt}
+                backupKeyMismatch={backupKeyMismatch}
+                onOpenChatBackupSetup={onOpenChatBackupSetup}
+                onOpenChatBackupRestore={onOpenChatBackupRestore}
               />
             )}
           </motion.div>

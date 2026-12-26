@@ -40,14 +40,14 @@ export function useAuth() {
         const userDocRef = doc(db, 'users', firebaseUser.uid);
         try {
           const docSnap = await getDoc(userDocRef);
+          const existingData = docSnap.exists() ? docSnap.data() : null;
           let localKeys = getStoredKeyPair(firebaseUser.uid);
-          
-          if (!localKeys) {
-            localKeys = generateKeyPair();
-            storeKeyPair(firebaseUser.uid, localKeys);
-          }
 
           if (!docSnap.exists()) {
+            if (!localKeys) {
+              localKeys = generateKeyPair();
+              storeKeyPair(firebaseUser.uid, localKeys);
+            }
             await setDoc(userDocRef, {
               uid: firebaseUser.uid,
               displayName: firebaseUser.displayName || firebaseUser.email?.split('@')[0] || 'Anonymous',
@@ -60,13 +60,33 @@ export function useAuth() {
               role: 'user'
             }, { merge: true });
           } else {
-            // Self-healing check: always overwrite with local keys if they don't match Firestore
-            const existingData = docSnap.data();
-            await setDoc(userDocRef, {
+            let hasCloudBackup = false;
+            if (!localKeys) {
+              try {
+                const backupSnap = await getDoc(
+                  doc(db, 'users', firebaseUser.uid, 'privateVault', 'keyBackup')
+                );
+                hasCloudBackup = backupSnap.exists();
+              } catch {
+                hasCloudBackup = false;
+              }
+            }
+
+            if (!localKeys && !hasCloudBackup) {
+              localKeys = generateKeyPair();
+              storeKeyPair(firebaseUser.uid, localKeys);
+            }
+
+            const profilePatch: Record<string, unknown> = {
               isOnline: true,
               lastSeen: new Date().toISOString(),
-              publicKey: localKeys.publicKey
-            }, { merge: true });
+            };
+            // Never overwrite an existing server publicKey on login if local keys are missing
+            // or differ—let the user restore via their 6-digit backup PIN or explicitly reset.
+            if (!existingData?.publicKey && localKeys) {
+              profilePatch.publicKey = localKeys.publicKey;
+            }
+            await setDoc(userDocRef, profilePatch, { merge: true });
           }
 
           // Helper for restoring cached profile or applying defaults during quota pause

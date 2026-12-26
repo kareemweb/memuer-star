@@ -1,7 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Search,
   Lock,
   ShieldCheck,
   Pin,
@@ -20,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ChatSession, LimitedDropsConfig, UserProfile } from '../../types';
 import { resolveBannerAppearance, shouldShowBannerOnSurface } from '../../lib/bannerAppearance';
+import { BannerSnowOverlay, ChatCardSnowCap } from '../BannerSnowOverlay';
 import {
   UserMomentGroup,
   formatChatRowTimestamp,
@@ -46,6 +46,7 @@ interface MobileChatsTabProps {
   embedded?: boolean;
   activeChatId?: string | null;
   limitedDrops?: LimitedDropsConfig | null;
+  isWinterThemeActive?: boolean;
 }
 
 const getTsMs = (ts: any): number => {
@@ -75,54 +76,81 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
   embedded = false,
   activeChatId = null,
   limitedDrops = null,
+  isWinterThemeActive = false,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<ChatFilterChip>('all');
-  const [isControlsHidden, setIsControlsHidden] = useState(false);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const lastScrollTopRef = useRef(0);
   const scrollAccumRef = useRef(0);
-  const scrollLockUntilRef = useRef(0);
+  const isHiddenRef = useRef(false);
+  const rafRef = useRef<number | null>(null);
+  const scrollElRef = useRef<HTMLDivElement | null>(null);
+  const fabLabelRef = useRef<HTMLSpanElement | null>(null);
 
-  const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    const currentTop = Math.max(0, el.scrollTop);
-    const delta = currentTop - lastScrollTopRef.current;
-    lastScrollTopRef.current = currentTop;
+  const setScrolledFlag = (hidden: boolean) => {
+    if (isHiddenRef.current === hidden) return;
+    isHiddenRef.current = hidden;
+    if (rootRef.current) {
+      rootRef.current.dataset.scrolled = hidden ? '1' : '0';
+    }
+  };
 
+  useEffect(() => {
+    const measure = () => {
+      if (fabLabelRef.current && rootRef.current) {
+        const w = fabLabelRef.current.getBoundingClientRect().width;
+        if (w > 0) {
+          const offset = Math.round(w + 12.5);
+          rootRef.current.style.setProperty('--lp-fab-offset', `${offset}px`);
+        }
+      }
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, [isAr]);
+
+  useEffect(() => {
     if (searchQuery.trim().length > 0) {
       scrollAccumRef.current = 0;
-      if (isControlsHidden) setIsControlsHidden(false);
-      return;
+      setScrolledFlag(false);
     }
+  }, [searchQuery]);
 
-    if (currentTop <= 10) {
-      scrollAccumRef.current = 0;
-      if (isControlsHidden) {
-        setIsControlsHidden(false);
-        scrollLockUntilRef.current = Date.now() + 340;
+  const handleListScroll = () => {
+    if (rafRef.current !== null) return;
+    rafRef.current = requestAnimationFrame(() => {
+      rafRef.current = null;
+      const el = scrollElRef.current;
+      if (!el) return;
+      const currentTop = Math.max(0, el.scrollTop);
+      const delta = currentTop - lastScrollTopRef.current;
+      lastScrollTopRef.current = currentTop;
+
+      if (searchQuery.trim().length > 0 || currentTop <= 18) {
+        scrollAccumRef.current = 0;
+        setScrolledFlag(false);
+        return;
       }
-      return;
-    }
 
-    if (Date.now() < scrollLockUntilRef.current) return;
+      if ((delta > 0 && scrollAccumRef.current < 0) || (delta < 0 && scrollAccumRef.current > 0)) {
+        scrollAccumRef.current = delta;
+      } else {
+        scrollAccumRef.current += delta;
+      }
 
-    // Accumulate delta when scrolling consistently in the same direction
-    if ((delta > 0 && scrollAccumRef.current < 0) || (delta < 0 && scrollAccumRef.current > 0)) {
-      scrollAccumRef.current = delta;
-    } else {
-      scrollAccumRef.current += delta;
-    }
-
-    const hasEnoughScrollRoom = el.scrollHeight - el.clientHeight > 60;
-    if (scrollAccumRef.current > 18 && currentTop > 24 && hasEnoughScrollRoom && !isControlsHidden) {
-      setIsControlsHidden(true);
-      scrollAccumRef.current = 0;
-      scrollLockUntilRef.current = Date.now() + 380;
-    } else if (scrollAccumRef.current < -16 && isControlsHidden) {
-      setIsControlsHidden(false);
-      scrollAccumRef.current = 0;
-      scrollLockUntilRef.current = Date.now() + 380;
-    }
+      if (scrollAccumRef.current > 10 && currentTop > 32) {
+        scrollAccumRef.current = 0;
+        setScrolledFlag(true);
+      } else if (scrollAccumRef.current < -8) {
+        scrollAccumRef.current = 0;
+        setScrolledFlag(false);
+      }
+    });
   };
 
   const myMomentGroupIdx = momentGroups.findIndex((g) => g.ownerId === currentUser?.uid);
@@ -225,7 +253,12 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
   ];
 
   return (
-    <div className="flex-1 flex flex-col min-h-0 relative font-montserrat">
+    <div
+      ref={rootRef}
+      data-scrolled="0"
+      data-rtl={isAr ? '1' : '0'}
+      className="lp-chats-root flex-1 flex flex-col min-h-0 relative font-montserrat"
+    >
       {embedded && (
         <div className="shrink-0 px-4 pt-4 pb-2 flex items-center justify-between gap-2">
           <div>
@@ -248,80 +281,69 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
         </div>
       )}
 
-      {/* Collapsible Search & Filter Chips (silky GPU grid accordion on scroll) */}
-      <div
-        className={`shrink-0 grid transition-[grid-template-rows,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[grid-template-rows,opacity] ${
-          isControlsHidden ? 'grid-rows-[0fr] opacity-0 pointer-events-none' : 'grid-rows-[1fr] opacity-100'
-        }`}
-      >
-        <div className="overflow-hidden min-h-0">
-          <div
-            className="px-4 pt-2 pb-2 space-y-3 transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
-            style={{
-              transform: isControlsHidden
-                ? 'translate3d(0, -14px, 0) scale(0.985)'
-                : 'translate3d(0, 0, 0) scale(1)',
-            }}
-          >
-            {/* Search Input Pill */}
-            <div className="relative flex items-center bg-[#131b2e]/95 border border-white/[0.08] rounded-full h-11 px-3.5 focus-within:border-[#5EC8FF]/50 transition-colors duration-200 shadow-inner">
-              <Lock className="w-4 h-4 text-[#64748B] shrink-0 mr-2.5" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={isAr ? 'ابحث في المحادثات أو الخزنة...' : 'Search chats or encrypted vault'}
-                className="flex-1 bg-transparent text-[13px] font-medium text-[#dae2fd] placeholder-[#64748B] focus:outline-none min-w-0"
-              />
-              <ShieldCheck className="w-4 h-4 text-[#5EC8FF]/70 shrink-0 ml-2" />
-            </div>
-
-            {/* Filter Chips Row */}
-            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-              {filterChips.map((chip) => {
-                const active = activeFilter === chip.id;
-                return (
-                  <motion.button
-                    key={chip.id}
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-                    onClick={() => setActiveFilter(chip.id)}
-                    className={`relative h-9 px-4 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors duration-200 shrink-0 cursor-pointer ${
-                      active
-                        ? 'text-white'
-                        : 'bg-[#171f33] text-[#94A3B8] border border-white/[0.06] hover:text-[#dae2fd]'
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="lp-chats-filter-pill"
-                        transition={{ type: 'spring', stiffness: 320, damping: 28, mass: 0.9 }}
-                        className="absolute inset-0 rounded-full liquid-privacy-gradient shadow-[0_4px_14px_rgba(59,130,246,0.32)]"
-                      />
-                    )}
-                    <span className="relative z-10 flex items-center gap-1.5">
-                      {chip.icon}
-                      <span>{chip.label}</span>
-                      {chip.dot && (
-                        <span className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-[#5EC8FF]'}`} />
-                      )}
-                    </span>
-                  </motion.button>
-                );
-              })}
-            </div>
-          </div>
+      {/* Search Bar stays permanently pinned at the top */}
+      <div className="lp-chats-sticky-search shrink-0 relative z-30 px-4 pt-2 pb-2 bg-[#0b1326]">
+        <div className="relative flex items-center bg-[#131b2e] border border-white/[0.08] rounded-full h-11 px-3.5 focus-within:border-[#5EC8FF]/50 transition-colors duration-200 shadow-inner">
+          <Lock className="w-4 h-4 text-[#64748B] shrink-0 mr-2.5" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={isAr ? 'ابحث في المحادثات أو الخزنة...' : 'Search chats or encrypted vault'}
+            className="flex-1 bg-transparent text-[13px] font-medium text-[#dae2fd] placeholder-[#64748B] focus:outline-none min-w-0"
+          />
+          <ShieldCheck className="w-4 h-4 text-[#5EC8FF]/70 shrink-0 ml-2" />
         </div>
       </div>
 
-      <div
-        onScroll={handleListScroll}
-        className={`flex-1 overflow-y-auto px-4 pt-2 space-y-4 no-scrollbar ${
-          embedded ? 'pb-4' : 'pb-[calc(env(safe-area-inset-bottom,0px)+144px)]'
-        }`}
-      >
+      {/* Scroll region stays fixed full height so hiding filter chips causes ZERO layout reflow */}
+      <div className="relative flex-1 min-h-0 overflow-hidden">
+        {/* Overlay Filter Chips Bar (slides smoothly right under the pinned search bar, ZERO React re-renders) */}
+        <div className="lp-chats-header-overlay absolute top-0 inset-x-0 z-20 px-4 pt-0.5 pb-2.5 bg-[#0b1326] after:pointer-events-none after:absolute after:inset-x-0 after:-bottom-3 after:h-3 after:bg-gradient-to-b after:from-[#0b1326]/90 after:to-transparent">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+            {filterChips.map((chip) => {
+              const active = activeFilter === chip.id;
+              return (
+                <motion.button
+                  key={chip.id}
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                  onClick={() => setActiveFilter(chip.id)}
+                  className={`relative h-9 px-4 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors duration-200 shrink-0 cursor-pointer ${
+                    active
+                      ? 'text-white'
+                      : 'bg-[#171f33] text-[#94A3B8] border border-white/[0.06] hover:text-[#dae2fd]'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="lp-chats-filter-pill"
+                      transition={{ type: 'spring', stiffness: 320, damping: 28, mass: 0.9 }}
+                      className="absolute inset-0 rounded-full liquid-privacy-gradient shadow-[0_4px_14px_rgba(59,130,246,0.32)]"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-1.5">
+                    {chip.icon}
+                    <span>{chip.label}</span>
+                    {chip.dot && (
+                      <span className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-[#5EC8FF]'}`} />
+                    )}
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div
+          ref={scrollElRef}
+          onScroll={handleListScroll}
+          className={`lp-chat-scroll-layer h-full overflow-y-auto px-4 pt-[54px] space-y-4 no-scrollbar overscroll-contain ${
+            embedded ? 'pb-4' : 'pb-[calc(env(safe-area-inset-bottom,0px)+144px)]'
+          }`}
+        >
 
         {/* Encrypted Moments Horizontal Strip */}
         <section className="space-y-2.5">
@@ -471,7 +493,7 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
         </AnimatePresence>
 
         {/* Chat Thread List */}
-        <section className="space-y-2">
+        <section className={isWinterThemeActive ? 'space-y-[26px] pt-6' : 'space-y-2'}>
           {visibleChats.length === 0 ? (
             <motion.div
               initial={{ opacity: 0, y: 8 }}
@@ -547,28 +569,32 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.18, delay: Math.min(idx * 0.025, 0.15), ease: [0.16, 1, 0.3, 1] }}
                     whileTap={{ scale: 0.985 }}
-                    onClick={() => onSelectChat(chat)}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') onSelectChat(chat);
-                    }}
-                    className={`relative overflow-hidden w-full flex items-center gap-3 px-4 py-3 rounded-[28px] border transition-colors cursor-pointer ${
-                      bannerPhoto ? 'min-h-[76px]' : ''
-                    } ${
-                      activeChatId === chat.id
-                        ? hasBannerDrop
-                          ? `bg-[#090e1c] ${bannerAppearance?.activeBorderClass || 'border-[#5EC8FF]/70 shadow-[0_4px_20px_rgba(94,200,255,0.2)]'}`
-                          : 'bg-[#1b2745] border-[#5EC8FF]/45 shadow-[0_4px_18px_rgba(94,200,255,0.12)]'
-                        : bannerPhoto
-                        ? `bg-[#090e1c] ${bannerAppearance?.borderClass || 'border-[#FDE68A]/35 hover:border-[#FDE68A]/60'}`
-                        : hasBannerDrop
-                        ? `bg-gradient-to-r from-[#131b2e]/95 via-[#2a1a18]/70 to-[#131b2e]/95 ${bannerAppearance?.borderClass || 'border-[#FDE68A]/25 hover:border-[#FDE68A]/45'}`
-                        : isPinned
-                        ? 'bg-[#171f33]/95 border-[#5EC8FF]/20 hover:bg-[#1c2640]'
-                        : 'bg-[#131b2e]/90 border-white/[0.06] hover:bg-[#171f33]'
-                    }`}
+                    className="relative"
                   >
+                    {isWinterThemeActive && <ChatCardSnowCap variant={idx} seed={chat.id} />}
+                    <div
+                      onClick={() => onSelectChat(chat)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') onSelectChat(chat);
+                      }}
+                      className={`lp-chat-row relative overflow-hidden w-full flex items-center gap-3 px-4 py-3 rounded-[28px] border transition-colors cursor-pointer ${
+                        bannerPhoto ? 'min-h-[76px]' : ''
+                      } ${
+                        activeChatId === chat.id
+                          ? hasBannerDrop
+                            ? `bg-[#090e1c]/55 ${bannerAppearance?.activeBorderClass || 'border-[#5EC8FF]/70 shadow-[0_4px_20px_rgba(94,200,255,0.2)]'}`
+                            : 'bg-[#1b2745] border-[#5EC8FF]/45 shadow-[0_4px_18px_rgba(94,200,255,0.12)]'
+                          : bannerPhoto
+                          ? `bg-[#090e1c]/45 ${bannerAppearance?.borderClass || 'border-[#FDE68A]/35 hover:border-[#FDE68A]/60'}`
+                          : hasBannerDrop
+                          ? `bg-gradient-to-r from-[#131b2e]/95 via-[#2a1a18]/70 to-[#131b2e]/95 ${bannerAppearance?.borderClass || 'border-[#FDE68A]/25 hover:border-[#FDE68A]/45'}`
+                          : isPinned
+                          ? 'bg-[#171f33]/95 border-[#5EC8FF]/20 hover:bg-[#1c2640]'
+                          : 'bg-[#131b2e]/90 border-white/[0.06] hover:bg-[#171f33]'
+                      }`}
+                    >
                     {bannerPhoto && (
                       <>
                         <img
@@ -577,20 +603,22 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
                           aria-hidden="true"
                           referrerPolicy="no-referrer"
                           style={{ objectPosition: bannerAppearance?.objectPosition || '50% 50%' }}
-                          className={
+                          className={`${
                             bannerAppearance?.photoCoverClass ||
                             'absolute -inset-px !w-[calc(100%+2px)] !h-[calc(100%+2px)] min-w-full min-h-full max-w-none pointer-events-none select-none object-cover'
-                          }
+                          } opacity-78`}
                         />
                         <div
                           aria-hidden="true"
                           className={`absolute inset-0 pointer-events-none transition-colors ${
                             bannerAppearance?.overlayClass ||
-                            'bg-gradient-to-r from-[#060b18]/54 via-[#080f22]/36 to-[#080f22]/20'
+                            'bg-gradient-to-r from-[#060b18]/32 via-[#080f22]/18 to-[#080f22]/6'
                           }`}
                         />
                       </>
                     )}
+
+                    {isWinterThemeActive && <BannerSnowOverlay compact seed={chat.id} />}
 
                     {/* Avatar */}
                     <div className="relative z-10 shrink-0">
@@ -713,43 +741,45 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
                         </div>
                       </div>
                     </div>
+                    </div>
                   </motion.div>
                 );
               }
             )
           )}
         </section>
+        </div>
       </div>
 
-      {/* Floating Radiant "New Chat" Action Pill (smooth CSS grid morph to icon-only circle on scroll) */}
+      {/* Floating Radiant "New Chat" Action Pill (CSS data-scrolled driven, zero React re-render, zero filter lag) */}
       {!embedded && (
-        <motion.button
-          type="button"
-          initial={{ opacity: 0, scale: 0.9, y: 16 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          whileTap={{ scale: 0.92 }}
-          transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-          onClick={onOpenNewChat}
-          aria-label={isAr ? 'محادثة جديدة' : 'New Chat'}
+        <div
           className={`fixed bottom-[calc(env(safe-area-inset-bottom,0px)+88px)] ${
             isAr ? 'left-4' : 'right-4'
-          } z-30 h-[52px] min-w-[52px] rounded-full liquid-privacy-gradient text-white font-semibold text-sm flex items-center justify-center shadow-[0_8px_28px_rgba(59,130,246,0.48)] cursor-pointer overflow-hidden transition-[padding,box-shadow] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isControlsHidden ? 'px-[15px]' : 'px-5'
-          }`}
+          } z-30 pointer-events-none`}
         >
-          <SquarePen className="w-[21px] h-[21px] shrink-0" />
+          {/* Static ambient glow circle pinned behind icon (zero animated shadow cost) */}
           <span
-            className={`grid transition-[grid-template-columns,opacity,margin] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              isControlsHidden
-                ? 'grid-cols-[0fr] opacity-0 ms-0'
-                : 'grid-cols-[1fr] opacity-100 ms-2'
-            }`}
+            aria-hidden="true"
+            className={`absolute top-0 ${
+              isAr ? 'left-0' : 'right-0'
+            } w-[52px] h-[52px] rounded-full shadow-[0_6px_22px_rgba(59,130,246,0.48)] pointer-events-none`}
+          />
+          <button
+            type="button"
+            onClick={onOpenNewChat}
+            aria-label={isAr ? 'محادثة جديدة' : 'New Chat'}
+            className="lp-chats-fab-btn pointer-events-auto h-[52px] ps-[15.5px] pe-[20px] rounded-full liquid-privacy-gradient text-white font-semibold text-sm flex items-center cursor-pointer active:scale-95"
           >
-            <span className="overflow-hidden whitespace-nowrap">
+            <SquarePen className="w-[21px] h-[21px] shrink-0" />
+            <span
+              ref={fabLabelRef}
+              className="lp-chats-fab-label ms-2 whitespace-nowrap"
+            >
               {isAr ? 'محادثة جديدة' : 'New Chat'}
             </span>
-          </span>
-        </motion.button>
+          </button>
+        </div>
       )}
     </div>
   );

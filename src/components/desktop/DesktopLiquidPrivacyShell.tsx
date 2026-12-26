@@ -119,6 +119,11 @@ interface DesktopLiquidPrivacyShellProps {
   limitedDrops?: LimitedDropsConfig | null;
   isWinterThemeEligible?: boolean;
   isWinterThemeActive?: boolean;
+  hasChatBackup?: boolean;
+  chatBackupUpdatedAt?: string | null;
+  backupKeyMismatch?: boolean;
+  onOpenChatBackupSetup?: () => void;
+  onOpenChatBackupRestore?: () => void;
 }
 
 export const DesktopLiquidPrivacyShell: React.FC<DesktopLiquidPrivacyShellProps> = ({
@@ -205,6 +210,11 @@ export const DesktopLiquidPrivacyShell: React.FC<DesktopLiquidPrivacyShellProps>
   limitedDrops = null,
   isWinterThemeEligible = false,
   isWinterThemeActive = false,
+  hasChatBackup = false,
+  chatBackupUpdatedAt = null,
+  backupKeyMismatch = false,
+  onOpenChatBackupSetup,
+  onOpenChatBackupRestore,
 }) => {
   const [desktopMode, setDesktopMode] = useState<MobileTabId>('chats');
   const [isNewChatOpen, setIsNewChatOpen] = useState(false);
@@ -451,6 +461,7 @@ export const DesktopLiquidPrivacyShell: React.FC<DesktopLiquidPrivacyShellProps>
             onToggleArchiveChat={onToggleArchiveChat}
             searchInputRef={chatsSearchRef}
             limitedDrops={limitedDrops}
+            isWinterThemeActive={isWinterThemeActive}
           />
         </section>
 
@@ -571,6 +582,11 @@ export const DesktopLiquidPrivacyShell: React.FC<DesktopLiquidPrivacyShellProps>
                   limitedDrops={limitedDrops}
                   isWinterThemeEligible={isWinterThemeEligible}
                   isWinterThemeActive={isWinterThemeActive}
+                  hasChatBackup={hasChatBackup}
+                  chatBackupUpdatedAt={chatBackupUpdatedAt}
+                  backupKeyMismatch={backupKeyMismatch}
+                  onOpenChatBackupSetup={onOpenChatBackupSetup}
+                  onOpenChatBackupRestore={onOpenChatBackupRestore}
                 />
               </motion.div>
             )}

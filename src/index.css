@@ -1372,14 +1372,121 @@ body.lite-mode .popcorn-hub-container,
   transform: scale(0.96);
 }
 
+/* Zero-reflow, zero-React-rerender scroll hide/morph rules */
+.lp-chats-root {
+  --lp-fab-offset: 86px;
+}
+
+.lp-chat-scroll-layer {
+  contain: layout style;
+  -webkit-overflow-scrolling: touch;
+}
+
+.lp-chat-row {
+  contain: layout paint style;
+}
+
+.lp-chats-header-overlay {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.lp-chats-root[data-scrolled="1"] .lp-chats-header-overlay {
+  transform: translate3d(0, -108%, 0);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lp-chats-fab-btn {
+  transform: translate3d(0, 0, 0);
+  clip-path: inset(0 0 0 0 round 26px);
+  transition:
+    transform 230ms cubic-bezier(0.25, 1, 0.5, 1),
+    clip-path 230ms cubic-bezier(0.25, 1, 0.5, 1);
+  will-change: transform, clip-path;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.lp-chats-root[data-scrolled="1"] .lp-chats-fab-btn {
+  transform: translate3d(var(--lp-fab-offset), 0, 0);
+  clip-path: inset(0 var(--lp-fab-offset) 0 0 round 26px);
+}
+
+.lp-chats-root[data-rtl="1"][data-scrolled="1"] .lp-chats-fab-btn {
+  transform: translate3d(calc(var(--lp-fab-offset) * -1), 0, 0);
+  clip-path: inset(0 0 0 var(--lp-fab-offset) round 26px);
+}
+
+.lp-chats-fab-label {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  transition:
+    opacity 140ms ease-out,
+    transform 200ms cubic-bezier(0.25, 1, 0.5, 1);
+  will-change: opacity, transform;
+}
+
+.lp-chats-root[data-scrolled="1"] .lp-chats-fab-label {
+  opacity: 0;
+  transform: translate3d(-6px, 0, 0);
+}
+
+.lp-chats-root[data-rtl="1"][data-scrolled="1"] .lp-chats-fab-label {
+  transform: translate3d(6px, 0, 0);
+}
+
+/* Theme-matched GPU-composited Loading Screen animations */
+@keyframes lpLoadingOrbit {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes lpLoadingBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.045); }
+}
+
+@keyframes lpLoadingSweep {
+  0% { transform: translate3d(-110%, 0, 0); }
+  100% { transform: translate3d(265%, 0, 0); }
+}
+
+.lp-loading-orbit {
+  animation: lpLoadingOrbit 1.15s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  will-change: transform;
+}
+
+.lp-loading-breathe {
+  animation: lpLoadingBreathe 2.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.lp-loading-sweep {
+  animation: lpLoadingSweep 1.55s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .lp-typing-dot,
   .lp-ambient-orb-a,
   .lp-ambient-orb-b,
-  .wc-banner-shimmer {
+  .wc-banner-shimmer,
+  .lp-loading-orbit,
+  .lp-loading-breathe,
+  .lp-loading-sweep {
     animation: none !important;
   }
-  .lp-pressable {
+  .lp-pressable,
+  .lp-chats-header-overlay,
+  .lp-chats-fab-btn,
+  .lp-chats-fab-label {
     transition: none !important;
   }
 }
@@ -1504,6 +1611,14 @@ body.lite-mode .popcorn-hub-container,
 
 .theme-winter-cabin .bg-\[\#1b2745\] {
   background-color: rgba(146, 64, 14, 0.28) !important;
+}
+
+.theme-winter-cabin .lp-chats-sticky-search,
+.theme-winter-cabin .lp-chats-header-overlay {
+  background-color: #070d1c !important;
+}
+.theme-winter-cabin .lp-chats-header-overlay::after {
+  background-image: linear-gradient(to bottom, rgba(7, 13, 28, 0.92), transparent) !important;
 }
 
 /* Harmonize cyan/blue/purple highlights to warm cabin lantern gold & ember */

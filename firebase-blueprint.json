@@ -420,6 +420,22 @@
         "isHost": { "type": "boolean" }
       },
       "required": ["id", "roomId", "senderId", "text"]
+    },
+    "PrivateKeyBackup": {
+      "title": "Encrypted E2EE Key Backup",
+      "description": "Zero-knowledge PIN-encrypted NaCl keypair stored strictly per owner",
+      "type": "object",
+      "properties": {
+        "version": { "type": "number" },
+        "kdf": { "type": "string" },
+        "iterations": { "type": "number" },
+        "salt": { "type": "string" },
+        "iv": { "type": "string" },
+        "ciphertext": { "type": "string" },
+        "publicKeyFingerprint": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["version", "kdf", "iterations", "salt", "iv", "ciphertext", "publicKeyFingerprint", "updatedAt"]
     }
   },
   "firestore": {
@@ -430,6 +446,10 @@
     "/users/{userId}/callLogs/{callLogId}": {
       "schema": "CallLog",
       "description": "User call log records"
+    },
+    "/users/{userId}/privateVault/{docId}": {
+      "schema": "PrivateKeyBackup",
+      "description": "Owner-only zero-knowledge encrypted chat key backup"
     },
     "/chats/{chatId}": {
       "schema": "Chat",

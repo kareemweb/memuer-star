@@ -58,8 +58,12 @@ import { DesktopLiquidPrivacyShell } from './components/desktop/DesktopLiquidPri
 import { LiquidPrivacyCallOverlay } from './components/LiquidPrivacyCallOverlay';
 import { WinterCabinBackdrop } from './components/WinterCabinBackdrop';
 import { WinterGiftExperience } from './components/WinterGiftExperience';
+import { MemuerLoadingScreen } from './components/MemuerLoadingScreen';
 import { AdminLimitedDropsSection } from './components/AdminLimitedDropsSection';
 import { BannerCropModal } from './components/BannerCropModal';
+import { ChatBackupPinModal, ChatBackupPinMode } from './components/ChatBackupPinModal';
+import { BannerSnowOverlay } from './components/BannerSnowOverlay';
+import { EncryptedKeyBackupDoc, computeKeyFingerprint, loadCloudKeyBackup } from './lib/keyBackup';
 import { isUserWinterThemeEligible } from './lib/limitedDrops';
 import { MomentItem } from './components/mobile/types';
 import {
@@ -300,7 +304,7 @@ const QUICK_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
 
 export default function App() {
   const { 
-    user, loading, error: authError, setError: setAuthError, 
+    user, setUser, loading, error: authError, setError: setAuthError, 
     login, loginWithEmail, registerWithEmail, logout,
     resetPassword, resetEmailSent 
   } = useAuth();
@@ -1912,6 +1916,17 @@ export default function App() {
   const isUnderMaintenanceObj = !!(systemConfig?.maintenanceMode && (!systemConfig.maintenanceUntil || new Date(systemConfig.maintenanceUntil) > new Date()));
   const isUnderMaintenance = !!(isUnderMaintenanceObj && !isUserExempt);
 
+  const [cloudKeyBackup, setCloudKeyBackup] = useState<EncryptedKeyBackupDoc | null>(null);
+  const [backupCheckDone, setBackupCheckDone] = useState(false);
+  const [backupSetupRemindLater, setBackupSetupRemindLater] = useState(false);
+  const [backupKeyMismatch, setBackupKeyMismatch] = useState(false);
+  const [chatBackupModal, setChatBackupModal] = useState<{ open: boolean; mode: ChatBackupPinMode }>({
+    open: false,
+    mode: 'setup',
+  });
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
+  const backupPromptDismissedRef = useRef<string | null>(null);
+
   const resetKeyPair = async () => {
     if (!user) return;
     const newKeyPair = generateKeyPair();
@@ -1921,10 +1936,69 @@ export default function App() {
       setErrorMessage("New vault established. Future messages will be secured with this key.");
       setTimeout(() => setErrorMessage(null), 5000);
       setIsVaultWarningOpen(false);
+      window.dispatchEvent(new Event('memuer:keys-restored'));
     } catch (e) {
       handleFirestoreError(e, OperationType.UPDATE, `users/${user.uid}`);
     }
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!user?.uid) {
+      setCloudKeyBackup(null);
+      setBackupCheckDone(false);
+      setBackupSetupRemindLater(false);
+      setBackupKeyMismatch(false);
+      return;
+    }
+
+    const inspectBackupState = async () => {
+      try {
+        const backup = await loadCloudKeyBackup(user.uid);
+        if (cancelled) return;
+        setCloudKeyBackup(backup);
+        setBackupCheckDone(true);
+
+        if (!backup) {
+          try {
+            localStorage.removeItem(`memuer_has_key_backup_${user.uid}`);
+          } catch {}
+          setBackupKeyMismatch(false);
+          return;
+        }
+
+        try {
+          localStorage.setItem(`memuer_has_key_backup_${user.uid}`, 'true');
+        } catch {}
+
+        const localKeys = getStoredKeyPair(user.uid);
+        let mismatch = false;
+        if (!localKeys) {
+          mismatch = true;
+        } else if (user.publicKey && localKeys.publicKey !== user.publicKey) {
+          mismatch = true;
+        } else {
+          const localFp = await computeKeyFingerprint(localKeys.publicKey);
+          if (localFp !== backup.publicKeyFingerprint) {
+            mismatch = true;
+          }
+        }
+
+        if (cancelled) return;
+        setBackupKeyMismatch(mismatch);
+        if (mismatch && backupPromptDismissedRef.current !== user.uid) {
+          setChatBackupModal({ open: true, mode: 'restore' });
+        }
+      } catch {
+        // Keep app usable even if backup check fails temporarily (e.g. offline)
+      }
+    };
+
+    inspectBackupState();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid, user?.publicKey]);
 
   useEffect(() => {
     if (user && user.vaultSynced === false) {
@@ -6456,217 +6530,18 @@ export default function App() {
   };
 
   if (loading) {
-    const modalTheme = getThemeModalClasses();
-    const orbColors = getOrbColors();
-    const animClasses = getAnimationClasses();
-    const staticThemeGradient = getStaticThemeGradient();
-
-    const getLoadingThemeDetails = () => {
-      switch (themeName) {
-        case 'midnight':
-          return {
-            icon: <Radio className="w-7 h-7 text-sky-400" />,
-            labelAr: 'سايبر ميدنايت',
-            labelEn: 'Midnight Cyber',
-            accentRing: 'border-sky-400/60',
-            glow: 'shadow-[0_0_35px_rgba(56,189,248,0.3)]',
-            progressGradient: 'bg-gradient-to-r from-blue-600 via-sky-400 to-indigo-500 shadow-[0_0_12px_rgba(56,189,248,0.6)]',
-            liteCard: 'bg-[#1d2d52] border-blue-400/40 text-sky-50'
-          };
-        case 'forest':
-          return {
-            icon: <Compass className="w-7 h-7 text-emerald-400" />,
-            labelAr: 'غابة الزمرد',
-            labelEn: 'Emerald Forest',
-            accentRing: 'border-emerald-400/60',
-            glow: 'shadow-[0_0_35px_rgba(52,211,153,0.3)]',
-            progressGradient: 'bg-gradient-to-r from-emerald-600 via-teal-400 to-green-500 shadow-[0_0_12px_rgba(52,211,153,0.6)]',
-            liteCard: 'bg-[#1c3e30] border-emerald-400/40 text-emerald-50'
-          };
-        case 'crimson':
-          return {
-            icon: <Flame className="w-7 h-7 text-rose-400" />,
-            labelAr: 'اللهب القرمزي',
-            labelEn: 'Crimson Ember',
-            accentRing: 'border-rose-400/60',
-            glow: 'shadow-[0_0_35px_rgba(251,113,133,0.3)]',
-            progressGradient: 'bg-gradient-to-r from-rose-600 via-pink-500 to-red-500 shadow-[0_0_12px_rgba(251,113,133,0.6)]',
-            liteCard: 'bg-[#401e2e] border-rose-400/40 text-rose-50'
-          };
-        case 'luxury':
-          return {
-            icon: <Crown className="w-7 h-7 text-amber-400" />,
-            labelAr: 'الذهب الفاخر',
-            labelEn: 'Luxury Gold',
-            accentRing: 'border-amber-400/60',
-            glow: 'shadow-[0_0_35px_rgba(251,191,36,0.3)]',
-            progressGradient: 'bg-gradient-to-r from-amber-600 via-yellow-500 to-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.6)]',
-            liteCard: 'bg-[#34312b] border-amber-400/50 text-amber-50'
-          };
-        case 'egypt':
-          return {
-            icon: <Sun className="w-7 h-7 text-amber-500" />,
-            labelAr: 'مصر الفرعونية',
-            labelEn: 'Pharaonic Egypt',
-            accentRing: 'border-amber-500/60',
-            glow: 'shadow-[0_0_35px_rgba(245,158,11,0.35)]',
-            progressGradient: 'bg-gradient-to-r from-amber-600 via-yellow-600 to-amber-500 shadow-[0_0_12px_rgba(245,158,11,0.6)]',
-            liteCard: 'bg-[#3e3022] border-amber-500/50 text-amber-50'
-          };
-        case 'vibrant':
-          return {
-            icon: <Sparkles className="w-7 h-7 text-purple-400" />,
-            labelAr: 'الكون الفايبرنت',
-            labelEn: 'Vibrant Cosmos',
-            accentRing: 'border-purple-400/60',
-            glow: 'shadow-[0_0_35px_rgba(192,132,252,0.3)]',
-            progressGradient: 'bg-gradient-to-r from-purple-600 via-fuchsia-500 to-pink-500 shadow-[0_0_12px_rgba(192,132,252,0.6)]',
-            liteCard: 'bg-[#371f59] border-purple-400/40 text-purple-50'
-          };
-        case 'liquidglass':
-        default:
-          return {
-            icon: <Droplets className="w-7 h-7 text-cyan-400" />,
-            labelAr: 'الزجاج المائي',
-            labelEn: 'Liquid Glass',
-            accentRing: 'border-cyan-400/60',
-            glow: 'shadow-[0_0_35px_rgba(34,211,238,0.3)]',
-            progressGradient: 'bg-gradient-to-r from-cyan-500 via-teal-400 to-sky-400 shadow-[0_0_12px_rgba(34,211,238,0.6)]',
-            liteCard: 'bg-[#20324d] border-cyan-400/40 text-cyan-50'
-          };
-      }
-    };
-
-    const details = getLoadingThemeDetails();
-
-    if (!isDesktop) {
-      return (
-        <div className="h-dvh w-full flex items-center justify-center relative overflow-hidden bg-[#0b1326] text-[#dae2fd] font-montserrat">
-          <div className="flex flex-col items-center gap-5 relative z-10 p-7 rounded-[28px] liquid-privacy-card max-w-xs w-full mx-4 text-center shadow-2xl">
-            <div className="w-16 h-16 rounded-2xl liquid-privacy-gradient flex items-center justify-center shadow-[0_6px_24px_rgba(59,130,246,0.35)]">
-              <MemuerLogo variant="favicon" size={34} className="select-none" />
-            </div>
-            <div className="space-y-1.5 w-full">
-              <h4 className="font-extrabold tracking-tight text-lg text-[#dae2fd]">
-                Memue<span className="liquid-privacy-gradient-text">r</span>
-              </h4>
-              <p className="text-[11px] font-medium text-[#94A3B8]">
-                {isAr ? 'جاري تهيئة القناة المشفرة...' : 'Initializing encrypted vault...'}
-              </p>
-              <div className="w-full h-1.5 bg-[#060e20] rounded-full overflow-hidden mt-3">
-                <div className="h-full rounded-full liquid-privacy-gradient" style={{ width: '82%' }} />
-              </div>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
+    const winterLoading = Boolean(
+      isWinterThemeActive ||
+      rawTheme === 'wintercabin' ||
+      (typeof window !== 'undefined' && localStorage.getItem('memuer_theme') === 'wintercabin')
+    );
     return (
-      <div className={cn(
-        "h-dvh w-full flex items-center justify-center relative overflow-hidden font-sans",
-        isLiquidGlass && "theme-liquidglass theme-light text-[#111111]",
-        currentTheme.bg
-      )}>
-
-        {/* Dynamic / Live Matching Cyber Stars Background when active */}
-        {isCyberStarsActive && (
-          <CyberStarsBackground theme={themeName} speed={starsSpeed} cursorFollow={cursorFollowStars} touchSparkles={touchSparkles} />
-        )}
-
-        {/* Themed Animated Atmosphere across non-LiquidGlass themes */}
-        {!isLiquidGlass && isThemeAnimated && !isCyberStarsActive && (
-          <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-            <div className={cn("absolute -top-32 -left-32 w-96 sm:w-[480px] h-96 sm:h-[480px] rounded-full blur-3xl", orbColors.orb1, animClasses.orb1Class, animClasses.orbOpacity)} />
-            <div className={cn("absolute top-1/4 -right-32 w-96 sm:w-[480px] h-96 sm:h-[480px] rounded-full blur-3xl", orbColors.orb2, animClasses.orb2Class, animClasses.orbOpacity)} />
-            <div className={cn("absolute -bottom-32 left-1/4 w-96 sm:w-[480px] h-96 sm:h-[480px] rounded-full blur-3xl", orbColors.orb3, animClasses.orb3Class, animClasses.orbOpacity)} />
-          </div>
-        )}
-
-        {/* Pure Color Atmosphere when animations are stopped */}
-        {!isLiquidGlass && !isThemeAnimated && (
-          <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
-            <div className={cn("absolute inset-0", staticThemeGradient)} />
-          </div>
-        )}
-
-        {/* Theme Loading Container */}
-        <div className={cn(
-          "flex flex-col items-center gap-5 relative z-10 p-7 sm:p-8 rounded-3xl border max-w-xs sm:max-w-sm w-full mx-4 text-center shadow-2xl",
-          isLiquidGlass
-            ? "liquid-glass liquid-glass--modal"
-            : isLiteMode
-              ? cn("backdrop-blur-none transition-all duration-300", details.liteCard)
-              : cn("backdrop-blur-2xl transition-all duration-300", modalTheme.card, details.glow)
-        )}>
-          <div className="relative flex items-center justify-center w-24 h-24 my-2">
-            {/* Outer spinning loading circle (disabled in fixed Liquid Glass mode) */}
-            <div className={cn(
-              "absolute inset-0 rounded-full border-2 border-t-transparent border-r-transparent",
-              !isLiquidGlass && "animate-spin",
-              details.accentRing
-            )} style={isLiquidGlass ? undefined : { animationDuration: '1.2s' }} />
-
-            {/* Subtle outer glowing orbit ring */}
-            {!isLiteMode && (
-              <div className={cn(
-                "absolute -inset-1.5 rounded-full border border-dashed opacity-40",
-                !isLiquidGlass && isThemeAnimated ? "animate-[spin_9s_linear_infinite_reverse]" : "",
-                details.accentRing
-              )} />
-            )}
-            
-            {/* Core loading badge containing the new logo */}
-            <div className={cn(
-              "w-16 h-16 rounded-full flex items-center justify-center shadow-2xl border relative z-10",
-              !isLiteMode && !isLiquidGlass && isThemeAnimated ? "animate-pulse" : "",
-              isLiteMode ? "bg-black/40 border-white/20" : cn(modalTheme.card, modalTheme.accentBorder, details.glow)
-            )}>
-              <MemuerLogo 
-                variant="favicon" 
-                theme={themeName} 
-                size={34} 
-                className="select-none" 
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5 w-full">
-            <div className="flex items-center justify-center gap-2">
-              <h4 className={cn("font-black tracking-tight text-base sm:text-lg font-display", modalTheme.headerText)}>
-                Memuer
-              </h4>
-            </div>
-
-            <p className={cn(
-              "font-mono font-medium tracking-wide text-[11px]",
-              !isLiteMode && isThemeAnimated ? "animate-pulse" : "",
-              modalTheme.subText
-            )}>
-              {isAr 
-                ? (isLiteMode ? "تهيئة الوضع الخفيف السريع..." : "يتم تهيئة وتشفير الاتصال...") 
-                : (isLiteMode ? "Initializing fast Lite Mode..." : "Initializing encrypted channel...")}
-            </p>
-
-            {/* Theme-colored glowing progress bar */}
-            <div className="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-3 border border-white/10">
-              <div 
-                className={cn("h-full rounded-full transition-all duration-700", details.progressGradient)}
-                style={{ width: '88%' }} 
-              />
-            </div>
-
-            {/* Subtle animated indicator dots */}
-            {!isLiteMode && isThemeAnimated && (
-              <div className="flex items-center justify-center gap-1.5 pt-2">
-                <div className={cn("w-1.5 h-1.5 rounded-full animate-bounce [animation-delay:-0.3s]", details.accentRing.replace('border-', 'bg-'))} />
-                <div className={cn("w-1.5 h-1.5 rounded-full animate-bounce [animation-delay:-0.15s]", details.accentRing.replace('border-', 'bg-'))} />
-                <div className={cn("w-1.5 h-1.5 rounded-full animate-bounce", details.accentRing.replace('border-', 'bg-'))} />
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      <MemuerLoadingScreen
+        themeName={themeName}
+        isWinterThemeActive={winterLoading}
+        isAr={isAr}
+        isLiteMode={isLiteMode}
+      />
     );
   }
 
@@ -7240,14 +7115,30 @@ export default function App() {
           Offline Mode • Encryption Enabled • Synchronization Pending
         </div>
       )}
-      {user?.vaultSynced === false && (
-        <div className="absolute top-0 left-0 right-0 z-[100] bg-yellow-500 text-black text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] py-1 text-center flex items-center justify-center gap-4">
-          <span>⚠️ Vault Out of Sync • New Messages May Be Undecipherable</span>
-          <button 
+      {(user?.vaultSynced === false || backupKeyMismatch) && (
+        <div className="absolute top-0 left-0 right-0 z-[100] bg-yellow-500 text-black text-[9px] sm:text-[10px] font-black uppercase tracking-[0.2em] py-1.5 px-3 text-center flex flex-wrap items-center justify-center gap-2 sm:gap-4">
+          <span>
+            {cloudKeyBackup
+              ? isAr
+                ? '⚠️ مفتاح المحادثات مختلف على هذا الجهاز · استعده برمزك'
+                : '⚠️ New Device Detected • Restore Chats with 6-Digit PIN'
+              : '⚠️ Vault Out of Sync • New Messages May Be Undecipherable'}
+          </span>
+          {cloudKeyBackup && (
+            <button
+              type="button"
+              onClick={() => setChatBackupModal({ open: true, mode: 'restore' })}
+              className="bg-black text-amber-300 px-3 py-0.5 rounded-full text-[9px] font-bold hover:bg-black/85 transition-colors cursor-pointer"
+            >
+              {isAr ? 'استعادة بالرمز' : 'Restore with PIN'}
+            </button>
+          )}
+          <button
+            type="button"
             onClick={resetKeyPair}
-            className="bg-black text-white px-3 py-0.5 rounded text-[8px] hover:bg-black/80 transition-colors"
+            className="bg-black/20 text-black border border-black/25 px-3 py-0.5 rounded-full text-[9px] font-bold hover:bg-black/30 transition-colors cursor-pointer"
           >
-            Fix Now
+            {isAr ? 'مفتاح جديد' : 'Reset Key'}
           </button>
         </div>
       )}
@@ -7425,6 +7316,11 @@ export default function App() {
           limitedDrops={limitedDropsConfig}
           isWinterThemeEligible={isWinterThemeEligible}
           isWinterThemeActive={isWinterThemeActive}
+          hasChatBackup={Boolean(cloudKeyBackup)}
+          chatBackupUpdatedAt={cloudKeyBackup?.updatedAt || null}
+          backupKeyMismatch={backupKeyMismatch}
+          onOpenChatBackupSetup={() => setChatBackupModal({ open: true, mode: 'setup' })}
+          onOpenChatBackupRestore={() => setChatBackupModal({ open: true, mode: 'restore' })}
         />
       ) : (
         <DesktopLiquidPrivacyShell
@@ -7518,6 +7414,11 @@ export default function App() {
           limitedDrops={limitedDropsConfig}
           isWinterThemeEligible={isWinterThemeEligible}
           isWinterThemeActive={isWinterThemeActive}
+          hasChatBackup={Boolean(cloudKeyBackup)}
+          chatBackupUpdatedAt={cloudKeyBackup?.updatedAt || null}
+          backupKeyMismatch={backupKeyMismatch}
+          onOpenChatBackupSetup={() => setChatBackupModal({ open: true, mode: 'setup' })}
+          onOpenChatBackupRestore={() => setChatBackupModal({ open: true, mode: 'restore' })}
         />
       )}
 
@@ -10749,6 +10650,163 @@ export default function App() {
             setPendingBannerCropUrl(null);
           }}
         />
+
+        {/* 6-Digit Zero-Knowledge Chat Backup PIN Modal */}
+        {user?.uid && (
+          <ChatBackupPinModal
+            isOpen={chatBackupModal.open}
+            mode={chatBackupModal.mode}
+            uid={user.uid}
+            expectedPublicKey={user.publicKey}
+            existingBackup={cloudKeyBackup}
+            isAr={isAr}
+            isWinterThemeActive={isWinterThemeActive}
+            onClose={() => {
+              if (chatBackupModal.mode === 'restore' && user?.uid) {
+                backupPromptDismissedRef.current = user.uid;
+              }
+              setChatBackupModal((prev) => ({ ...prev, open: false }));
+            }}
+            onSyncPublicKey={async (publicKey) => {
+              await updateDoc(doc(db, 'users', user.uid), { publicKey });
+              setUser((prev: any) => (prev ? { ...prev, publicKey, vaultSynced: true } : prev));
+            }}
+            onSuccess={({ mode, backup, publicKey }) => {
+              if (backup) {
+                setCloudKeyBackup(backup);
+              }
+              if (user?.uid) {
+                try {
+                  localStorage.setItem(`memuer_has_key_backup_${user.uid}`, 'true');
+                } catch {}
+              }
+              setBackupSetupRemindLater(true);
+              setBackupKeyMismatch(false);
+              setIsVaultWarningOpen(false);
+              setUser((prev: any) => (prev ? { ...prev, publicKey, vaultSynced: true } : prev));
+              setChatBackupModal((prev) => ({ ...prev, open: false }));
+              window.dispatchEvent(new Event('memuer:keys-restored'));
+              const msg =
+                mode === 'restore'
+                  ? isAr
+                    ? 'تمت استعادة مفتاح محادثاتك بنجاح.'
+                    : 'Your chat key was restored. Past messages are unlocked.'
+                  : isAr
+                  ? 'تم حفظ رمز النسخ الاحتياطي المكون من 6 أرقام.'
+                  : 'Your 6-digit chat backup PIN is saved.';
+              setBackupNotice(msg);
+              setTimeout(() => setBackupNotice(null), 4200);
+            }}
+          />
+        )}
+
+        {/* Startup Screen: Prompt users without a Backup PIN to create one now */}
+        <AnimatePresence>
+          {Boolean(
+            user?.uid &&
+              !loading &&
+              backupCheckDone &&
+              !cloudKeyBackup &&
+              !backupSetupRemindLater &&
+              !chatBackupModal.open &&
+              !isAppLocked &&
+              !isCurrentlyBanned &&
+              !isUnderMaintenance &&
+              (typeof window === 'undefined' ||
+                localStorage.getItem(`memuer_has_key_backup_${user.uid}`) !== 'true')
+          ) && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.22 }}
+              className="fixed inset-0 z-[155] bg-[#040814]/84 flex items-center justify-center p-5 font-montserrat"
+              dir={isAr ? 'rtl' : 'ltr'}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.94, y: 14 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95, y: 10 }}
+                transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                className={`relative w-full max-w-sm rounded-[30px] border p-6 overflow-hidden shadow-[0_28px_70px_rgba(0,0,0,0.68)] ${
+                  isWinterThemeActive
+                    ? 'bg-[#0d162a] border-amber-300/28'
+                    : 'bg-[#10192e] border-white/[0.12]'
+                }`}
+              >
+                {isWinterThemeActive && <BannerSnowOverlay compact />}
+                <div className="relative z-10 flex flex-col items-center text-center space-y-4">
+                  <div
+                    className={`w-16 h-16 rounded-[22px] flex items-center justify-center border ${
+                      isWinterThemeActive
+                        ? 'bg-gradient-to-br from-amber-500/28 to-orange-600/22 border-amber-300/38 text-amber-200'
+                        : 'liquid-privacy-gradient border-white/15 text-white shadow-[0_10px_28px_rgba(59,130,246,0.35)]'
+                    }`}
+                  >
+                    <ShieldCheck className="w-8 h-8" />
+                  </div>
+
+                  <div className="space-y-2 px-1">
+                    <h2 className="text-[20px] font-extrabold tracking-tight text-[#F1F5F9]">
+                      {isAr ? 'أنشئ رمز النسخ الاحتياطي الآن' : 'Make a Backup PIN Now'}
+                    </h2>
+                    <p className="text-[13px] leading-relaxed text-[#94A3B8]">
+                      {isAr
+                        ? 'احمِ محادثاتك المشفّرة برمز مكوّن من 6 أرقام حتى تتمكن من استعادتها بسهولة عند تغيير جهازك بدون أن تصبح غير قابلة للقراءة.'
+                        : 'Protect your encrypted chats with a 6-digit PIN so you can restore your full history if you ever switch devices.'}
+                    </p>
+                  </div>
+
+                  <div className="w-full pt-2 space-y-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setChatBackupModal({ open: true, mode: 'setup' });
+                      }}
+                      className={`w-full h-12 rounded-full font-bold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                        isWinterThemeActive
+                          ? 'bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 text-white shadow-[0_8px_22px_rgba(217,119,6,0.35)]'
+                          : 'liquid-privacy-gradient text-white shadow-[0_8px_22px_rgba(59,130,246,0.35)]'
+                      }`}
+                    >
+                      <Lock className="w-4 h-4" />
+                      <span>{isAr ? 'إنشاء رمز النسخ الاحتياطي' : 'Make a Backup PIN Now'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setBackupSetupRemindLater(true)}
+                      className="w-full h-11 rounded-full bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.08] text-[13px] font-semibold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer"
+                    >
+                      {isAr ? 'ذكّرني لاحقاً' : 'Remind me later'}
+                    </button>
+                  </div>
+
+                  <p className="text-[11px] font-medium text-[#64748B]">
+                    {isAr
+                      ? 'بمجرد إنشاء الرمز، لن تظهر هذه الشاشة مرة أخرى.'
+                      : 'Once you create your PIN, this screen won’t appear again.'}
+                  </p>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Confirmation Toast for Chat Backup PIN */}
+        <AnimatePresence>
+          {backupNotice && (
+            <motion.div
+              initial={{ y: -40, opacity: 0 }}
+              animate={{ y: 18, opacity: 1 }}
+              exit={{ y: -40, opacity: 0 }}
+              className="fixed top-0 left-1/2 -translate-x-1/2 z-[170] px-5 py-2.5 rounded-full bg-emerald-600/95 border border-emerald-300/35 text-white text-xs font-bold shadow-[0_12px_32px_rgba(0,0,0,0.45)] flex items-center gap-2"
+            >
+              <ShieldCheck className="w-4 h-4 shrink-0" />
+              <span>{backupNotice}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
       <style>{`
         .custom-scrollbar::-webkit-scrollbar {

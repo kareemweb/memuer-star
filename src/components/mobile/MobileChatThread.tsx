@@ -37,6 +37,7 @@ import {
 } from 'lucide-react';
 import { ChatSession, LimitedDropsConfig, Message as MessageType, UserProfile } from '../../types';
 import { resolveBannerAppearance, shouldShowBannerOnSurface } from '../../lib/bannerAppearance';
+import { BannerSnowOverlay } from '../BannerSnowOverlay';
 import { DropBanner } from '../DropBanner';
 import { VoiceMessagePlayer } from '../VoiceMessagePlayer';
 import { CallLogMessageBubble } from '../CallLogMessageBubble';
@@ -172,8 +173,15 @@ export const MobileChatThread: React.FC<MobileChatThreadProps> = ({
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
   const [contextMsg, setContextMsg] = useState<{ msg: MessageType; text: string } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [keyRestoreEpoch, setKeyRestoreEpoch] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const handleKeysRestored = () => setKeyRestoreEpoch((n) => n + 1);
+    window.addEventListener('memuer:keys-restored', handleKeysRestored);
+    return () => window.removeEventListener('memuer:keys-restored', handleKeysRestored);
+  }, []);
 
   const isDirect = chat.type === 'direct';
   const isSaved = chat.type === 'saved';
@@ -238,7 +246,7 @@ export const MobileChatThread: React.FC<MobileChatThreadProps> = ({
       return dec.text.toLowerCase().includes(searchTerm.toLowerCase()) ||
         (m.fileMetadata?.name || '').toLowerCase().includes(searchTerm.toLowerCase());
     });
-  }, [messages, currentUser, searchTerm, chat, contacts, activeGroupKey]);
+  }, [messages, currentUser, searchTerm, chat, contacts, activeGroupKey, keyRestoreEpoch]);
 
   const formatTimer = (sec: number) => {
     const m = Math.floor(sec / 60);
@@ -282,20 +290,21 @@ export const MobileChatThread: React.FC<MobileChatThreadProps> = ({
               aria-hidden="true"
               referrerPolicy="no-referrer"
               style={{ objectPosition: peerBannerAppearance?.objectPosition || '50% 50%' }}
-              className={
+              className={`${
                 peerBannerAppearance?.photoCoverClass ||
                 'absolute -inset-px w-[calc(100%+2px)] h-[calc(100%+2px)] max-w-none pointer-events-none select-none object-cover'
-              }
+              } opacity-78`}
             />
             <div
               aria-hidden="true"
               className={`absolute inset-0 pointer-events-none ${
                 peerBannerAppearance?.overlayClass ||
-                'bg-gradient-to-r from-[#060b18]/54 via-[#080f22]/36 to-[#080f22]/20'
+                'bg-gradient-to-r from-[#060b18]/32 via-[#080f22]/18 to-[#080f22]/6'
               }`}
             />
           </>
         )}
+        {isWinterThemeActive && <BannerSnowOverlay seed={chat.id} />}
         <div className="relative z-10 flex items-center justify-between gap-2 min-h-[48px]">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button

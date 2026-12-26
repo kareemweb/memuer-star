@@ -143,24 +143,24 @@ export function resolveBannerAppearance(
 
   const overlayMatrix: Record<BannerLookStyle, Record<BannerOverlayStrength, string>> = {
     cinematic: {
-      light: 'bg-gradient-to-r from-[#060b18]/36 via-[#080f22]/22 to-[#080f22]/12',
-      balanced: 'bg-gradient-to-r from-[#060b18]/54 via-[#080f22]/36 to-[#080f22]/20',
-      deep: 'bg-gradient-to-r from-[#050914]/72 via-[#070d1d]/54 to-[#091022]/36',
+      light: 'bg-gradient-to-r from-[#060b18]/20 via-[#080f22]/10 to-transparent',
+      balanced: 'bg-gradient-to-r from-[#060b18]/32 via-[#080f22]/18 to-[#080f22]/6',
+      deep: 'bg-gradient-to-r from-[#050914]/50 via-[#070d1d]/32 to-[#091022]/16',
     },
     frost: {
-      light: 'bg-[#09142b]/26 backdrop-blur-[1.5px]',
-      balanced: 'bg-[#081226]/42 backdrop-blur-[2.5px]',
-      deep: 'bg-[#060e20]/60 backdrop-blur-[4px]',
+      light: 'bg-[#09142b]/14 backdrop-blur-[1px]',
+      balanced: 'bg-[#081226]/24 backdrop-blur-[1.5px]',
+      deep: 'bg-[#060e20]/38 backdrop-blur-[2.5px]',
     },
     aurora: {
-      light: 'bg-gradient-to-r from-[#231109]/34 via-[#5c2512]/22 to-[#10182b]/14',
-      balanced: 'bg-gradient-to-r from-[#1c0e08]/50 via-[#4a1c10]/34 to-[#0d1526]/22',
-      deep: 'bg-gradient-to-r from-[#140906]/68 via-[#3b150d]/50 to-[#0a1020]/36',
+      light: 'bg-gradient-to-r from-[#231109]/18 via-[#5c2512]/10 to-transparent',
+      balanced: 'bg-gradient-to-r from-[#1c0e08]/30 via-[#4a1c10]/16 to-[#0d1526]/8',
+      deep: 'bg-gradient-to-r from-[#140906]/48 via-[#3b150d]/30 to-[#0a1020]/16',
     },
     vivid: {
-      light: 'bg-[#060b18]/14',
-      balanced: 'bg-[#060b18]/28',
-      deep: 'bg-[#050914]/46',
+      light: 'bg-[#060b18]/6',
+      balanced: 'bg-[#060b18]/14',
+      deep: 'bg-[#050914]/28',
     },
   };
 
