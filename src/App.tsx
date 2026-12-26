@@ -57,6 +57,7 @@ import { LiquidPrivacyShell } from './components/mobile/LiquidPrivacyShell';
 import { DesktopLiquidPrivacyShell } from './components/desktop/DesktopLiquidPrivacyShell';
 import { LiquidPrivacyCallOverlay } from './components/LiquidPrivacyCallOverlay';
 import { WinterCabinBackdrop } from './components/WinterCabinBackdrop';
+import { WinterGiftExperience } from './components/WinterGiftExperience';
 import { AdminLimitedDropsSection } from './components/AdminLimitedDropsSection';
 import { BannerCropModal } from './components/BannerCropModal';
 import { isUserWinterThemeEligible } from './lib/limitedDrops';
@@ -1861,6 +1862,10 @@ export default function App() {
     (user && (user.role === 'admin' || user.role === 'owner' || user.role === 'headowner'))
   );
 
+  const [optimisticWinterTheme, setOptimisticWinterTheme] = useState(false);
+  const [giftBarDismissedSession, setGiftBarDismissedSession] = useState(false);
+  const [isWinterGiftPreviewOpen, setIsWinterGiftPreviewOpen] = useState(false);
+
   const limitedDropsConfig = systemConfig?.limitedDrops || null;
   const isWinterThemeEligible = isUserWinterThemeEligible(
     user,
@@ -1868,7 +1873,30 @@ export default function App() {
     auth.currentUser?.email
   );
   const isWinterThemeActive = Boolean(
-    isWinterThemeEligible && user?.preferences?.theme === 'wintercabin'
+    (isWinterThemeEligible && user?.preferences?.theme === 'wintercabin') ||
+    (optimisticWinterTheme && (isWinterThemeEligible || isWinterGiftPreviewOpen))
+  );
+
+  useEffect(() => {
+    if (optimisticWinterTheme && user?.preferences?.theme === 'wintercabin') {
+      setOptimisticWinterTheme(false);
+    }
+  }, [optimisticWinterTheme, user?.preferences?.theme]);
+
+  const hasClaimedWinterGift = Boolean(
+    user?.preferences?.claimedWinterGift ||
+    (typeof window !== 'undefined' &&
+      user?.uid &&
+      localStorage.getItem(`memuer_winter_gift_claimed_${user.uid}`) === 'true')
+  );
+
+  const showWinterGiftExperience = Boolean(
+    user &&
+      (isWinterGiftPreviewOpen ||
+        (isWinterThemeEligible &&
+          !hasClaimedWinterGift &&
+          user?.preferences?.theme !== 'wintercabin' &&
+          !giftBarDismissedSession))
   );
 
   const isTargetedTester = Boolean(
@@ -7248,6 +7276,39 @@ export default function App() {
         monthlyReminder={systemConfig?.monthlyUpdateReminder}
       />
 
+      {/* RARE WINTER CABIN GIFT BAR & CINEMATIC REVEAL */}
+      <WinterGiftExperience
+        visible={showWinterGiftExperience}
+        isAr={isAr}
+        isLiteMode={isLiteMode}
+        soundEnabled={user?.preferences?.soundEffectsEnabled !== false}
+        onDismissBar={() => {
+          setGiftBarDismissedSession(true);
+          setIsWinterGiftPreviewOpen(false);
+        }}
+        onStartApply={() => {
+          setOptimisticWinterTheme(true);
+          if (user?.uid) {
+            try {
+              localStorage.setItem(`memuer_winter_gift_claimed_${user.uid}`, 'true');
+            } catch {}
+            updateProfile({
+              preferences: {
+                ...(user.preferences || {}),
+                theme: 'wintercabin',
+                claimedWinterGift: true,
+                winterGiftClaimedAt: new Date().toISOString(),
+              },
+            }).catch(() => {});
+          }
+        }}
+        onCompleteApply={() => {
+          setIsWinterGiftPreviewOpen(false);
+          setGiftBarDismissedSession(true);
+          setActiveChat(null);
+        }}
+      />
+
       {/* EXCLUSIVE TESTER ANNOUNCEMENT MODAL */}
       <AnimatePresence>
         {isTargetedTester && !isTesterModalDismissed && (
@@ -8904,6 +8965,11 @@ export default function App() {
                           limitedDrops={limitedDropsConfig}
                           isHeadOwner={isHeadOwnerMe}
                           isAr={isAr}
+                          onPreviewGift={() => {
+                            setIsAdminPanelOpen(false);
+                            setGiftBarDismissedSession(false);
+                            setIsWinterGiftPreviewOpen(true);
+                          }}
                         />
                       </div>
                     ) : adminActiveTab === 'testers' ? (

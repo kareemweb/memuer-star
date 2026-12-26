@@ -1,0 +1,88 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "name": "Memuer Liquid Privacy Design Tokens",
+  "version": "1.0.0",
+  "description": "Color, gradient, typography, spacing, and radius tokens extracted from Memuer's current home screen UI for Figma Variables / Tokens Studio.",
+  "color": {
+    "background": {
+      "canvas": { "$value": "#0B1326", "$type": "color" },
+      "surface": { "$value": "#131B2E", "$type": "color" },
+      "surfaceElevated": { "$value": "#171F33", "$type": "color" },
+      "surfaceDeep": { "$value": "#0F172A", "$type": "color" },
+      "borderSubtle": { "$value": "rgba(255, 255, 255, 0.07)", "$type": "color" },
+      "borderPinned": { "$value": "rgba(94, 200, 255, 0.22)", "$type": "color" }
+    },
+    "text": {
+      "primary": { "$value": "#DAE2FD", "$type": "color" },
+      "unread": { "$value": "#F1F5F9", "$type": "color" },
+      "secondary": { "$value": "#94A3B8", "$type": "color" },
+      "muted": { "$value": "#64748B", "$type": "color" },
+      "onAccent": { "$value": "#FFFFFF", "$type": "color" }
+    },
+    "brand": {
+      "cyan": { "$value": "#5EC8FF", "$type": "color" },
+      "blue": { "$value": "#3B82F6", "$type": "color" },
+      "purple": { "$value": "#A855F7", "$type": "color" },
+      "purpleSoft": { "$value": "#C084FC", "$type": "color" },
+      "violet": { "$value": "#7C3AED", "$type": "color" }
+    },
+    "semantic": {
+      "online": { "$value": "#10B981", "$type": "color" },
+      "filmAmber": { "$value": "#FCD34D", "$type": "color" },
+      "ringViewed": { "$value": "#334155", "$type": "color" }
+    }
+  },
+  "gradient": {
+    "liquidPrivacy": {
+      "$value": "linear-gradient(135deg, #5EC8FF 0%, #3B82F6 48%, #A855F7 100%)",
+      "$type": "gradient"
+    },
+    "savedVaultAvatar": {
+      "$value": "linear-gradient(135deg, #5EC8FF 0%, #7C3AED 100%)",
+      "$type": "gradient"
+    },
+    "auraBlue": {
+      "$value": "radial-gradient(circle, rgba(59, 130, 246, 0.16) 0%, rgba(59, 130, 246, 0) 70%)",
+      "$type": "gradient"
+    },
+    "auraPurple": {
+      "$value": "radial-gradient(circle, rgba(168, 85, 247, 0.14) 0%, rgba(168, 85, 247, 0) 70%)",
+      "$type": "gradient"
+    }
+  },
+  "typography": {
+    "fontFamily": {
+      "primary": { "$value": "Montserrat, Plus Jakarta Sans, sans-serif", "$type": "fontFamily" }
+    },
+    "fontSize": {
+      "workspaceTitle": { "$value": "26px", "$type": "dimension" },
+      "brandTitle": { "$value": "19px", "$type": "dimension" },
+      "columnTitle": { "$value": "18px", "$type": "dimension" },
+      "chatName": { "$value": "14.5px", "$type": "dimension" },
+      "cta": { "$value": "13.5px", "$type": "dimension" },
+      "preview": { "$value": "12.5px", "$type": "dimension" },
+      "chip": { "$value": "12px", "$type": "dimension" },
+      "timestamp": { "$value": "11px", "$type": "dimension" },
+      "navLabel": { "$value": "10.5px", "$type": "dimension" },
+      "sectionOverline": { "$value": "10px", "$type": "dimension" }
+    }
+  },
+  "borderRadius": {
+    "desktopPanel": { "$value": "28px", "$type": "dimension" },
+    "logoTileLarge": { "$value": "26px", "$type": "dimension" },
+    "pill": { "$value": "9999px", "$type": "dimension" },
+    "chatCard": { "$value": "18px", "$type": "dimension" },
+    "railItem": { "$value": "16px", "$type": "dimension" },
+    "logoTileSmall": { "$value": "11px", "$type": "dimension" }
+  },
+  "layout": {
+    "mobileFrame": { "width": 390, "height": 844 },
+    "desktopFrame": { "width": 1440, "height": 900 },
+    "desktopOuterPadding": { "$value": "14px", "$type": "dimension" },
+    "desktopRailWidth": { "$value": "80px", "$type": "dimension" },
+    "desktopChatsColumnWidth": { "$value": "376px", "$type": "dimension" },
+    "chatRowHeight": { "$value": "72px", "$type": "dimension" },
+    "momentAvatarSize": { "$value": "56px", "$type": "dimension" },
+    "chatAvatarSize": { "$value": "48px", "$type": "dimension" }
+  }
+}

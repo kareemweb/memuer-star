@@ -6,7 +6,6 @@ import {
   Phone,
   BrainCircuit,
   ShieldCheck,
-  Search,
   Shield,
   Film
 } from 'lucide-react';
@@ -292,11 +291,11 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
   };
 
   const navItems: Array<{ id: MobileTabId; label: string; icon: React.ReactNode }> = [
-    { id: 'chats', label: isAr ? 'المحادثات' : 'Chats', icon: <MessageSquare className="w-5 h-5" /> },
-    { id: 'moments', label: isAr ? 'اللحظات' : 'Moments', icon: <Sparkles className="w-5 h-5" /> },
-    { id: 'calls', label: isAr ? 'المكالمات' : 'Calls', icon: <Phone className="w-5 h-5" /> },
-    { id: 'ai', label: isAr ? 'الذكاء' : 'AI', icon: <BrainCircuit className="w-5 h-5" /> },
-    { id: 'privacy', label: isAr ? 'الخصوصية' : 'Privacy', icon: <ShieldCheck className="w-5 h-5" /> },
+    { id: 'chats', label: isAr ? 'المحادثات' : 'Chats', icon: <MessageSquare className="w-[22px] h-[22px]" /> },
+    { id: 'moments', label: isAr ? 'اللحظات' : 'Moments', icon: <Sparkles className="w-[22px] h-[22px]" /> },
+    { id: 'calls', label: isAr ? 'المكالمات' : 'Calls', icon: <Phone className="w-[22px] h-[22px]" /> },
+    { id: 'ai', label: isAr ? 'الذكاء' : 'AI', icon: <BrainCircuit className="w-[22px] h-[22px]" /> },
+    { id: 'privacy', label: isAr ? 'الخصوصية' : 'Privacy', icon: <ShieldCheck className="w-[22px] h-[22px]" /> },
   ];
 
   const slideOffset = isAr ? -tabDirection * 18 : tabDirection * 18;
@@ -341,19 +340,6 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.9 }}
-              onClick={() => {
-                handleSelectTab('chats');
-                setTimeout(() => chatsSearchRef.current?.focus(), 180);
-              }}
-              aria-label="Search chats"
-              className="w-10 h-10 rounded-full bg-[#171f33] border border-white/[0.06] flex items-center justify-center text-[#94A3B8] hover:text-white transition-colors cursor-pointer"
-            >
-              <Search className="w-4.5 h-4.5" />
-            </motion.button>
-
             <motion.button
               type="button"
               whileTap={{ scale: 0.9 }}
@@ -404,8 +390,8 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
             key={activeTab}
             initial={{ opacity: 0, x: slideOffset }}
             animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -slideOffset * 0.6 }}
-            transition={{ duration: 0.19, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ opacity: 0, x: -slideOffset * 0.5 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="flex-1 flex flex-col min-h-0 overflow-hidden"
           >
             {activeTab === 'chats' && (
@@ -489,43 +475,62 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
         </AnimatePresence>
       </main>
 
-      {/* Bottom 5-Tab Floating Glass Navigation Dock */}
-      <nav className="fixed bottom-0 inset-x-0 z-30 liquid-privacy-bar border-t border-white/[0.08] px-2 pt-1.5 pb-safe pb-2">
-        <div className="flex items-center justify-around max-w-lg mx-auto">
-          {navItems.map((item) => {
-            const active = activeTab === item.id;
-            return (
-              <motion.button
-                key={item.id}
-                type="button"
-                whileTap={{ scale: 0.9 }}
-                onClick={() => handleSelectTab(item.id)}
-                className={`relative flex flex-col items-center justify-center min-w-[60px] min-h-[48px] px-2 rounded-2xl transition-colors cursor-pointer ${
-                  active ? 'text-[#5EC8FF]' : 'text-[#64748B] hover:text-[#94A3B8]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="lp-nav-indicator"
-                    transition={{ type: 'spring', stiffness: 460, damping: 32 }}
-                    className="absolute -top-1.5 w-7 h-1 rounded-full liquid-privacy-gradient shadow-[0_0_10px_rgba(94,200,255,0.6)]"
-                  />
-                )}
-                <motion.span
-                  animate={{ y: active ? -1.5 : 0, scale: active ? 1.07 : 1 }}
-                  transition={{ type: 'spring', stiffness: 420, damping: 26 }}
-                  className="inline-flex"
+      {/* Bottom 5-Tab Floating Opaque Icon-Only Rounded Dock */}
+      <div
+        className={`fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pt-6 pb-[max(14px,env(safe-area-inset-bottom,14px))] ${
+          isWinterThemeActive
+            ? 'bg-gradient-to-t from-[#060c1b] via-[#060c1b]/88 to-transparent'
+            : 'bg-gradient-to-t from-[#0b1326] via-[#0b1326]/95 to-transparent'
+        }`}
+      >
+        <nav
+          aria-label="Primary navigation"
+          className={`pointer-events-auto mx-auto max-w-[336px] rounded-full p-1.5 border shadow-[0_14px_40px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.09)] ${
+            isWinterThemeActive
+              ? 'bg-[#0b1326] border-amber-200/20'
+              : 'bg-[#0f182e] border-white/[0.11]'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-1">
+            {navItems.map((item) => {
+              const active = activeTab === item.id;
+              return (
+                <motion.button
+                  key={item.id}
+                  type="button"
+                  whileTap={{ scale: 0.88 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                  onClick={() => handleSelectTab(item.id)}
+                  aria-label={item.label}
+                  title={item.label}
+                  className={`relative flex-1 flex items-center justify-center h-12 rounded-full transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
+                    active ? 'text-[#5EC8FF]' : 'text-[#64748B] hover:text-[#94A3B8]'
+                  }`}
                 >
-                  {item.icon}
-                </motion.span>
-                <span className={`text-[11px] mt-1 ${active ? 'font-bold' : 'font-medium'}`}>
-                  {item.label}
-                </span>
-              </motion.button>
-            );
-          })}
-        </div>
-      </nav>
+                  {active && (
+                    <motion.span
+                      layoutId="lp-nav-indicator"
+                      transition={{ type: 'spring', stiffness: 300, damping: 28, mass: 0.9 }}
+                      className={`absolute inset-0 rounded-full border ${
+                        isWinterThemeActive
+                          ? 'bg-amber-500/20 border-amber-300/32 shadow-[0_0_16px_rgba(251,191,36,0.18)]'
+                          : 'bg-gradient-to-b from-[#5EC8FF]/22 to-[#A855F7]/14 border-[#5EC8FF]/28 shadow-[0_0_16px_rgba(94,200,255,0.18)]'
+                      }`}
+                    />
+                  )}
+                  <motion.span
+                    animate={{ scale: active ? 1.1 : 1 }}
+                    transition={{ type: 'spring', stiffness: 280, damping: 24 }}
+                    className="relative z-10 inline-flex"
+                  >
+                    {item.icon}
+                  </motion.span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
 
       {/* Fullscreen Chat Thread Overlay with Slide-In / Slide-Out */}
       <AnimatePresence>

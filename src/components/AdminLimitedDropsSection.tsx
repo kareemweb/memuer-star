@@ -10,7 +10,8 @@ import {
   X,
   AlertTriangle,
   Film,
-  Crown
+  Crown,
+  Gift
 } from 'lucide-react';
 import { doc, setDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -42,6 +43,7 @@ interface AdminLimitedDropsSectionProps {
   limitedDrops?: LimitedDropsConfig | null;
   isHeadOwner: boolean;
   isAr: boolean;
+  onPreviewGift?: () => void;
 }
 
 export const AdminLimitedDropsSection: React.FC<AdminLimitedDropsSectionProps> = ({
@@ -50,6 +52,7 @@ export const AdminLimitedDropsSection: React.FC<AdminLimitedDropsSectionProps> =
   limitedDrops,
   isHeadOwner,
   isAr,
+  onPreviewGift,
 }) => {
   const [themeSearch, setThemeSearch] = useState('');
   const [bannerSearch, setBannerSearch] = useState('');
@@ -338,13 +341,25 @@ export const AdminLimitedDropsSection: React.FC<AdminLimitedDropsSectionProps> =
                     : `All ${adminUsers.length} Admin & Owner accounts unlock this theme automatically without consuming VIP slots.`}
                 </p>
               </div>
-              <div className="text-right shrink-0">
-                <p className="text-lg font-extrabold text-amber-300 tabular-nums leading-none">
-                  {winterThemeUserIds.length} / {WINTER_THEME_MAX_USERS}
-                </p>
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mt-1">
-                  {isAr ? 'مقاعد VIP مستخدمة' : 'VIP Slots Assigned'}
-                </p>
+              <div className="text-right shrink-0 flex flex-col items-end gap-2">
+                <div>
+                  <p className="text-lg font-extrabold text-amber-300 tabular-nums leading-none">
+                    {winterThemeUserIds.length} / {WINTER_THEME_MAX_USERS}
+                  </p>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mt-1">
+                    {isAr ? 'مقاعد VIP مستخدمة' : 'VIP Slots Assigned'}
+                  </p>
+                </div>
+                {onPreviewGift && (
+                  <button
+                    type="button"
+                    onClick={onPreviewGift}
+                    className="h-8 px-3 rounded-lg bg-gradient-to-r from-[#9A3412] to-[#EA580C] hover:brightness-110 border border-amber-300/40 text-[11px] font-bold text-white flex items-center gap-1.5 cursor-pointer whitespace-nowrap shadow-md"
+                  >
+                    <Gift className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isAr ? 'معاينة أنيميشن الهدية' : 'Preview Gift'}</span>
+                  </button>
+                )}
               </div>
             </div>
 

@@ -74,6 +74,8 @@ export interface UserProfile {
     unlockedEgyptTheme?: boolean;
     equipDropBanner?: boolean;
     bannerCustomization?: BannerCustomization;
+    claimedWinterGift?: boolean;
+    winterGiftClaimedAt?: string;
   };
   bannedUntil?: string;
   isHiddenFromDirectory?: boolean;

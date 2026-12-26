@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search,
@@ -78,6 +78,52 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<ChatFilterChip>('all');
+  const [isControlsHidden, setIsControlsHidden] = useState(false);
+  const lastScrollTopRef = useRef(0);
+  const scrollAccumRef = useRef(0);
+  const scrollLockUntilRef = useRef(0);
+
+  const handleListScroll = (e: React.UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    const currentTop = Math.max(0, el.scrollTop);
+    const delta = currentTop - lastScrollTopRef.current;
+    lastScrollTopRef.current = currentTop;
+
+    if (searchQuery.trim().length > 0) {
+      scrollAccumRef.current = 0;
+      if (isControlsHidden) setIsControlsHidden(false);
+      return;
+    }
+
+    if (currentTop <= 10) {
+      scrollAccumRef.current = 0;
+      if (isControlsHidden) {
+        setIsControlsHidden(false);
+        scrollLockUntilRef.current = Date.now() + 340;
+      }
+      return;
+    }
+
+    if (Date.now() < scrollLockUntilRef.current) return;
+
+    // Accumulate delta when scrolling consistently in the same direction
+    if ((delta > 0 && scrollAccumRef.current < 0) || (delta < 0 && scrollAccumRef.current > 0)) {
+      scrollAccumRef.current = delta;
+    } else {
+      scrollAccumRef.current += delta;
+    }
+
+    const hasEnoughScrollRoom = el.scrollHeight - el.clientHeight > 60;
+    if (scrollAccumRef.current > 18 && currentTop > 24 && hasEnoughScrollRoom && !isControlsHidden) {
+      setIsControlsHidden(true);
+      scrollAccumRef.current = 0;
+      scrollLockUntilRef.current = Date.now() + 380;
+    } else if (scrollAccumRef.current < -16 && isControlsHidden) {
+      setIsControlsHidden(false);
+      scrollAccumRef.current = 0;
+      scrollLockUntilRef.current = Date.now() + 380;
+    }
+  };
 
   const myMomentGroupIdx = momentGroups.findIndex((g) => g.ownerId === currentUser?.uid);
   const myMomentGroup = myMomentGroupIdx >= 0 ? momentGroups[myMomentGroupIdx] : null;
@@ -202,55 +248,80 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
         </div>
       )}
 
-      <div className={`flex-1 overflow-y-auto px-4 pt-2 space-y-4 no-scrollbar ${embedded ? 'pb-4' : 'pb-28'}`}>
-        {/* Search Input Pill */}
-        <div className="relative flex items-center bg-[#131b2e]/95 border border-white/[0.08] rounded-full h-11 px-3.5 focus-within:border-[#5EC8FF]/50 transition-colors shadow-inner">
-          <Lock className="w-4 h-4 text-[#64748B] shrink-0 mr-2.5" />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={isAr ? 'ابحث في المحادثات أو الخزنة...' : 'Search chats or encrypted vault'}
-            className="flex-1 bg-transparent text-[13px] font-medium text-[#dae2fd] placeholder-[#64748B] focus:outline-none min-w-0"
-          />
-          <ShieldCheck className="w-4 h-4 text-[#5EC8FF]/70 shrink-0 ml-2" />
-        </div>
+      {/* Collapsible Search & Filter Chips (silky GPU grid accordion on scroll) */}
+      <div
+        className={`shrink-0 grid transition-[grid-template-rows,opacity] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[grid-template-rows,opacity] ${
+          isControlsHidden ? 'grid-rows-[0fr] opacity-0 pointer-events-none' : 'grid-rows-[1fr] opacity-100'
+        }`}
+      >
+        <div className="overflow-hidden min-h-0">
+          <div
+            className="px-4 pt-2 pb-2 space-y-3 transition-transform duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
+            style={{
+              transform: isControlsHidden
+                ? 'translate3d(0, -14px, 0) scale(0.985)'
+                : 'translate3d(0, 0, 0) scale(1)',
+            }}
+          >
+            {/* Search Input Pill */}
+            <div className="relative flex items-center bg-[#131b2e]/95 border border-white/[0.08] rounded-full h-11 px-3.5 focus-within:border-[#5EC8FF]/50 transition-colors duration-200 shadow-inner">
+              <Lock className="w-4 h-4 text-[#64748B] shrink-0 mr-2.5" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={isAr ? 'ابحث في المحادثات أو الخزنة...' : 'Search chats or encrypted vault'}
+                className="flex-1 bg-transparent text-[13px] font-medium text-[#dae2fd] placeholder-[#64748B] focus:outline-none min-w-0"
+              />
+              <ShieldCheck className="w-4 h-4 text-[#5EC8FF]/70 shrink-0 ml-2" />
+            </div>
 
-        {/* Filter Chips Row */}
-        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-          {filterChips.map((chip) => {
-            const active = activeFilter === chip.id;
-            return (
-              <motion.button
-                key={chip.id}
-                type="button"
-                whileTap={{ scale: 0.94 }}
-                onClick={() => setActiveFilter(chip.id)}
-                className={`relative h-9 px-4 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
-                  active
-                    ? 'text-white'
-                    : 'bg-[#171f33] text-[#94A3B8] border border-white/[0.06] hover:text-[#dae2fd]'
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="lp-chats-filter-pill"
-                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                    className="absolute inset-0 rounded-full liquid-privacy-gradient shadow-[0_4px_14px_rgba(59,130,246,0.32)]"
-                  />
-                )}
-                <span className="relative z-10 flex items-center gap-1.5">
-                  {chip.icon}
-                  <span>{chip.label}</span>
-                  {chip.dot && (
-                    <span className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-[#5EC8FF]'}`} />
-                  )}
-                </span>
-              </motion.button>
-            );
-          })}
+            {/* Filter Chips Row */}
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+              {filterChips.map((chip) => {
+                const active = activeFilter === chip.id;
+                return (
+                  <motion.button
+                    key={chip.id}
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                    onClick={() => setActiveFilter(chip.id)}
+                    className={`relative h-9 px-4 rounded-full text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap transition-colors duration-200 shrink-0 cursor-pointer ${
+                      active
+                        ? 'text-white'
+                        : 'bg-[#171f33] text-[#94A3B8] border border-white/[0.06] hover:text-[#dae2fd]'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="lp-chats-filter-pill"
+                        transition={{ type: 'spring', stiffness: 320, damping: 28, mass: 0.9 }}
+                        className="absolute inset-0 rounded-full liquid-privacy-gradient shadow-[0_4px_14px_rgba(59,130,246,0.32)]"
+                      />
+                    )}
+                    <span className="relative z-10 flex items-center gap-1.5">
+                      {chip.icon}
+                      <span>{chip.label}</span>
+                      {chip.dot && (
+                        <span className={`w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-[#5EC8FF]'}`} />
+                      )}
+                    </span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          </div>
         </div>
+      </div>
+
+      <div
+        onScroll={handleListScroll}
+        className={`flex-1 overflow-y-auto px-4 pt-2 space-y-4 no-scrollbar ${
+          embedded ? 'pb-4' : 'pb-[calc(env(safe-area-inset-bottom,0px)+144px)]'
+        }`}
+      >
 
         {/* Encrypted Moments Horizontal Strip */}
         <section className="space-y-2.5">
@@ -482,8 +553,8 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') onSelectChat(chat);
                     }}
-                    className={`relative overflow-hidden w-full flex items-center gap-3 px-3.5 py-3 rounded-[18px] border transition-colors cursor-pointer ${
-                      bannerPhoto ? 'min-h-[74px]' : ''
+                    className={`relative overflow-hidden w-full flex items-center gap-3 px-4 py-3 rounded-[28px] border transition-colors cursor-pointer ${
+                      bannerPhoto ? 'min-h-[76px]' : ''
                     } ${
                       activeChatId === chat.id
                         ? hasBannerDrop
@@ -650,19 +721,34 @@ export const MobileChatsTab: React.FC<MobileChatsTabProps> = ({
         </section>
       </div>
 
-      {/* Floating Radiant "New Chat" Action Pill (Mobile Only; Desktop uses column header CTA) */}
+      {/* Floating Radiant "New Chat" Action Pill (smooth CSS grid morph to icon-only circle on scroll) */}
       {!embedded && (
         <motion.button
           type="button"
-          initial={{ opacity: 0, scale: 0.88, y: 14 }}
+          initial={{ opacity: 0, scale: 0.9, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           whileTap={{ scale: 0.92 }}
-          transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+          transition={{ type: 'spring', stiffness: 320, damping: 26 }}
           onClick={onOpenNewChat}
-          className="fixed bottom-24 right-4 z-30 h-12 px-5 rounded-full liquid-privacy-gradient text-white font-semibold text-sm flex items-center gap-2 shadow-[0_6px_24px_rgba(59,130,246,0.45)] cursor-pointer"
+          aria-label={isAr ? 'محادثة جديدة' : 'New Chat'}
+          className={`fixed bottom-[calc(env(safe-area-inset-bottom,0px)+88px)] ${
+            isAr ? 'left-4' : 'right-4'
+          } z-30 h-[52px] min-w-[52px] rounded-full liquid-privacy-gradient text-white font-semibold text-sm flex items-center justify-center shadow-[0_8px_28px_rgba(59,130,246,0.48)] cursor-pointer overflow-hidden transition-[padding,box-shadow] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isControlsHidden ? 'px-[15px]' : 'px-5'
+          }`}
         >
-          <SquarePen className="w-4.5 h-4.5" />
-          <span>{isAr ? 'محادثة جديدة' : 'New Chat'}</span>
+          <SquarePen className="w-[21px] h-[21px] shrink-0" />
+          <span
+            className={`grid transition-[grid-template-columns,opacity,margin] duration-[380ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isControlsHidden
+                ? 'grid-cols-[0fr] opacity-0 ms-0'
+                : 'grid-cols-[1fr] opacity-100 ms-2'
+            }`}
+          >
+            <span className="overflow-hidden whitespace-nowrap">
+              {isAr ? 'محادثة جديدة' : 'New Chat'}
+            </span>
+          </span>
         </motion.button>
       )}
     </div>
