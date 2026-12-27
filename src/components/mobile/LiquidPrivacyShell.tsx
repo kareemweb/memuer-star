@@ -199,7 +199,13 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
   onOpenChatBackupRestore,
 }) => {
   const [activeTab, setActiveTab] = useState<MobileTabId>('chats');
-  const [tabDirection, setTabDirection] = useState<number>(1);
+  const [visitedTabs, setVisitedTabs] = useState<Record<MobileTabId, boolean>>({
+    chats: true,
+    moments: false,
+    calls: false,
+    ai: false,
+    privacy: false,
+  });
   const [isNewChatOpen, setIsNewChatOpen] = useState(false);
   const [isMomentCreatorOpen, setIsMomentCreatorOpen] = useState(false);
   const [viewerState, setViewerState] = useState<{ open: boolean; groupIdx: number; momentIdx: number }>({
@@ -210,11 +216,10 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
   const chatsSearchRef = useRef<HTMLInputElement | null>(null);
 
   const tabOrder: MobileTabId[] = ['chats', 'moments', 'calls', 'ai', 'privacy'];
+  const activeTabIdx = tabOrder.indexOf(activeTab);
   const handleSelectTab = (nextTab: MobileTabId) => {
     if (nextTab === activeTab) return;
-    const prevIdx = tabOrder.indexOf(activeTab);
-    const nextIdx = tabOrder.indexOf(nextTab);
-    setTabDirection(nextIdx >= prevIdx ? 1 : -1);
+    setVisitedTabs((prev) => (prev[nextTab] ? prev : { ...prev, [nextTab]: true }));
     setActiveTab(nextTab);
   };
 
@@ -309,33 +314,22 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
     { id: 'privacy', label: isAr ? 'الخصوصية' : 'Privacy', icon: <ShieldCheck className="w-[22px] h-[22px]" /> },
   ];
 
-  const directional = isAr ? -tabDirection : tabDirection;
-  const tabVariants = {
-    enter: (dir: number) => ({
-      opacity: 0,
-      x: dir > 0 ? '24%' : '-24%',
-      scale: 0.985,
-    }),
-    center: {
-      opacity: 1,
-      x: '0%',
-      scale: 1,
-      transition: {
-        x: { type: 'spring' as const, stiffness: 330, damping: 32, mass: 0.85 },
-        opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] as const },
-        scale: { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const },
-      },
-    },
-    exit: (dir: number) => ({
-      opacity: 0,
-      x: dir > 0 ? '-16%' : '16%',
-      scale: 0.975,
-      transition: {
-        x: { type: 'spring' as const, stiffness: 360, damping: 36, mass: 0.85 },
-        opacity: { duration: 0.18, ease: [0.4, 0, 1, 1] as const },
-        scale: { duration: 0.2, ease: [0.4, 0, 1, 1] as const },
-      },
-    }),
+  const getTabLayerStyle = (tabId: MobileTabId): React.CSSProperties => {
+    const idx = tabOrder.indexOf(tabId);
+    const delta = idx - activeTabIdx;
+    const isActive = delta === 0;
+    const shiftPct = delta === 0 ? 0 : delta > 0 ? 8 : -8;
+    const dirShift = isAr ? -shiftPct : shiftPct;
+    return {
+      transform: `translate3d(${dirShift}%, 0, 0)`,
+      opacity: isActive ? 1 : 0,
+      visibility: isActive ? 'visible' : 'hidden',
+      pointerEvents: isActive ? 'auto' : 'none',
+      zIndex: isActive ? 2 : 1,
+      transition:
+        'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear ' +
+        (isActive ? '0ms' : '220ms'),
+    };
   };
 
   return (
@@ -429,103 +423,114 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
         </div>
       </header>
 
-      {/* Main Active Tab View with Simultaneous Fluid Spring Transitions */}
+      {/* Main Active Tab View — Kept-Alive Pure GPU Layers (Zero Remount Lag) */}
       <main className="relative z-10 flex-1 min-h-0 overflow-hidden">
-        <AnimatePresence initial={false} custom={directional}>
-          <motion.div
-            key={activeTab}
-            custom={directional}
-            variants={tabVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
+        <div
+          style={getTabLayerStyle('chats')}
+          className="absolute inset-0 flex flex-col min-h-0 overflow-hidden will-change-transform"
+        >
+          <MobileChatsTab
+            currentUser={currentUser}
+            chats={chats}
+            contacts={contacts}
+            momentGroups={momentGroups}
+            lastReadMap={lastReadMap}
+            isAr={isAr}
+            onSelectChat={(chat) => setActiveChat(chat)}
+            onOpenMomentViewer={(groupIdx, momentIdx = 0) =>
+              setViewerState({ open: true, groupIdx, momentIdx })
+            }
+            onOpenCreateMoment={() => setIsMomentCreatorOpen(true)}
+            onOpenNewChat={() => setIsNewChatOpen(true)}
+            onOpenSavedMessages={onOpenSavedMessages}
+            onToggleAppLock={onToggleAppLock}
+            onToggleArchiveChat={onToggleArchiveChat}
+            searchInputRef={chatsSearchRef}
+            limitedDrops={limitedDrops}
+            isWinterThemeActive={isWinterThemeActive}
+          />
+        </div>
+
+        {visitedTabs.moments && (
+          <div
+            style={getTabLayerStyle('moments')}
             className="absolute inset-0 flex flex-col min-h-0 overflow-hidden will-change-transform"
           >
-            {activeTab === 'chats' && (
-              <MobileChatsTab
-                currentUser={currentUser}
-                chats={chats}
-                contacts={contacts}
-                momentGroups={momentGroups}
-                lastReadMap={lastReadMap}
-                isAr={isAr}
-                onSelectChat={(chat) => setActiveChat(chat)}
-                onOpenMomentViewer={(groupIdx, momentIdx = 0) =>
-                  setViewerState({ open: true, groupIdx, momentIdx })
-                }
-                onOpenCreateMoment={() => setIsMomentCreatorOpen(true)}
-                onOpenNewChat={() => setIsNewChatOpen(true)}
-                onOpenSavedMessages={onOpenSavedMessages}
-                onToggleAppLock={onToggleAppLock}
-                onToggleArchiveChat={onToggleArchiveChat}
-                searchInputRef={chatsSearchRef}
-                limitedDrops={limitedDrops}
-                isWinterThemeActive={isWinterThemeActive}
-              />
-            )}
+            <MobileMomentsTab
+              currentUser={currentUser}
+              momentGroups={momentGroups}
+              isAr={isAr}
+              onOpenCreateMoment={() => setIsMomentCreatorOpen(true)}
+              onOpenViewer={(groupIdx, momentIdx = 0) =>
+                setViewerState({ open: true, groupIdx, momentIdx })
+              }
+            />
+          </div>
+        )}
 
-            {activeTab === 'moments' && (
-              <MobileMomentsTab
-                currentUser={currentUser}
-                momentGroups={momentGroups}
-                isAr={isAr}
-                onOpenCreateMoment={() => setIsMomentCreatorOpen(true)}
-                onOpenViewer={(groupIdx, momentIdx = 0) =>
-                  setViewerState({ open: true, groupIdx, momentIdx })
-                }
-              />
-            )}
+        {visitedTabs.calls && (
+          <div
+            style={getTabLayerStyle('calls')}
+            className="absolute inset-0 flex flex-col min-h-0 overflow-hidden will-change-transform"
+          >
+            <MobileCallsTab
+              currentUser={currentUser}
+              callLogs={callLogs}
+              isAr={isAr}
+              onRedialLog={handleRedialLog}
+              onOpenPopcornLobby={onOpenPopcornLobby}
+            />
+          </div>
+        )}
 
-            {activeTab === 'calls' && (
-              <MobileCallsTab
-                currentUser={currentUser}
-                callLogs={callLogs}
-                isAr={isAr}
-                onRedialLog={handleRedialLog}
-                onOpenPopcornLobby={onOpenPopcornLobby}
-              />
-            )}
+        {visitedTabs.ai && (
+          <div
+            style={getTabLayerStyle('ai')}
+            className="absolute inset-0 flex flex-col min-h-0 overflow-hidden will-change-transform"
+          >
+            <MobileAITab
+              currentUser={currentUser}
+              isAr={isAr}
+              isAIDisabled={isAIDisabled}
+            />
+          </div>
+        )}
 
-            {activeTab === 'ai' && (
-              <MobileAITab
-                currentUser={currentUser}
-                isAr={isAr}
-                isAIDisabled={isAIDisabled}
-              />
-            )}
-
-            {activeTab === 'privacy' && (
-              <MobileSecurityVaultTab
-                currentUser={currentUser}
-                isAr={isAr}
-                setLanguage={setLanguage}
-                isUserAdminMe={isUserAdminMe}
-                appLockSecret={appLockSecret}
-                onToggleAppLock={onToggleAppLock}
-                onOpenAppLockSetup={onOpenAppLockSetup}
-                onUpdateProfile={onUpdateProfile}
-                onResetKeyPair={onResetKeyPair}
-                onHandleProfilePhotoChange={onHandleProfilePhotoChange}
-                onHandleBannerPhotoChange={onHandleBannerPhotoChange}
-                onCropCurrentBanner={onCropCurrentBanner}
-                onRemoveBannerPhoto={onRemoveBannerPhoto}
-                uploadingBanner={uploadingBanner}
-                onOpenAdminPanel={onOpenAdminPanel}
-                onOpenContactModal={onOpenContactModal}
-                onOpenTerms={onOpenTerms}
-                onLogout={onLogout}
-                limitedDrops={limitedDrops}
-                isWinterThemeEligible={isWinterThemeEligible}
-                isWinterThemeActive={isWinterThemeActive}
-                hasChatBackup={hasChatBackup}
-                chatBackupUpdatedAt={chatBackupUpdatedAt}
-                backupKeyMismatch={backupKeyMismatch}
-                onOpenChatBackupSetup={onOpenChatBackupSetup}
-                onOpenChatBackupRestore={onOpenChatBackupRestore}
-              />
-            )}
-          </motion.div>
-        </AnimatePresence>
+        {visitedTabs.privacy && (
+          <div
+            style={getTabLayerStyle('privacy')}
+            className="absolute inset-0 flex flex-col min-h-0 overflow-hidden will-change-transform"
+          >
+            <MobileSecurityVaultTab
+              currentUser={currentUser}
+              isAr={isAr}
+              setLanguage={setLanguage}
+              isUserAdminMe={isUserAdminMe}
+              appLockSecret={appLockSecret}
+              onToggleAppLock={onToggleAppLock}
+              onOpenAppLockSetup={onOpenAppLockSetup}
+              onUpdateProfile={onUpdateProfile}
+              onResetKeyPair={onResetKeyPair}
+              onHandleProfilePhotoChange={onHandleProfilePhotoChange}
+              onHandleBannerPhotoChange={onHandleBannerPhotoChange}
+              onCropCurrentBanner={onCropCurrentBanner}
+              onRemoveBannerPhoto={onRemoveBannerPhoto}
+              uploadingBanner={uploadingBanner}
+              onOpenAdminPanel={onOpenAdminPanel}
+              onOpenContactModal={onOpenContactModal}
+              onOpenTerms={onOpenTerms}
+              onLogout={onLogout}
+              limitedDrops={limitedDrops}
+              isWinterThemeEligible={isWinterThemeEligible}
+              isWinterThemeActive={isWinterThemeActive}
+              hasChatBackup={hasChatBackup}
+              chatBackupUpdatedAt={chatBackupUpdatedAt}
+              backupKeyMismatch={backupKeyMismatch}
+              onOpenChatBackupSetup={onOpenChatBackupSetup}
+              onOpenChatBackupRestore={onOpenChatBackupRestore}
+            />
+          </div>
+        )}
       </main>
 
       {/* Bottom 5-Tab Floating Opaque Icon-Only Rounded Dock with Fluid Elastic Bubble Animation */}

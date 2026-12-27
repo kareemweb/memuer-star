@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { startTransition, useEffect, useRef } from 'react';
 import { MobileTabId } from './types';
 
 export interface FluidDockItem {
@@ -22,11 +22,8 @@ const ACTIVE_RGB_DEFAULT: RGB = [94, 200, 255]; // #5EC8FF
 const ACTIVE_RGB_WINTER: RGB = [252, 211, 77]; // #FCD34D
 
 function mixRgb(a: RGB, b: RGB, t: number): string {
-  const c = Math.max(0, Math.min(1, t));
-  const r = Math.round(a[0] + (b[0] - a[0]) * c);
-  const g = Math.round(a[1] + (b[1] - a[1]) * c);
-  const bl = Math.round(a[2] + (b[2] - a[2]) * c);
-  return `rgb(${r}, ${g}, ${bl})`;
+  const c = t < 0 ? 0 : t > 1 ? 1 : t;
+  return `rgb(${(a[0] + (b[0] - a[0]) * c) | 0},${(a[1] + (b[1] - a[1]) * c) | 0},${(a[2] + (b[2] - a[2]) * c) | 0})`;
 }
 
 export const FluidTabDock: React.FC<FluidTabDockProps> = ({
@@ -44,7 +41,6 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
   const count = items.length;
   const activeIndex = Math.max(0, items.findIndex((i) => i.id === activeTab));
 
-  // Keep latest props available inside the rAF physics loop without restarting it
   const latestRef = useRef({
     items,
     activeIndex,
@@ -54,9 +50,10 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
   });
   latestRef.current = { items, activeIndex, isAr, isWinterThemeActive, onSelectTab };
 
-  // Dual-edge spring state (in visual pixels along the track)
+  // Pure GPU dual-edge spring state (zero React state updates during drag or glide)
   const physRef = useRef({
     initialized: false,
+    trackLeft: 0,
     trackWidth: 0,
     slotWidth: 0,
     left: 0,
@@ -65,15 +62,15 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
     vRight: 0,
     targetLeft: 0,
     targetRight: 0,
-    dir: 1, // +1 moving right, -1 moving left
+    dir: 1, // +1 right, -1 left
     dragging: false,
     pointerId: -1,
-    lastSlotIdx: activeIndex,
     lastPointerX: 0,
     pointerVel: 0,
     lastFrameTs: 0,
     rafId: null as number | null,
     reducedMotion: false,
+    lastColors: [] as string[],
   });
 
   const indexToVisualIndex = (idx: number, ar: boolean, total: number) =>
@@ -86,43 +83,50 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
 
     const pillLeft = s.left;
     const pillRight = s.right;
-    const width = Math.max(s.slotWidth * 0.92, pillRight - pillLeft);
+    const width = Math.max(s.slotWidth, pillRight - pillLeft);
+    const center = (pillLeft + pillRight) * 0.5;
+    const tx = center - s.slotWidth * 0.5;
+    // Cap horizontal stretch subtly so rounded ends stay crisp and smooth
+    const scaleX = Math.min(1.58, Math.max(0.96, width / s.slotWidth));
 
-    // Pure compositor-friendly transform + width (preserves perfect pill semicircles)
-    pill.style.transform = `translate3d(${pillLeft.toFixed(2)}px, 0, 0)`;
-    pill.style.width = `${width.toFixed(2)}px`;
+    // 100% GPU compositor-only transform (zero layout/width reflow — locked 120fps)
+    pill.style.transform = `translate3d(${tx.toFixed(2)}px,0,0) scaleX(${scaleX.toFixed(4)})`;
 
-    // Real-time color cross-fade synced with indicator overlap across every tab
+    // Real-time overlap color & gentle lift sync across icons
     const { isAr: ar, isWinterThemeActive: winter, items: list } = latestRef.current;
     const activeRgb = winter ? ACTIVE_RGB_WINTER : ACTIVE_RGB_DEFAULT;
-    const stretchAmount = Math.max(0, width / s.slotWidth - 1);
+    const stretchBoost = Math.max(0, scaleX - 1);
 
     for (let i = 0; i < list.length; i++) {
-      const btn = btnRefs.current[i];
-      const iconEl = iconRefs.current[i];
       const visIdx = indexToVisualIndex(i, ar, list.length);
       const tabLeft = visIdx * s.slotWidth;
       const tabRight = tabLeft + s.slotWidth;
+      const overlapPx = Math.min(tabRight, pillRight) - Math.max(tabLeft, pillLeft);
+      const raw = overlapPx <= 0 ? 0 : overlapPx >= s.slotWidth ? 1 : overlapPx / s.slotWidth;
+      const eased = raw * raw * (3 - 2 * raw);
 
-      const overlapPx = Math.max(0, Math.min(tabRight, pillRight) - Math.max(tabLeft, pillLeft));
-      const overlap = Math.max(0, Math.min(1, overlapPx / s.slotWidth));
-      // Smooth S-curve for graceful color transition
-      const eased = overlap * overlap * (3 - 2 * overlap);
-
+      const btn = btnRefs.current[i];
       if (btn) {
-        btn.style.color = mixRgb(INACTIVE_RGB, activeRgb, eased);
+        const nextColor = mixRgb(INACTIVE_RGB, activeRgb, eased);
+        if (s.lastColors[i] !== nextColor) {
+          s.lastColors[i] = nextColor;
+          btn.style.color = nextColor;
+        }
       }
+
+      const iconEl = iconRefs.current[i];
       if (iconEl) {
-        const scale = 1 + eased * 0.1 + (eased > 0.15 ? Math.min(0.12, stretchAmount * 0.16) * eased : 0);
-        iconEl.style.transform = `translate3d(0, ${(-eased * 1.1).toFixed(2)}px, 0) scale(${scale.toFixed(3)})`;
+        const scale = 1 + eased * 0.12 + (eased > 0.1 ? Math.min(0.14, stretchBoost * 0.22) * eased : 0);
+        const liftY = -(eased * 1.3);
+        iconEl.style.transform = `translate3d(0,${liftY.toFixed(2)}px,0) scale(${scale.toFixed(3)})`;
       }
     }
   };
 
   const stepPhysics = (now: number) => {
     const s = physRef.current;
-    const rawDt = s.lastFrameTs ? (now - s.lastFrameTs) / 1000 : 1 / 60;
-    const dt = Math.min(0.032, Math.max(0.001, rawDt));
+    const rawDt = s.lastFrameTs ? (now - s.lastFrameTs) * 0.001 : 0.0083;
+    const dt = rawDt > 0.032 ? 0.032 : rawDt < 0.001 ? 0.001 : rawDt;
     s.lastFrameTs = now;
 
     if (s.reducedMotion) {
@@ -135,43 +139,42 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
       return;
     }
 
-    // Determine leading vs trailing edge so the pill stretches in the direction of travel,
-    // proportional to jump distance, then smoothly contracts back to the exact tab width.
+    // Crisp, fast, high-frequency dual-edge springs for locked 120fps responsiveness
     const movingRight = s.dir >= 0;
-    const leadK = s.dragging ? 560 : 420;
-    const leadD = s.dragging ? 34 : 26;
-    const trailK = s.dragging ? 310 : 215;
-    const trailD = s.dragging ? 28 : 23;
+    const leadK = s.dragging ? 1500 : 920;
+    const leadD = s.dragging ? 72 : 44;
+    const trailK = s.dragging ? 760 : 460;
+    const trailD = s.dragging ? 50 : 34;
 
     const kLeft = movingRight ? trailK : leadK;
     const dLeft = movingRight ? trailD : leadD;
     const kRight = movingRight ? leadK : trailK;
     const dRight = movingRight ? leadD : trailD;
 
-    const aLeft = -kLeft * (s.left - s.targetLeft) - dLeft * s.vLeft;
-    const aRight = -kRight * (s.right - s.targetRight) - dRight * s.vRight;
+    const subSteps = 2;
+    const h = dt / subSteps;
+    for (let step = 0; step < subSteps; step++) {
+      s.vLeft += (-kLeft * (s.left - s.targetLeft) - dLeft * s.vLeft) * h;
+      s.vRight += (-kRight * (s.right - s.targetRight) - dRight * s.vRight) * h;
+      s.left += s.vLeft * h;
+      s.right += s.vRight * h;
 
-    s.vLeft += aLeft * dt;
-    s.vRight += aRight * dt;
-    s.left += s.vLeft * dt;
-    s.right += s.vRight * dt;
-
-    // Prevent edges from ever collapsing inside each other during extreme rebound
-    const minW = s.slotWidth * 0.92;
-    if (s.right - s.left < minW) {
-      const center = (s.left + s.right) * 0.5;
-      s.left = center - minW * 0.5;
-      s.right = center + minW * 0.5;
+      if (s.right - s.left < s.slotWidth * 0.94) {
+        const c = (s.left + s.right) * 0.5;
+        const half = s.slotWidth * 0.47;
+        s.left = c - half;
+        s.right = c + half;
+      }
     }
 
     paintDom();
 
     const settled =
       !s.dragging &&
-      Math.abs(s.left - s.targetLeft) < 0.25 &&
-      Math.abs(s.right - s.targetRight) < 0.25 &&
-      Math.abs(s.vLeft) < 0.8 &&
-      Math.abs(s.vRight) < 0.8;
+      Math.abs(s.left - s.targetLeft) < 0.15 &&
+      Math.abs(s.right - s.targetRight) < 0.15 &&
+      Math.abs(s.vLeft) < 0.5 &&
+      Math.abs(s.vRight) < 0.5;
 
     if (settled) {
       s.left = s.targetLeft;
@@ -201,11 +204,11 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
     const visIdx = indexToVisualIndex(idx, ar, list.length);
     const nextLeft = visIdx * s.slotWidth;
     const nextRight = nextLeft + s.slotWidth;
-    const currentCenter = (s.left + s.right) * 0.5;
+    const curCenter = (s.left + s.right) * 0.5;
     const nextCenter = (nextLeft + nextRight) * 0.5;
 
-    if (Math.abs(nextCenter - currentCenter) > 0.5) {
-      s.dir = nextCenter > currentCenter ? 1 : -1;
+    if (Math.abs(nextCenter - curCenter) > 0.5) {
+      s.dir = nextCenter > curCenter ? 1 : -1;
     }
     s.targetLeft = nextLeft;
     s.targetRight = nextRight;
@@ -221,7 +224,7 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
     ensureLoop();
   };
 
-  // Measure dock track & respond to resizes
+  // Measure track once and on resize (never during drag frames!)
   useEffect(() => {
     const track = trackRef.current;
     if (!track) return;
@@ -235,14 +238,14 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
       const rect = track.getBoundingClientRect();
       if (rect.width <= 0 || count <= 0) return;
       const s = physRef.current;
+      s.trackLeft = rect.left;
       s.trackWidth = rect.width;
       s.slotWidth = rect.width / count;
-      if (!s.initialized) {
-        s.initialized = true;
-        setTargetIndex(latestRef.current.activeIndex, true);
-      } else {
-        setTargetIndex(latestRef.current.activeIndex, true);
+      if (pillRef.current) {
+        pillRef.current.style.width = `${s.slotWidth.toFixed(2)}px`;
       }
+      s.initialized = true;
+      setTargetIndex(latestRef.current.activeIndex, true);
     };
 
     measure();
@@ -258,40 +261,32 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count]);
 
-  // Animate indicator smoothly whenever activeTab or direction/theme changes
   useEffect(() => {
     const s = physRef.current;
     if (!s.initialized || s.dragging) return;
-    s.lastSlotIdx = activeIndex;
     setTargetIndex(activeIndex, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIndex, isAr]);
 
   useEffect(() => {
+    physRef.current.lastColors = [];
     if (physRef.current.initialized) paintDom();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isWinterThemeActive]);
 
-  // Pointer & touch coordinate helper with subtle rubber-band edges
-  const pointerToCenter = (clientX: number) => {
-    const track = trackRef.current;
+  // Cached-rect pointer calculation (zero layout thrash during 120Hz dragging)
+  const pointerToSlotBounds = (clientX: number) => {
     const s = physRef.current;
-    if (!track || s.slotWidth <= 0) {
-      return { left: 0, right: s.slotWidth, nearestIdx: latestRef.current.activeIndex };
-    }
-    const rect = track.getBoundingClientRect();
     const halfSlot = s.slotWidth * 0.5;
     const minCenter = halfSlot;
-    const maxCenter = rect.width - halfSlot;
-    const rawCenter = clientX - rect.left;
+    const maxCenter = s.trackWidth - halfSlot;
+    const rawCenter = clientX - s.trackLeft;
 
-    // Gentle rubber-band overshoot past outer left/right slots
     let center = rawCenter;
     if (rawCenter < minCenter) center = minCenter - (minCenter - rawCenter) * 0.22;
     if (rawCenter > maxCenter) center = maxCenter + (rawCenter - maxCenter) * 0.22;
 
-    // Subtle velocity-proportional stretch while dragging
-    const dragStretch = Math.min(s.slotWidth * 0.34, Math.abs(s.pointerVel) * 0.025);
+    const dragStretch = Math.min(s.slotWidth * 0.36, Math.abs(s.pointerVel) * 0.022);
     const halfW = halfSlot + dragStretch * 0.5;
 
     const visFloat = Math.max(0, Math.min(count - 1, (rawCenter - halfSlot) / s.slotWidth));
@@ -305,32 +300,37 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
     };
   };
 
+  // Dragging moves ONLY the pill indicator at 120fps. Menu switches ONLY on finger/pointer release.
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
+    const track = trackRef.current;
+    if (!track) return;
+
+    const rect = track.getBoundingClientRect();
     const s = physRef.current;
+    s.trackLeft = rect.left;
+    s.trackWidth = rect.width;
+    s.slotWidth = rect.width / count;
     s.dragging = true;
     s.pointerId = e.pointerId;
     s.lastPointerX = e.clientX;
     s.pointerVel = 0;
+
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
       // ignore
     }
-    const { left, right, nearestIdx } = pointerToCenter(e.clientX);
-    const currentCenter = (s.left + s.right) * 0.5;
+
+    const { left, right } = pointerToSlotBounds(e.clientX);
+    const curCenter = (s.left + s.right) * 0.5;
     const nextCenter = (left + right) * 0.5;
-    if (Math.abs(nextCenter - currentCenter) > 0.5) {
-      s.dir = nextCenter > currentCenter ? 1 : -1;
+    if (Math.abs(nextCenter - curCenter) > 0.5) {
+      s.dir = nextCenter > curCenter ? 1 : -1;
     }
     s.targetLeft = left;
     s.targetRight = right;
     ensureLoop();
-
-    if (nearestIdx !== s.lastSlotIdx) {
-      s.lastSlotIdx = nearestIdx;
-      latestRef.current.onSelectTab(latestRef.current.items[nearestIdx].id);
-    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -340,27 +340,23 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
     const dx = e.clientX - s.lastPointerX;
     s.pointerVel = s.pointerVel * 0.55 + dx * 18;
     s.lastPointerX = e.clientX;
-    if (Math.abs(dx) > 0.4) {
+    if (Math.abs(dx) > 0.35) {
       s.dir = dx > 0 ? 1 : -1;
     }
 
-    const { left, right, nearestIdx } = pointerToCenter(e.clientX);
+    const { left, right } = pointerToSlotBounds(e.clientX);
     s.targetLeft = left;
     s.targetRight = right;
     ensureLoop();
-
-    if (nearestIdx !== s.lastSlotIdx) {
-      s.lastSlotIdx = nearestIdx;
-      latestRef.current.onSelectTab(latestRef.current.items[nearestIdx].id);
-    }
   };
 
-  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     const s = physRef.current;
     if (!s.dragging || s.pointerId !== e.pointerId) return;
     s.dragging = false;
     s.pointerId = -1;
     s.pointerVel = 0;
+
     try {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -368,12 +364,36 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
     } catch {
       // ignore
     }
-    const { nearestIdx } = pointerToCenter(e.clientX);
-    s.lastSlotIdx = nearestIdx;
+
+    const { nearestIdx } = pointerToSlotBounds(e.clientX);
     setTargetIndex(nearestIdx, false);
-    if (latestRef.current.items[nearestIdx].id !== activeTab) {
-      latestRef.current.onSelectTab(latestRef.current.items[nearestIdx].id);
+
+    // Switch menu ONLY when the user releases their finger / pointer;
+    // wrap in startTransition so React never blocks the pill's 120fps snap animation.
+    const targetItem = latestRef.current.items[nearestIdx];
+    if (targetItem && nearestIdx !== latestRef.current.activeIndex) {
+      startTransition(() => {
+        latestRef.current.onSelectTab(targetItem.id);
+      });
     }
+  };
+
+  const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    const s = physRef.current;
+    if (!s.dragging || s.pointerId !== e.pointerId) return;
+    s.dragging = false;
+    s.pointerId = -1;
+    s.pointerVel = 0;
+
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // ignore
+    }
+    // Revert cleanly back to the active tab without switching menus on cancel
+    setTargetIndex(latestRef.current.activeIndex, false);
   };
 
   return (
@@ -386,7 +406,8 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
     >
       <nav
         aria-label="Primary navigation"
-        className={`pointer-events-auto mx-auto max-w-[336px] rounded-full p-1.5 border shadow-[0_14px_40px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.08)] ${
+        style={{ contain: 'layout style paint', transform: 'translate3d(0,0,0)' }}
+        className={`pointer-events-auto mx-auto max-w-[336px] rounded-full p-1.5 border shadow-[0_10px_28px_rgba(0,0,0,0.62)] ${
           isWinterThemeActive
             ? 'bg-[#0b1326] border-amber-200/20'
             : 'bg-[#0f182e] border-white/[0.11]'
@@ -396,14 +417,15 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
           ref={trackRef}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
-          onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerCancel}
           className="relative flex items-center touch-none select-none"
         >
-          {/* Solid Stretchy Sliding Pill Indicator (no blur/glass, dual-edge rAF spring physics) */}
+          {/* Solid GPU-only sliding pill (translate3d + scaleX, zero width reflow, zero blur) */}
           <span
             ref={pillRef}
             aria-hidden="true"
+            style={{ transformOrigin: 'center center' }}
             className={`pointer-events-none absolute top-0 left-0 h-12 rounded-full border z-10 will-change-transform ${
               isWinterThemeActive
                 ? 'bg-[#3b2818] border-amber-300/35'
@@ -411,7 +433,7 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
             }`}
           />
 
-          {/* Existing Icon-Only Tabs with Real-Time Overlap Color Sync */}
+          {/* Existing Icon-Only Tabs */}
           {items.map((item, idx) => {
             const isActive = activeTab === item.id;
             return (
@@ -422,7 +444,6 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
                 }}
                 type="button"
                 onClick={(e) => {
-                  // Pointer clicks already fire via pointerdown/up; keep keyboard activation working.
                   if (e.detail === 0) onSelectTab(item.id);
                 }}
                 aria-label={item.label}
@@ -431,9 +452,9 @@ export const FluidTabDock: React.FC<FluidTabDockProps> = ({
                 style={{
                   color: isActive
                     ? isWinterThemeActive
-                      ? 'rgb(252, 211, 77)'
-                      : 'rgb(94, 200, 255)'
-                    : 'rgb(100, 116, 139)',
+                      ? 'rgb(252,211,77)'
+                      : 'rgb(94,200,255)'
+                    : 'rgb(100,116,139)',
                 }}
                 className="relative z-20 flex-1 h-12 rounded-full flex items-center justify-center outline-none focus-visible:ring-2 focus-visible:ring-[#5EC8FF]/60 cursor-pointer select-none"
               >

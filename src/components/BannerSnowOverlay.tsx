@@ -398,27 +398,18 @@ export const ChatCardSnowCap: React.FC<ChatCardSnowCapProps> = ({
     let currentWidth = 0;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
     let snowImg: HTMLImageElement | null = null;
-    let rafId: number | null = null;
-    let lastDrawTs = 0;
+    let timerId: number | null = null;
 
-    const drawFrame = (now: number, force = false) => {
+    const drawCurrent = () => {
       if (currentWidth < 48) return;
-      const elapsed = now - (startTimeRef.current ?? now);
+      const elapsed = performance.now() - (startTimeRef.current ?? performance.now());
       const progress = reducedMotion
         ? 1
         : Math.min(1, Math.max(profile.startProgress, elapsed / profile.durationMs));
-
-      // Throttle canvas redraws gently (~6-7 fps) since snow accumulates very slowly
-      if (!force && now - lastDrawTs < 150 && progress < 1) {
-        rafId = requestAnimationFrame(drawFrame);
-        return;
-      }
-
-      lastDrawTs = now;
       renderSmoothSnowPillow(ctx, currentWidth, totalH, radius, baseY, profile, progress, snowImg);
-
-      if (progress < 1) {
-        rafId = requestAnimationFrame(drawFrame);
+      if (progress >= 1 && timerId !== null) {
+        window.clearInterval(timerId);
+        timerId = null;
       }
     };
 
@@ -435,15 +426,19 @@ export const ChatCardSnowCap: React.FC<ChatCardSnowCapProps> = ({
         canvas.style.height = `${totalH}px`;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
-      drawFrame(performance.now(), true);
+      drawCurrent();
     };
 
     snowImg = getSnowGrainImage(() => {
       snowImg = cachedSnowImg;
-      drawFrame(performance.now(), true);
+      drawCurrent();
     });
 
     sizeAndDraw();
+    if (!reducedMotion) {
+      // Gentle 2.5s step keeps ~120s accumulation visually smooth with near-zero GPU load
+      timerId = window.setInterval(drawCurrent, 2500);
+    }
 
     const ro = new ResizeObserver(() => {
       sizeAndDraw();
@@ -452,7 +447,7 @@ export const ChatCardSnowCap: React.FC<ChatCardSnowCapProps> = ({
 
     return () => {
       ro.disconnect();
-      if (rafId !== null) cancelAnimationFrame(rafId);
+      if (timerId !== null) window.clearInterval(timerId);
     };
   }, [profile, radius]);
 
@@ -503,31 +498,31 @@ export const BannerSnowOverlay: React.FC<BannerSnowOverlayProps> = ({
 }) => {
   const { flakes, speckles } = useMemo(() => {
     const rng = createRng(hashSeed(`flakes-${seed}`));
-    const flakeCount = compact ? 7 + Math.floor(rng() * 5) : 10 + Math.floor(rng() * 5);
+    const flakeCount = compact ? 4 + Math.floor(rng() * 3) : 8 + Math.floor(rng() * 4);
     const windBias = (rng() - 0.5) * 14; // gentle card-specific breeze direction
 
     const genFlakes = Array.from({ length: flakeCount }, () => {
-      const isStar = rng() < 0.28;
-      const durationSec = 5.2 + rng() * 4.6;
+      const isStar = rng() < 0.25;
+      const durationSec = 5.4 + rng() * 4.4;
       const delaySec = -(rng() * durationSec);
       const driftPx = Math.round(windBias + (rng() - 0.5) * 18);
       return {
         left: `${(3 + rng() * 94).toFixed(1)}%`,
-        size: isStar ? 7 + rng() * 3.2 : 1.3 + rng() * 1.8,
+        size: isStar ? 7 + rng() * 3.0 : 1.5 + rng() * 1.6,
         delay: `${delaySec.toFixed(2)}s`,
         duration: `${durationSec.toFixed(2)}s`,
         drift: `${driftPx}px`,
-        opacity: Number((isStar ? 0.45 + rng() * 0.35 : 0.4 + rng() * 0.45).toFixed(2)),
+        opacity: Number((isStar ? 0.48 + rng() * 0.34 : 0.42 + rng() * 0.42).toFixed(2)),
         isStar,
       };
     });
 
-    const specCount = 5 + Math.floor(rng() * 5);
+    const specCount = 4 + Math.floor(rng() * 4);
     const genSpecs = Array.from({ length: specCount }, () => ({
       left: `${(6 + rng() * 88).toFixed(1)}%`,
       top: `${(6 + rng() * 9).toFixed(1)}px`,
-      size: Number((1.1 + rng() * 1.0).toFixed(1)),
-      opacity: Number((0.35 + rng() * 0.32).toFixed(2)),
+      size: Number((1.2 + rng() * 0.9).toFixed(1)),
+      opacity: Number((0.35 + rng() * 0.3).toFixed(2)),
     }));
 
     return { flakes: genFlakes, speckles: genSpecs };
@@ -536,6 +531,7 @@ export const BannerSnowOverlay: React.FC<BannerSnowOverlayProps> = ({
   return (
     <div
       aria-hidden="true"
+      style={{ contain: 'strict' }}
       className="pointer-events-none absolute inset-0 overflow-hidden z-[4] rounded-[inherit]"
     >
       {/* Subtle cool frost mist beneath the curved snow ledge */}
@@ -556,7 +552,7 @@ export const BannerSnowOverlay: React.FC<BannerSnowOverlayProps> = ({
         />
       ))}
 
-      {/* Unique randomized drifting flakes & delicate crystal stars */}
+      {/* Unique randomized drifting flakes & delicate crystal stars (zero box-shadow paint cost) */}
       {flakes.map((flake, idx) =>
         flake.isStar ? (
           <span
@@ -577,7 +573,7 @@ export const BannerSnowOverlay: React.FC<BannerSnowOverlayProps> = ({
         ) : (
           <span
             key={idx}
-            className="wc-bar-snowflake absolute top-0 rounded-full bg-white shadow-[0_0_3px_rgba(255,255,255,0.65)]"
+            className="wc-bar-snowflake absolute top-0 rounded-full bg-white"
             style={
               {
                 left: flake.left,
