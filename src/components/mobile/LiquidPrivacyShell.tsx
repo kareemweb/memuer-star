@@ -18,6 +18,7 @@ import { MobileCallsTab } from './MobileCallsTab';
 import { MobileAITab } from './MobileAITab';
 import { MobileSecurityVaultTab } from './MobileSecurityVaultTab';
 import { MobileChatThread } from './MobileChatThread';
+import { FluidTabDock } from './FluidTabDock';
 import { MobileNewChatSheet } from './MobileNewChatSheet';
 import { MomentViewerModal } from './MomentViewerModal';
 import { MomentCreatorModal } from './MomentCreatorModal';
@@ -308,7 +309,34 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
     { id: 'privacy', label: isAr ? 'الخصوصية' : 'Privacy', icon: <ShieldCheck className="w-[22px] h-[22px]" /> },
   ];
 
-  const slideOffset = isAr ? -tabDirection * 18 : tabDirection * 18;
+  const directional = isAr ? -tabDirection : tabDirection;
+  const tabVariants = {
+    enter: (dir: number) => ({
+      opacity: 0,
+      x: dir > 0 ? '24%' : '-24%',
+      scale: 0.985,
+    }),
+    center: {
+      opacity: 1,
+      x: '0%',
+      scale: 1,
+      transition: {
+        x: { type: 'spring' as const, stiffness: 330, damping: 32, mass: 0.85 },
+        opacity: { duration: 0.22, ease: [0.22, 1, 0.36, 1] as const },
+        scale: { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const },
+      },
+    },
+    exit: (dir: number) => ({
+      opacity: 0,
+      x: dir > 0 ? '-16%' : '16%',
+      scale: 0.975,
+      transition: {
+        x: { type: 'spring' as const, stiffness: 360, damping: 36, mass: 0.85 },
+        opacity: { duration: 0.18, ease: [0.4, 0, 1, 1] as const },
+        scale: { duration: 0.2, ease: [0.4, 0, 1, 1] as const },
+      },
+    }),
+  };
 
   return (
     <MotionConfig reducedMotion="user">
@@ -401,16 +429,17 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
         </div>
       </header>
 
-      {/* Main Active Tab View with Smooth Directional Transitions */}
-      <main className="relative z-10 flex-1 flex flex-col min-h-0 overflow-hidden">
-        <AnimatePresence mode="wait" initial={false}>
+      {/* Main Active Tab View with Simultaneous Fluid Spring Transitions */}
+      <main className="relative z-10 flex-1 min-h-0 overflow-hidden">
+        <AnimatePresence initial={false} custom={directional}>
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, x: slideOffset }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -slideOffset * 0.5 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="flex-1 flex flex-col min-h-0 overflow-hidden"
+            custom={directional}
+            variants={tabVariants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            className="absolute inset-0 flex flex-col min-h-0 overflow-hidden will-change-transform"
           >
             {activeTab === 'chats' && (
               <MobileChatsTab
@@ -499,62 +528,14 @@ export const LiquidPrivacyShell: React.FC<LiquidPrivacyShellProps> = ({
         </AnimatePresence>
       </main>
 
-      {/* Bottom 5-Tab Floating Opaque Icon-Only Rounded Dock */}
-      <div
-        className={`fixed bottom-0 inset-x-0 z-30 pointer-events-none px-4 pt-6 pb-[max(14px,env(safe-area-inset-bottom,14px))] ${
-          isWinterThemeActive
-            ? 'bg-gradient-to-t from-[#060c1b] via-[#060c1b]/88 to-transparent'
-            : 'bg-gradient-to-t from-[#0b1326] via-[#0b1326]/95 to-transparent'
-        }`}
-      >
-        <nav
-          aria-label="Primary navigation"
-          className={`pointer-events-auto mx-auto max-w-[336px] rounded-full p-1.5 border shadow-[0_14px_40px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(255,255,255,0.09)] ${
-            isWinterThemeActive
-              ? 'bg-[#0b1326] border-amber-200/20'
-              : 'bg-[#0f182e] border-white/[0.11]'
-          }`}
-        >
-          <div className="flex items-center justify-between gap-1">
-            {navItems.map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <motion.button
-                  key={item.id}
-                  type="button"
-                  whileTap={{ scale: 0.88 }}
-                  transition={{ type: 'spring', stiffness: 360, damping: 24 }}
-                  onClick={() => handleSelectTab(item.id)}
-                  aria-label={item.label}
-                  title={item.label}
-                  className={`relative flex-1 flex items-center justify-center h-12 rounded-full transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer ${
-                    active ? 'text-[#5EC8FF]' : 'text-[#64748B] hover:text-[#94A3B8]'
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="lp-nav-indicator"
-                      transition={{ type: 'spring', stiffness: 300, damping: 28, mass: 0.9 }}
-                      className={`absolute inset-0 rounded-full border ${
-                        isWinterThemeActive
-                          ? 'bg-amber-500/20 border-amber-300/32 shadow-[0_0_16px_rgba(251,191,36,0.18)]'
-                          : 'bg-gradient-to-b from-[#5EC8FF]/22 to-[#A855F7]/14 border-[#5EC8FF]/28 shadow-[0_0_16px_rgba(94,200,255,0.18)]'
-                      }`}
-                    />
-                  )}
-                  <motion.span
-                    animate={{ scale: active ? 1.1 : 1 }}
-                    transition={{ type: 'spring', stiffness: 280, damping: 24 }}
-                    className="relative z-10 inline-flex"
-                  >
-                    {item.icon}
-                  </motion.span>
-                </motion.button>
-              );
-            })}
-          </div>
-        </nav>
-      </div>
+      {/* Bottom 5-Tab Floating Opaque Icon-Only Rounded Dock with Fluid Elastic Bubble Animation */}
+      <FluidTabDock
+        items={navItems}
+        activeTab={activeTab}
+        onSelectTab={handleSelectTab}
+        isAr={isAr}
+        isWinterThemeActive={isWinterThemeActive}
+      />
 
       {/* Fullscreen Chat Thread Overlay with Slide-In / Slide-Out */}
       <AnimatePresence>
